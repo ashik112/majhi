@@ -82,6 +82,10 @@ export class Store {
     return this.sqlite;
   }
 
+  transaction<T>(work: () => T): T {
+    return this.sqlite.transaction(work)();
+  }
+
   close(): void {
     if (this.sqlite.open) this.sqlite.close();
   }

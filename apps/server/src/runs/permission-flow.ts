@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { PermissionAsk } from "@majhi/acp";
 import {
   type AllowRule,
@@ -24,7 +24,7 @@ import type { ConfigService } from "../config/service.ts";
 import type { DeferredResult, DeferredResults } from "../connections/deferred.ts";
 import type { GateWrite } from "../connections/gate.ts";
 import { redactSecrets } from "../connections/redact.ts";
-import { errorMessage, UserError } from "../errors.ts";
+import { UserError } from "../errors.ts";
 import { isIncidentTask } from "../incident/engine.ts";
 import type { RoomService } from "../room/service.ts";
 import type { RoomPayload, Store } from "../store/index.ts";
@@ -53,6 +53,7 @@ interface CaptainCard {
   agent: string;
   /** The command the captain asked to run, as the owner's Allow names it. */
   command: string;
+  fingerprint: string;
   ask: PermissionAsk;
   risk: RiskKind;
   /** What the captain was told when the call was refused: dropped once the answer says it all. */
@@ -87,10 +88,8 @@ export interface ConnectionToolRules {
  */
 export class PermissionFlow {
   private readonly sandbox: SandboxLog;
-  /** Cards of the captain that wait for the owner, by item id. Lost with a restart, which ends the cards too. */
+  /** Pending cards, rebuilt from their bounded, hashed resume metadata after restart. */
   private readonly captainCards = new Map<string, CaptainCard>();
-  /** Commands the owner allowed on a captain's card, until the captain asks again: `task agent command` to when. */
-  private readonly grants = new Map<string, number>();
   /** Requests the restart ended, until their agents are woken. */
   private readonly restarted: PermissionItem[] = [];
 
@@ -162,6 +161,7 @@ export class PermissionFlow {
       title: ask.title,
       ...(ask.toolCallId === undefined ? {} : { toolCallId: ask.toolCallId }),
       risk: kind,
+      resume: this.resumeOf(ask),
       options: ask.options,
       ...(hint === undefined ? {} : { hint }),
     };
@@ -185,6 +185,8 @@ export class PermissionFlow {
       }
       return Promise.resolve(once.id);
     }
+    const reused = this.reuse(run, ask, signal, captains);
+    if (reused !== undefined) return reused;
     const refused = this.refusedInCase(run, ask, id, base);
     if (refused !== undefined) return refused;
     const options = this.cardOptions(ask.options, once?.id, kind);
@@ -221,7 +223,8 @@ export class PermissionFlow {
     this.captainCards.set(id, {
       task: run.task,
       agent: run.agent,
-      command,
+      command: shown,
+      fingerprint: requestFingerprint(ask, write?.writes),
       ask,
       risk: kind,
       told,
@@ -239,12 +242,15 @@ export class PermissionFlow {
   }
 
   /** The command the owner allowed runs once, when the captain asks for it again. */
-  private takeGrant(run: AgentRun, ask: PermissionAsk): boolean {
-    const key = grantKey(run.task, run.agent, ask.command ?? ask.title);
-    const until = this.grants.get(key);
-    if (until === undefined) return false;
-    this.grants.delete(key);
-    return until > this.now().getTime();
+  private takeGrant(run: AgentRun, ask: PermissionAsk, writes?: readonly GateWrite[]): boolean {
+    const task = this.deps.store.tasks.get(run.task);
+    if (task === undefined || task.status === "done" || !task.team.includes(run.agent)) return false;
+    return this.deps.store.permissions.takeOnce(
+      run.task,
+      run.agent,
+      requestFingerprint(ask, writes),
+      this.now().getTime(),
+    );
   }
 
   /**
@@ -255,6 +261,17 @@ export class PermissionFlow {
     const { store, room } = this.deps;
     const item = room.get(held.task, itemId);
     if (item === undefined || item.type !== "permission") throw new UserError("That card is gone.", 404);
+    const task = store.tasks.get(held.task);
+    if (
+      (item.resume?.expiresAt ?? 0) <= this.now().getTime() ||
+      task === undefined ||
+      task.status === "done" ||
+      !task.team.includes(held.agent)
+    ) {
+      this.captainCards.delete(itemId);
+      room.post(item.task, itemId, permissionPayload(item, { state: "cancelled" }));
+      throw new UserError("This approval expired or its task changed. Request the operation again.", 409);
+    }
     const chosen = held.ask.options.find((o) => o.id === option);
     if (chosen === undefined) {
       throw new UserError(
@@ -283,8 +300,22 @@ export class PermissionFlow {
       if (chosen.id === ALWAYS_OPTION) this.keepRule(held.task, held.risk);
       else if (chosen.kind === "allow_always") store.permissions.allow(held.task, riskAllowKey(held.risk));
     }
-    room.post(item.task, itemId, permissionPayload(item, { state: "answered", chosen: option }));
-    if (allowed) void this.runAllowed(held);
+    store.transaction(() => {
+      if (allowed)
+        store.permissions.grantOnce(
+          held.task,
+          held.agent,
+          held.fingerprint,
+          this.now().getTime() + GRANT_MS,
+          this.now().getTime(),
+        );
+      room.post(item.task, itemId, permissionPayload(item, { state: "answered", chosen: option }));
+    });
+    if (allowed)
+      this.tellCaptain(
+        held,
+        `The owner allowed \`${held.command}\`. Make the call again now: it goes ahead once without asking.`,
+      );
     else
       this.tellCaptain(
         held,
@@ -296,40 +327,72 @@ export class PermissionFlow {
     return updated;
   }
 
-  /**
-   * The owner allowed the command: it runs in the captain's own sandbox as a background process, and the captain is
-   * woken with its output when it ends, like any process it started. When majhi cannot start it there, the same
-   * command goes through once when the captain asks again, and the captain is told so.
-   */
-  private async runAllowed(held: CaptainCard): Promise<void> {
-    const { runAllowed, deferred } = this.deps;
-    const shown = redactSecrets(held.command, []);
-    // majhi runs a command line; a call of an MCP tool has no line (and no arguments) here, so the captain makes it again.
-    if (held.ask.kind !== "execute" || held.ask.command === undefined) {
-      this.grants.set(grantKey(held.task, held.agent, held.command), this.now().getTime() + GRANT_MS);
-      this.tellCaptain(
-        held,
-        `The owner allowed \`${shown}\`. Make the call again now: it goes ahead once without asking.`,
-      );
-      return;
+  /** Only a hash and non-secret tool identity survive a restart. Pending cards expire after one day. */
+  private resumeOf(ask: PermissionAsk, writes?: readonly GateWrite[]): NonNullable<PermissionItem["resume"]> {
+    const tool = toolWriteOf(writes ?? []);
+    return {
+      fingerprint: requestFingerprint(ask, writes),
+      expiresAt: this.now().getTime() + 24 * GRANT_MS,
+      ...(tool === undefined ? {} : { tool }),
+    };
+  }
+
+  /** Repeated requests share the original card instead of producing a second approval. */
+  private reuse(
+    run: AgentRun,
+    ask: PermissionAsk,
+    signal: AbortSignal,
+    captains: boolean,
+    writes?: readonly GateWrite[],
+  ): Promise<string | undefined> | undefined {
+    const fingerprint = requestFingerprint(ask, writes);
+    for (const [id, held] of this.captainCards) {
+      if (held.task !== run.task || held.agent !== run.agent || held.fingerprint !== fingerprint) continue;
+      const item = this.deps.room.get(run.task, id);
+      if (
+        item?.type !== "permission" ||
+        item.state !== "pending" ||
+        (item.resume?.expiresAt ?? 0) <= this.now().getTime()
+      )
+        continue;
+      if (captains) return Promise.resolve(ask.options.find((o) => o.kind === "reject_once")?.id);
+      this.captainCards.delete(id);
+      this.live.set(run, { status: "waiting" });
+      return new Promise((resolve) => {
+        run.pending.set(id, {
+          ask: { ...ask, options: item.options },
+          resolve,
+          ...(writes === undefined ? { risk: item.risk } : { writes }),
+        });
+        signal.addEventListener("abort", () => this.cancelOne(run, id), { once: true });
+      });
     }
-    try {
-      if (runAllowed === undefined) throw new Error("majhi cannot run it for you here");
-      const id = await runAllowed(held.task, held.agent, held.command);
-      if (held.told !== undefined) deferred?.discard(held.task, held.agent, held.told);
-      // The process's end wakes the captain with the output; this line is for a captain that is mid-turn.
-      deferred?.add(
-        held.task,
-        held.agent,
-        `The owner allowed \`${shown}\`. It runs now as ${id}, and you are woken with its output when it ends.`,
-      );
-    } catch (err) {
-      this.grants.set(grantKey(held.task, held.agent, held.command), this.now().getTime() + GRANT_MS);
-      this.tellCaptain(
-        held,
-        `The owner allowed \`${shown}\`, but majhi could not start it for you (${errorMessage(err)}). Run it again now: it goes ahead once without asking.`,
-      );
-    }
+    return undefined;
+  }
+
+  /** Restores a pending card without ever executing a stored command on the owner's machine. */
+  private restore(item: PermissionItem): boolean {
+    const resume = item.resume;
+    const task = this.deps.store.tasks.get(item.task);
+    if (
+      resume === undefined ||
+      resume.expiresAt <= this.now().getTime() ||
+      task === undefined ||
+      task.status === "done" ||
+      !task.team.includes(item.agent)
+    )
+      return false;
+    this.captainCards.set(item.id, {
+      task: item.task,
+      agent: item.agent,
+      command: item.title,
+      fingerprint: resume.fingerprint,
+      ask: { title: item.title, options: item.options },
+      risk: item.risk ?? "sandbox",
+      told: undefined,
+      ...(resume.tool === undefined ? {} : { tool: resume.tool }),
+    });
+    return true;
   }
 
   /** The captain hears it with its next majhi call, or in a message of its own, whichever comes first. */
@@ -438,6 +501,7 @@ export class PermissionFlow {
       title: ask.title,
       ...(ask.toolCallId === undefined ? {} : { toolCallId: ask.toolCallId }),
       risk: "client-server-write" as const,
+      resume: this.resumeOf(ask, writes),
       connection,
     };
     const tool = toolWriteOf(writes);
@@ -447,11 +511,13 @@ export class PermissionFlow {
       this.logWrites(run, writes, "allow", "rule");
       return Promise.resolve(once.id);
     }
-    if (captains && once !== undefined && this.takeGrant(run, ask)) {
+    if (once !== undefined && this.takeGrant(run, ask, writes)) {
       room.post(run.task, id, { ...base, options: ask.options, state: "auto", chosen: once.id });
       this.logWrites(run, writes, "allow", "owner");
       return Promise.resolve(once.id);
     }
+    const reused = this.reuse(run, ask, signal, captains, writes);
+    if (reused !== undefined) return reused;
     const refused = this.refusedInCase(run, ask, id, base);
     if (refused !== undefined) return refused;
     // The agent's own "allow always" is dropped: it would let the CLI run the call again without asking.
@@ -477,6 +543,14 @@ export class PermissionFlow {
   /** The owner picked one of the prompt's options. */
   answer(run: AgentRun | undefined, task: string, itemId: string, option: string, captain = false): RoomItem {
     const { store, room } = this.deps;
+    const existing = room.get(task, itemId);
+    if (
+      !this.captainCards.has(itemId) &&
+      run?.pending.has(itemId) !== true &&
+      existing?.type === "permission" &&
+      existing.state === "pending"
+    )
+      this.restore(existing);
     const held = this.captainCards.get(itemId);
     if (held !== undefined && held.task === task) {
       // A card is there because the workspace's level does not cover the action: the owner answers it.
@@ -587,15 +661,14 @@ export class PermissionFlow {
 
   /** Withdraws every prompt of the run that still waits. */
   /**
-   * Cards of this agent in this task that no prompt of this run waits on: their prompt went with a run that ended
-   * or was replaced (a fresh session). They are closed so the owner never answers a question nobody asks.
+   * Preserve bounded cards when a session is replaced. Legacy or expired cards are closed and their agent is told.
    */
   dropOrphans(run: AgentRun): void {
     const { store, room } = this.deps;
     const dropped: PermissionItem[] = [];
     for (const item of store.room.pendingPermissions()) {
       if (item.type !== "permission" || item.task !== run.task || item.agent !== run.agent) continue;
-      if (run.pending.has(item.id) || this.captainCards.has(item.id)) continue;
+      if (run.pending.has(item.id) || this.captainCards.has(item.id) || this.restore(item)) continue;
       room.post(item.task, item.id, permissionPayload(item, { state: "cancelled" }));
       dropped.push(item);
     }
@@ -605,14 +678,15 @@ export class PermissionFlow {
   }
 
   /**
-   * At server start: requests nobody can answer any more end, with one line per task in the room. The agents that
-   * asked are woken by `wakeAfterRestart` once everything is built.
+   * At server start: restore bounded permission cards. Legacy or expired cards end with one line per task;
+   * their agents are woken by `wakeAfterRestart` once everything is built.
    */
   recover(): void {
     const { store, room } = this.deps;
     const told = new Set<string>();
     for (const item of store.room.pendingPermissions()) {
       if (item.type !== "permission") continue;
+      if (this.restore(item)) continue;
       room.post(item.task, item.id, permissionPayload(item, { state: "cancelled" }));
       this.restarted.push(item);
       // One line per task: why the request vanished.
@@ -652,8 +726,15 @@ export class PermissionFlow {
     }
   }
 
-  cancelAll(run: AgentRun): void {
-    for (const id of [...run.pending.keys()]) this.cancelOne(run, id);
+  cancelAll(run: AgentRun, preserve = false): void {
+    for (const id of [...run.pending.keys()]) {
+      const item = this.deps.room.get(run.task, id);
+      if (preserve && item?.type === "permission" && this.restore(item)) {
+        const pending = run.pending.get(id);
+        run.pending.delete(id);
+        pending?.resolve(undefined);
+      } else this.cancelOne(run, id);
+    }
   }
 
   /** Marks one pending prompt cancelled and releases the agent's wait. */
@@ -662,7 +743,7 @@ export class PermissionFlow {
     if (pending === undefined) return;
     run.pending.delete(id);
     const item = this.deps.room.get(run.task, id);
-    if (item !== undefined && item.type === "permission") {
+    if (item !== undefined && item.type === "permission" && item.state === "pending") {
       this.deps.room.post(item.task, id, permissionPayload(item, { state: "cancelled" }));
     }
     if (pending.writes !== undefined) this.logWrites(run, pending.writes, "cancelled", "owner");
@@ -747,5 +828,30 @@ const toolKey = (tool: ToolWrite): string => connectionToolKey(tool.connection, 
 export const endedRequestLine = (why: string): string =>
   `Your open permission request ended without an answer (${why}). Run it again if you still need it: majhi's rules may have changed, so it may now run without asking. If you no longer need it, answer in a line.`;
 
-const grantKey = (task: string, agent: string, command: string): string =>
-  `${task}\u0000${agent}\u0000${command}`;
+/** Hash the exact arguments and connection target, without persisting their contents. */
+export function requestFingerprint(ask: PermissionAsk, writes?: readonly GateWrite[]): string {
+  const stable = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(stable);
+    if (value !== null && typeof value === "object")
+      return Object.fromEntries(
+        Object.entries(value)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([k, v]) => [k, stable(v)]),
+      );
+    return value;
+  };
+  return createHash("sha256")
+    .update(
+      JSON.stringify(
+        stable({
+          kind: ask.kind,
+          command: ask.command ?? ask.title,
+          input: ask.input,
+          locations: ask.locations,
+          identity: ask.input === undefined && ask.command === undefined ? ask.toolCallId : undefined,
+          writes: writes?.map(({ connection, action, destructive }) => ({ connection, action, destructive })),
+        }),
+      ),
+    )
+    .digest("hex");
+}

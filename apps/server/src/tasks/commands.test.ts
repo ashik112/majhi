@@ -44,3 +44,47 @@ describe("stopping, closing and removing", () => {
     expect((await create("again api", { repos: [{ project: "acme-api" }] })).body.id).toBe("ACM-2");
   });
 });
+
+describe("keeping work in its task", () => {
+  it("refuses agent-created follow-ups and records repeated bugs in the same room", async () => {
+    w = await taskWorld();
+    await create("Set up monitoring", { name: "Set up monitoring", repos: [{ project: "acme-api" }] });
+    const meta = { actor: { kind: "agent", id: "acme-builder" }, task: "ACM-1" };
+    const before = w.h.majhi.services.tasks.list(true).length;
+    const child = await w.h.cmd(
+      "tasks.create",
+      { text: "Build missing monitoring tool", name: "Build monitoring tool", parent: "ACM-1", start: false },
+      meta,
+    );
+    expect(child.status).toBe(409);
+    expect(child.body.error).toContain("current task");
+    await expect(
+      w.h.majhi.services.tasks.create({
+        text: "Build missing monitoring tool",
+        repos: [],
+        attachments: [],
+        start: false,
+        parent: "ACM-1",
+        provenance: { kind: "child" },
+        byOwner: false,
+        gate: "agent",
+      }),
+    ).rejects.toThrow("current task");
+    const bug = { title: "Missing monitoring tool", details: "The current task cannot create its watch." };
+    const caller = { task: "ACM-1", agent: "acme-builder" };
+    const first = await w.h.majhi.services.admin.runAllowed(caller, "captain.reportBug", bug, {
+      reason: "Record the blocker here",
+    });
+    const again = await w.h.majhi.services.admin.runAllowed(caller, "captain.reportBug", bug, {
+      reason: "Record the blocker here",
+    });
+    expect(first.isError).not.toBe(true);
+    expect(again.isError).not.toBe(true);
+    expect(w.h.majhi.services.tasks.list(true)).toHaveLength(before);
+    expect(
+      w.h.majhi.services.store.room
+        .ofType("ACM-1", "system")
+        .filter((i) => i.type === "system" && i.text.startsWith("majhi problem:")),
+    ).toHaveLength(1);
+  });
+});

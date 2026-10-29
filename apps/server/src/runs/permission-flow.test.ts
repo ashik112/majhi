@@ -79,24 +79,19 @@ describe("Always", () => {
 });
 
 describe("a card whose prompt is gone", () => {
-  it("closes when the agent's next run starts, and a click on it closes it instead of answering", async () => {
+  it("keeps the original card for a replacement session and lets the owner answer it", async () => {
     const t = flow();
     const first = t.runOf("ACM-8");
     void t.permissions.ask(first, t.shell("git push origin main"), signal);
     await tick();
-    expect(t.items.get("perm:4:1")).toMatchObject({ state: "pending" });
-
-    // A fresh session: a new run of the same agent, with nothing waiting on that card.
-    const next = t.runOf("ACM-8");
+    const next = t.runOf("ACM-8", { runId: 5 });
     t.permissions.dropOrphans(next);
-    expect(t.items.get("perm:4:1")).toMatchObject({ state: "cancelled" });
-
-    // A card left pending the same way, then clicked: it closes and says so.
-    const other = t.runOf("ACM-9");
-    void t.permissions.ask(other, t.shell("git push origin main"), signal);
+    expect(t.items.get("perm:4:1")).toMatchObject({ state: "pending" });
+    const asking = t.permissions.ask(next, t.shell("git push origin main"), signal);
     await tick();
-    const stale = t.runOf("ACM-9");
-    expect(() => t.permissions.answer(stale, "ACM-9", "perm:4:1", "once")).toThrow(/ended/);
+    t.permissions.answer(next, "ACM-8", "perm:4:1", "once");
+    expect(await asking).toBe("once");
+    expect([...t.items.values()].filter((i) => i.type === "permission")).toHaveLength(1);
   });
 });
 
@@ -130,10 +125,11 @@ describe("the captain never waits on a card", () => {
       t.permissions.answer(undefined, task, "perm:4:1", "once");
       await tick();
       expect(t.items.get("perm:4:1")).toMatchObject({ state: "answered", chosen: "once" });
-      expect(t.launched.ran).toEqual([line]);
-      expect(t.deferred.take(task, "acme-claude")).toEqual([
-        `The owner allowed \`${line}\`. It runs now as p1, and you are woken with its output when it ends.`,
+      expect(t.launched.ran).toEqual([]);
+      expect(t.woken).toEqual([
+        `The owner allowed \`${line}\`. Make the call again now: it goes ahead once without asking.`,
       ]);
+      expect(await t.permissions.ask(t.runOf(task), t.shell(line), signal)).toBe("once");
 
       // When majhi cannot start it there, the captain is woken and the same command goes through once when it asks again.
       t.launched.fails = true;
@@ -142,7 +138,8 @@ describe("the captain never waits on a card", () => {
       t.permissions.answer(undefined, task, "perm:6:1", "once");
       await tick();
       expect(t.woken).toEqual([
-        "The owner allowed `git push origin release`, but majhi could not start it for you (no runner). Run it again now: it goes ahead once without asking.",
+        `The owner allowed \`${line}\`. Make the call again now: it goes ahead once without asking.`,
+        "The owner allowed `git push origin release`. Make the call again now: it goes ahead once without asking.",
       ]);
       expect(await t.permissions.ask(t.runOf(task), t.shell("git push origin release"), signal)).toBe("once");
       expect(await t.permissions.ask(t.runOf(task), t.shell("git push origin release"), signal)).toBe("no");
@@ -168,34 +165,21 @@ describe("the captain never waits on a card", () => {
   });
 });
 
-describe("a request majhi ends without an answer", () => {
-  const woken = (why: string) =>
-    `Your open permission request ended without an answer (${why}). Run it again if you still need it: majhi's rules may have changed, so it may now run without asking. If you no longer need it, answer in a line.`;
-
-  it("wakes the agent that asked once, in a task room when its session is replaced", async () => {
+describe("permission recovery", () => {
+  it("preserves task and captain cards across replacement and restart", async () => {
     const t = flow();
-    void t.permissions.ask(t.runOf("ACM-8"), t.shell("git push origin main"), signal);
-    await tick();
-    expect(t.woken).toEqual([]);
-
-    t.permissions.dropOrphans(t.runOf("ACM-8"));
-    t.permissions.dropOrphans(t.runOf("ACM-8"));
-    expect(t.items.get("perm:4:1")).toMatchObject({ state: "cancelled" });
-    expect(t.woken).toEqual([woken("its session was replaced")]);
-  });
-
-  it("wakes the captain in its lane after a restart, once, though it never waited on the card", async () => {
-    const t = flow();
-    expect(await t.permissions.ask(t.runOf("CAP-1"), t.shell("git push origin main"), signal)).toBe("no");
+    await t.permissions.ask(t.runOf("CAP-1"), t.shell("git push origin main"), signal);
     void t.permissions.ask(t.runOf("ACM-8", { runId: 5 }), t.shell("git push origin main"), signal);
     await tick();
-
-    t.permissions.recover();
+    const restarted = t.restart();
+    restarted.recover();
+    restarted.wakeAfterRestart();
+    expect(t.items.get("perm:4:1")).toMatchObject({ state: "pending" });
+    expect(t.items.get("perm:5:1")).toMatchObject({ state: "pending" });
     expect(t.woken).toEqual([]);
-    t.permissions.wakeAfterRestart();
-    t.permissions.wakeAfterRestart();
-    // The lane's card and the task's card each end, and each agent is told once for its own room.
-    expect(t.items.get("perm:4:1")).toMatchObject({ state: "cancelled" });
-    expect(t.woken).toEqual([woken("majhi restarted"), woken("majhi restarted")]);
+    restarted.answer(undefined, "CAP-1", "perm:4:1", "once");
+    expect(await restarted.ask(t.runOf("CAP-1", { runId: 6 }), t.shell("git push origin main"), signal)).toBe(
+      "once",
+    );
   });
 });

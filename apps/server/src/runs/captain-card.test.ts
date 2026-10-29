@@ -19,7 +19,7 @@ afterEach(async () => {
 const LINE = "echo ok-$(printf %s done) && rm -rf /tmp/acme-no-such-folder-9f3a";
 
 describe("the captain in a workspace lane never waits on a card", () => {
-  it("is refused at once, keeps the card for the owner, and the owner's Allow runs the command in the lane with the output in its next turn", async () => {
+  it("keeps one card and lets the approved operation retry in its own next turn, once", async () => {
     w = await bossWorld({ real: false });
     const { h } = w;
     const { services } = h.majhi;
@@ -29,10 +29,15 @@ describe("the captain in a workspace lane never waits on a card", () => {
     if (lane === undefined) throw new Error("no lane for Acme");
 
     // The captain's first turn asks to run the command, as its own shell would, and goes on.
+    let executions = 0;
     let outcome: string | undefined = "not asked";
     h.runtime.onSession = (session) => {
       session.script = async (turn) => {
-        if (JSON.stringify(turn.blocks).includes("run the check")) {
+        if (executions > 0) return "end_turn";
+        if (
+          JSON.stringify(turn.blocks).includes("run the check") ||
+          JSON.stringify(turn.blocks).includes("The owner allowed")
+        ) {
           outcome = await turn.ask({
             title: LINE,
             kind: "execute",
@@ -43,6 +48,10 @@ describe("the captain in a workspace lane never waits on a card", () => {
               { id: "reject", name: "Deny", kind: "reject_once" },
             ],
           });
+          if (outcome === "allow") {
+            executions++;
+            turn.emit({ type: "text", messageId: `done:${executions}`, text: "ok-done" });
+          }
         }
         return "end_turn";
       };
@@ -62,29 +71,23 @@ describe("the captain in a workspace lane never waits on a card", () => {
     expect((await h.cmd("room.permission", { task: lane, item: card?.id, option: "allow" })).status).toBe(
       200,
     );
-    await w.until(
-      () => services.processes.list(lane).some((p) => p.status !== "running"),
-      "the process to end",
-    );
-    const [proc] = services.processes.list(lane);
-    expect(proc?.command).toBe(LINE);
-    expect(services.processes.output(lane, proc?.id ?? "", 10)).toContain("ok-done");
+    await w.until(() => executions === 1, "the approved operation to retry once");
+    expect(services.processes.list(lane)).toHaveLength(0);
     expect((await items()).find((i) => i.type === "permission")).toMatchObject({
       state: "answered",
       chosen: "allow",
     });
 
-    // The captain's next turn carries the result, and nothing says majhi fell back to asking again.
-    await w.until(
-      () => h.runtime.sessions.some((s) => JSON.stringify(s.prompts).includes("ok-done")),
-      "the output to reach the captain's next turn",
-    );
     const heard = JSON.stringify(h.runtime.sessions.map((s) => s.prompts));
+    expect(heard).toContain("The owner allowed");
     expect(heard).not.toContain("could not start it for you");
-    expect(heard).not.toContain("Run it again now");
+    expect((await h.cmd("room.permission", { task: lane, item: card?.id, option: "allow" })).status).toBe(
+      409,
+    );
+    expect(executions).toBe(1);
   });
 
-  it("wakes the captain after a restart ended its open request, once", async () => {
+  it("preserves the approval through a server restart and executes the authorized retry once", async () => {
     w = await bossWorld({ real: false });
     const { h } = w;
     const { services } = h.majhi;
@@ -92,10 +95,15 @@ describe("the captain in a workspace lane never waits on a card", () => {
     expect((await h.cmd("autonomy.start", { until: null })).status).toBe(200);
     const lane = await services.autonomy.laneChat("acme");
     if (lane === undefined) throw new Error("no lane for Acme");
+    let executions = 0;
     let outcome: string | undefined = "not asked";
     h.runtime.onSession = (session) => {
       session.script = async (turn) => {
-        if (JSON.stringify(turn.blocks).includes("run the check")) {
+        if (executions > 0) return "end_turn";
+        if (
+          JSON.stringify(turn.blocks).includes("run the check") ||
+          JSON.stringify(turn.blocks).includes("The owner allowed")
+        ) {
           outcome = await turn.ask({
             title: LINE,
             kind: "execute",
@@ -106,6 +114,10 @@ describe("the captain in a workspace lane never waits on a card", () => {
               { id: "reject", name: "Deny", kind: "reject_once" },
             ],
           });
+          if (outcome === "allow") {
+            executions++;
+            turn.emit({ type: "text", messageId: `done:${executions}`, text: "ok-done" });
+          }
         }
         return "end_turn";
       };
@@ -115,15 +127,21 @@ describe("the captain in a workspace lane never waits on a card", () => {
     expect((await w.items(lane)).find((i) => i.type === "permission")).toMatchObject({ state: "pending" });
 
     // majhi dies with the card open: a second server opens the same home.
-    const before = h.runtime.sessions.length;
     extra = h.restart();
-    const heard = () => JSON.stringify(h.runtime.sessions.slice(before).map((s) => s.prompts));
-    await w.until(() => heard().includes("ended without an answer"), "the captain to be told");
-    await extra.majhi.services.runs.idle();
-    expect(heard().split("ended without an answer")).toHaveLength(2);
     const page = await extra.cmd("room.items", { task: lane, limit: 500 });
-    expect((page.body.items as RoomItem[]).find((i) => i.type === "permission")).toMatchObject({
-      state: "cancelled",
+    const card = (page.body.items as RoomItem[]).find((i) => i.type === "permission");
+    expect(card).toMatchObject({ state: "pending" });
+    expect((await extra.cmd("room.permission", { task: lane, item: card?.id, option: "allow" })).status).toBe(
+      200,
+    );
+    await w.until(() => executions === 1, "the owner-approved operation after restart");
+    await extra.majhi.services.runs.idle();
+    const after = await extra.cmd("room.items", { task: lane, limit: 500 });
+    expect(
+      (after.body.items as RoomItem[]).filter((i) => i.type === "permission" && i.state !== "auto"),
+    ).toHaveLength(1);
+    expect((after.body.items as RoomItem[]).find((i) => i.id === card?.id)).toMatchObject({
+      state: "answered",
     });
   });
 });

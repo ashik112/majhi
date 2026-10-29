@@ -15,7 +15,7 @@ cd "$REPO_DIR"
 sh scripts/check.sh
 
 # Laya gets an NVIDIA GPU when Docker can use one. LAYA_GPU=off keeps the CPU; LAYA_GPU=nvidia skips the look.
-if [ "$(uname -s)" = Linux ] && [ "${LAYA:-docker}" = docker ] && [ -z "${LAYA_GPU:-}" ]; then
+if [ "$(uname -s)" = Linux ] && [ "${LAYA:-off}" = docker ] && [ -z "${LAYA_GPU:-}" ]; then
   LAYA_GPU=$(nvidia_gpu)
 fi
 compose_env

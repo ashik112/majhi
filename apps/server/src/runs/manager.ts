@@ -1174,7 +1174,7 @@ export class RunManager {
       [...this.runs.values()].map(async (run) => {
         run.closing = true;
         run.clearTimers();
-        this.permissions.cancelAll(run);
+        this.permissions.cancelAll(run, true);
         await run.session?.close().catch(() => undefined);
         this.endSession(run, "server-stop");
       }),
@@ -2692,7 +2692,7 @@ export class RunManager {
     run.skills = undefined;
     if (run.idleTimer !== undefined) clearTimeout(run.idleTimer);
     run.idleTimer = undefined;
-    this.permissions.cancelAll(run);
+    this.permissions.cancelAll(run, reason !== "stopped" && reason !== "removed");
     if (run.runId !== undefined) this.deps.store.runs.end(run.runId, reason, this.now().toISOString());
     run.session = undefined;
     run.runId = undefined;

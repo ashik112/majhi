@@ -1,7 +1,29 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { dockerSpawner, type RunnerConfig, type RuntimeOptions, removeStaleRunners } from "@majhi/acp";
 import type { ServerEnv } from "../env.ts";
 import { errorMessage } from "../errors.ts";
 import { dockerInspect, type Inspect, RunnerNetwork } from "./network.ts";
+
+const run = promisify(execFile);
+
+/** Share concurrent checks, but retry after either failure or a later image removal. Never pull an image. */
+export function localRunnerReady(image: string, inspect: () => Promise<unknown>): () => Promise<void> {
+  let checking: Promise<void> | undefined;
+  return () => {
+    checking ??= inspect()
+      .then(() => undefined)
+      .catch((err: unknown) => {
+        throw new Error(
+          `The local agent runner ${image} is unavailable. Use Rebuild majhi on Health to restore it. No agent was started. ${errorMessage(err)}`,
+        );
+      })
+      .finally(() => {
+        checking = undefined;
+      });
+    return checking;
+  };
+}
 
 export interface Runner {
   network: RunnerNetwork;
@@ -32,6 +54,9 @@ export function runnerSetup(
   if (r.mode !== "container") return { sessionOptions: env.runtime, runner: undefined };
   const network = new RunnerNetwork(r.network, inspect ?? dockerInspect(r.docker, r.cliEnv));
   const cleaned = removeStaleRunners({ docker: r.docker, cliEnv: r.cliEnv });
+  const imageReady = localRunnerReady(r.image, () =>
+    run(r.docker, ["image", "inspect", r.image], { env: r.cliEnv, timeout: 10_000, maxBuffer: 64 * 1024 }),
+  );
   const config: RunnerConfig = {
     image: r.image,
     network: r.network,
@@ -46,6 +71,7 @@ export function runnerSetup(
     ...guard,
     ready: async () => {
       await cleaned;
+      await imageReady();
       await network.ensure();
     },
   };

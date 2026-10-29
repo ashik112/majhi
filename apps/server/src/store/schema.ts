@@ -324,3 +324,17 @@ export const autonomyTasks = sqliteTable("autonomy_tasks", {
   resumedAt: text("resumed_at"),
   why: text("why"),
 });
+
+/** One approved retry, bound to its task, agent and exact request. */
+export const permissionGrants = sqliteTable(
+  "permission_grants",
+  {
+    task: text("task")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    agent: text("agent").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.task, t.agent, t.fingerprint] })],
+);

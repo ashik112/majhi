@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type {
@@ -914,32 +914,22 @@ export function createHandlers({
       return services.tasks.setFields(input.id, input.fields);
     },
     "captain.reportBug": async (input, ctx) => {
-      // majhi's own code: the Private project named majhi, or the one whose folder is called majhi.
-      const own = (await services.projects.list()).find(
-        (p) => p.org === PRIVATE && (p.id === "majhi" || /[\\/]majhi$/.test(p.path)),
+      const taskId = ctx.meta.task;
+      if (taskId === undefined)
+        throw new UserError("Report the bug in its current task or conversation.", 409);
+      services.tasks.get(taskId);
+      const captured = await services.secretService.capture(
+        `majhi problem: ${input.title}\n\n${input.details}`,
       );
-      if (own === undefined) {
-        throw new UserError(
-          "No project in the Private workspace is majhi's own code. Tell the owner the bug instead.",
-          404,
-        );
-      }
-      const text = `majhi bug: ${input.title}\n\n${input.details}`;
-      const captured = await services.secretService.capture(text);
-      const task = await services.tasks.create({
-        text: captured.text,
-        org: PRIVATE,
-        repos: [{ project: own.id }],
-        attachments: [],
-        start: false,
-        from: ctx.meta.task,
-        byOwner: false,
-        provenance: { kind: "captain", reason: "A bug in majhi's own code, reported by an agent" },
-        gate: "agent",
-        typing: { type: "bug", by: "captain" },
-      });
-      noteSecrets(services, task.id, captured.saved);
-      return { task: task.id };
+      const key = createHash("sha256").update(captured.text).digest("hex");
+      if (services.room.get(taskId, `bug:${key}`) === undefined)
+        services.room.post(taskId as TaskId, `bug:${key}`, {
+          type: "system",
+          level: "warn",
+          text: captured.text,
+        });
+      noteSecrets(services, taskId, captured.saved);
+      return { task: taskId };
     },
     "tasks.create": ({ requestId, ...input }, ctx) => {
       const now = Date.now();
@@ -973,6 +963,12 @@ export function createHandlers({
         const joined =
           rest.parent !== undefined || rest.followUpOf !== undefined || input.dependsOn.length > 0;
         const promote = chat !== undefined && separate !== true && !joined && !rootChat;
+        if (!byOwner && !promote && (maker.kind !== "captain" || input.ownerAsked !== true || joined)) {
+          throw new UserError(
+            "Keep this work in the current task and its plan. Agents cannot create child or follow-up tasks. The captain creates a separate task only when the owner explicitly asks.",
+            409,
+          );
+        }
         const task = await services.tasks.create({
           ...rest,
           text: captured.text,
@@ -1209,8 +1205,15 @@ export function createHandlers({
         ...(ctx.meta.actor.kind === "agent" ? { agent: ctx.meta.actor.id } : {}),
       });
     },
-    "team.add": (input) =>
-      services.tasks.addToTeam(input.task, input.agent, input.lead === undefined ? {} : { lead: input.lead }),
+    "team.add": (input, ctx) => {
+      if (ctx.meta.actor.kind !== "owner")
+        throw new UserError("Only the owner adds workers. Use the current team.", 409);
+      return services.tasks.addToTeam(
+        input.task,
+        input.agent,
+        input.lead === undefined ? {} : { lead: input.lead },
+      );
+    },
     "team.remove": (input) => services.tasks.removeFromTeam(input.task, input.agent),
     "tasks.setLead": (input, ctx) =>
       services.tasks.setLead({
@@ -1218,8 +1221,15 @@ export function createHandlers({
         by: ctx.meta.actor.kind === "owner" ? { kind: "owner" } : { kind: "agent", id: ctx.meta.actor.id },
       }),
     "tasks.staff": (input) => services.autonomy.staff(input),
-    "tasks.addAgent": (input) =>
-      services.tasks.addToTeam(input.id, input.agent, input.lead === undefined ? {} : { lead: input.lead }),
+    "tasks.addAgent": (input, ctx) => {
+      if (ctx.meta.actor.kind !== "owner")
+        throw new UserError("Only the owner adds workers. Use the current team.", 409);
+      return services.tasks.addToTeam(
+        input.id,
+        input.agent,
+        input.lead === undefined ? {} : { lead: input.lead },
+      );
+    },
     "tasks.removeAgent": (input) => services.tasks.removeFromTeam(input.id, input.agent),
     "team.swap": (input) => services.tasks.swapInTeam(input.task, input.agent, input.with),
     "team.set": (input) => services.tasks.setOverride(input),

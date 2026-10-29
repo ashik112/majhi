@@ -229,7 +229,7 @@ export function createDeploy(deps: DeployWorldDeps): DeployWorld {
     tasks: {
       get: (id) => {
         const t = deps.store.tasks.get(id);
-        return t === undefined ? undefined : { id: t.id, org: t.org };
+        return t === undefined ? undefined : { id: t.id, org: t.org, repos: t.repos };
       },
       landedCommits: (id) => new Set(deps.store.tasks.landings(id, 200).map((l) => l.commit)),
     },

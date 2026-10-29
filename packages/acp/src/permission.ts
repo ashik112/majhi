@@ -21,6 +21,7 @@ export function buildAsk(req: RequestPermissionRequest): PermissionAsk {
   const tc = req.toolCall;
   const ask: PermissionAsk = {
     title: tc.title || tc.name || "Permission needed",
+    ...(tc.rawInput === undefined ? {} : { input: tc.rawInput }),
     options: req.options.map((o) => ({ id: o.optionId, name: o.name, kind: o.kind })),
   };
   if (tc.toolCallId) ask.toolCallId = tc.toolCallId;

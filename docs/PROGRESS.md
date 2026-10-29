@@ -3220,3 +3220,55 @@ Left and known:
 - Only Python projects get an environment. Node, PHP, Ruby and Go projects start as before (the agent installs from the package store). Recorded in DECISIONS (2026-10-22) as a design question: an install in the worktree can edit a lock file.
 - An editable install of the project itself (`-e .`), local paths and index options are left out of the shared environment (named in `ready.json`).
 - The environment is read-only. A package the task adds goes to `<task folder>/.pydeps` (on `PYTHONPATH`; TASK.md says how) and in the requirements file, and the next start builds a new environment from it.
+
+## Stop native Laya from returning, 2026-10-29
+
+Plan: block native Laya in the helper before it reads an existing install, default startup to Laya off, and check install and repeated decision requests without running a real model.
+
+Native Laya is disabled in the app, including helpers installed with `MAJHI_LAYA=native`. Status and install report the reason; decision jobs fail before writing or starting Python. Startup defaults to `LAYA=off`; Docker inference requires an explicit `LAYA=docker`. Existing provider fallback chains remain in place.
+
+Checked: `go test ./internal/laya`, `go build ./internal/app`, both macOS helper builds, all 13 host contract tests, server typecheck, Biome on the contract test, shell syntax, and startup modes (off by default, native without a Docker profile, explicit Docker with CPU or NVIDIA). No real model ran.
+
+The signed patched helper is installed locally with the previous binary backed up. The helper and Laya remain stopped. The owner authorized committing, merging to main and pushing these changes.
+
+## Workflow stabilization, 2026-10-29
+
+Plan: one effort, with no automatic follow-up tasks. (1) Block agent-created task fan-out and keep teams owner-selected. (2) Require explicit successful step completion; waiting and failed turns cannot advance a plan. (3) Preserve permission cards and scoped, one-use grants across restart. (4) Reconcile checked commits and observed deployment results. (5) Treat slow health probes as temporary and check runner readiness before launch. Regressions use fake agents and generic versions of the failed conversations, including interruptions and restarts. Run targeted state-machine, authorization and deploy tests, then typecheck.
+
+Implementation and validation are complete on `fix/workflow-stability`. The owner authorized merging to main and pushing. Existing Laya changes remain in the working tree. The local server remains stopped; this code and additive SQLite migration 201 have not been activated against the live database.
+
+What changed:
+- Ordinary agents keep work in their task, including internal creation paths. The captain creates independent work only for an explicit owner request. Finding conversion is owner-only, repeated bug reports stay in the same room, and plans cannot recruit workers.
+- A step needs an explicit successful `step_done`, with no pending operations or decisions. A new or waiting turn clears an older signal. A missing signal gets one correction; a stopped step cannot reach review.
+- Permission cards survive restart and replacement. One-use grants persist atomically with the owner's answer and bind to task, agent, exact arguments and connection action. Grants expire and are consumed atomically. The server does not execute a persisted command.
+- Deploy verification accepts full-tree equality with trusted landings. Fresh target observations take precedence over old records. Planned records reconcile only for the landed task, verified content, a stable observation and passing health verification. Reconciliation starts and rolls back no jobs.
+- Slow CLI probes warn and retry after 30 seconds. Missing runner images are checked before launch, with no registry pull and an existing Health rebuild action.
+
+Checked: 74 tests in 19 targeted files, all four workspace typechecks, the production server bundle, and `git diff --check`. Tests include actual Git merge commits, SQLite close and reopen, and task-agent and captain approvals through an app restart. Fake agents and fake external services spend no tokens and perform no live deployment or messaging. Migration 201 follows main's latest migration, 200; local main is merged into the branch.
+
+Targeted regression command:
+
+```sh
+node_modules/.bin/vitest run \
+  apps/server/src/tasks/crew.test.ts \
+  apps/server/src/tasks/commands.test.ts \
+  apps/server/src/tasks/work-in-flight.test.ts \
+  apps/server/src/tasks/gate.test.ts \
+  apps/server/src/rooms/ask.test.ts \
+  apps/server/src/runs/permission-flow.test.ts \
+  apps/server/src/runs/permission-recovery.test.ts \
+  apps/server/src/runs/captain-card.test.ts \
+  apps/server/src/runs/resume.test.ts \
+  apps/server/src/deploy/stability.test.ts \
+  apps/server/src/deploy/service.test.ts \
+  apps/server/src/deploy/blocked.test.ts \
+  apps/server/src/deploy/discover.test.ts \
+  apps/server/src/deploy/sync.test.ts \
+  apps/server/src/cases/task-deploy.test.ts \
+  apps/server/src/store/store.test.ts \
+  apps/server/src/health/checks.test.ts \
+  apps/server/src/runner/setup.test.ts \
+  packages/acp/src/runner/docker.test.ts --maxWorkers 2
+```
+
+Remaining: activate the rebuilt server and runner images, then observe real account and deployment behavior. Production infrastructure and client conversations were not changed during this pass.

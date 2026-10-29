@@ -108,6 +108,8 @@ export type MediaBlock =
 
 export interface PermissionAsk {
   toolCallId?: string;
+  /** Exact tool arguments, used only to bind an approval to this request. Never logged. */
+  input?: unknown;
   title: string;
   kind?: string; // ACP tool kind, for auto-allow by perms
   command?: string; // for execute: the command line, when known

@@ -187,7 +187,12 @@ function withStep(plan: TeamPlan, i: number, change: (s: PlanStep) => PlanStep):
 
 /** Step `i` starts with `owner` (a step handed to a replacement names the replacement from now on). */
 export function begin(plan: TeamPlan, i: number, owner: string, lead: string): TeamPlan {
-  return withStep(plan, i, (s) => ({ ...s, who: owner === lead ? "me" : owner, status: "doing" }));
+  return withStep(plan, i, (s) => ({
+    ...s,
+    result: undefined,
+    who: owner === lead ? "me" : owner,
+    status: "doing",
+  }));
 }
 
 /** Step `i` is done, with the one line its owner posted. */
@@ -218,11 +223,12 @@ export function sendBack(
     if (j === target)
       return {
         ...s,
+        result: undefined,
         sentBack: times,
         reason: why,
         status: stopped ? ("stopped" as const) : ("todo" as const),
       };
-    if (j > target && j <= by) return { ...s, status: "todo" as const };
+    if (j > target && j <= by) return { ...s, result: undefined, status: "todo" as const };
     return s;
   });
   return { plan: { ...plan, steps }, stopped };
@@ -274,6 +280,6 @@ export function stepPrompt(plan: TeamPlan, i: number, owner: string, why?: strin
     `The plan, @${owner}, with where each step stands:`,
     ...progressLines(plan),
     "",
-    "Do this step and nothing else; the next one starts when you end your turn. Finish with one line saying what you did, or what you found. Do not hand work to anyone: majhi hands the next step on.",
+    "Do this step and nothing else. Only after it succeeds, call majhi-room step_done with the result and how you verified it, then end your turn. If it is waiting or failed, report that without calling step_done. Never create a subtask or follow-up: keep the work in this plan.",
   ].join("\n");
 }

@@ -1,12 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  PLAN_STEPS_MAX,
-  STEP_SEND_BACKS_MAX,
-  type Task,
-  type TaskId,
-  type TeamPlan,
-  WORKERS_MAX,
-} from "@majhi/shared";
+import { PLAN_STEPS_MAX, STEP_SEND_BACKS_MAX, type Task, type TaskId, type TeamPlan } from "@majhi/shared";
 import { UserError } from "../errors.ts";
 import type { RoomService } from "../room/service.ts";
 import type { RunManager } from "../runs/manager.ts";
@@ -19,7 +12,6 @@ import {
   doingBy,
   finish,
   type Hand,
-  hasRoomForWorker,
   newLead,
   next,
   noteResult,
@@ -65,7 +57,7 @@ export interface CrewDeps {
 
 /** The review step the plan ends with when the workspace asks for a review before the owner. */
 export const REVIEW_STEP = (last: number): string =>
-  `Review the work of steps 1 to ${last} against the task. If it needs changes, call send_back with the number of the step to redo and why, then end your turn. If it is good, say so in one line.`;
+  `Review the work of steps 1 to ${last} against the task. If it needs changes, call send_back with the number of the step to redo and why, then end your turn. If it is good, call step_done with your verdict and verification, then end your turn.`;
 
 /**
  * Lead and workers. The lead records a short plan; each step names the agent that owns it, and the steps
@@ -98,24 +90,19 @@ export class Crew {
   // The lead's plan
 
   /**
-   * `record_plan`: the lead's plan becomes the steps. Each worker it names joins the team (at most
-   * `WORKERS_MAX`), and when the workspace asks for a review before the owner the plan ends with one.
+   * The lead's plan uses only the team selected by the owner. A configured review uses an existing teammate.
    */
   async record(task: Task, agent: string, plan: TeamPlan, options: { review: boolean }): Promise<string> {
     const lead = task.team[0];
     if (agent !== lead) throw new UserError(`Only the lead, @${lead ?? "nobody"}, records the plan.`);
-    let current = task;
-    const names = new Set<string>();
+    const current = task;
     for (const step of plan.steps) {
-      const who = step.who.trim().replace(/^@/, "").toLowerCase();
-      if (who === "me" || who === "" || names.has(who)) continue;
-      names.add(who);
-      if (current.team.some((a) => a.toLowerCase() === who)) continue;
-      if (!hasRoomForWorker(current.team))
+      if (ownerOf(step, current.team) === undefined) {
         throw new UserError(
-          `A task has the lead and at most ${WORKERS_MAX} workers: ${current.team.map((a) => `@${a}`).join(", ")}. Give @${who}'s steps to one of them.`,
+          `@${step.who} is not on this task's team. Use the existing team; only the owner adds workers.`,
+          409,
         );
-      current = await this.deps.host.addToTeam(current.id, who, { by: agent });
+      }
     }
     // The steps start fresh: progress belongs to what majhi ran, never to what an agent wrote.
     const steps = plan.steps.map((s) => ({ who: s.who, what: s.what }));
@@ -133,7 +120,7 @@ export class Crew {
     const { host } = this.deps;
     const lead = task.team[0] ?? "";
     const taken = new Set(steps.map((s) => ownerOf(s, task.team)));
-    const candidates = (await host.reviewers(task)).filter((c) => c.inTeam || hasRoomForWorker(task.team));
+    const candidates = (await host.reviewers(task)).filter((c) => c.inTeam);
     // A reviewer that builds nothing in this plan, so a cheaper model costs the work no quality.
     const free = candidates.filter((c) => !taken.has(c.id));
     const pick = pickReviewer(free.length > 0 ? free : candidates, lead);
@@ -143,10 +130,8 @@ export class Crew {
       throw new UserError(
         `A plan has at most ${PLAN_STEPS_MAX} steps, and this workspace ends it with a review before the owner: give ${PLAN_STEPS_MAX - 1} steps or fewer. Join steps together.`,
       );
-    let now = task;
-    if (!pick.inTeam) now = await host.addToTeam(task.id, pick.id, { by: lead });
     const model = taken.has(pick.id) ? undefined : await host.cheapestModel(pick.id);
-    if (model !== undefined) await host.setModel(now.id, pick.id, model);
+    if (model !== undefined) await host.setModel(task.id, pick.id, model);
     steps.push({ who: pick.id === lead ? "me" : pick.id, what: REVIEW_STEP(steps.length) });
     return pick.id;
   }
@@ -155,11 +140,10 @@ export class Crew {
   // Running the steps
 
   /**
-   * An agent ended a turn with this last message. When it owns the step in progress, the step is done: one
-   * result line goes in the room (what it reported with `step_done`, else the first line of the message) and
-   * the next step starts. Anything else it said goes nowhere: no mention wakes anyone.
+   * A successful step_done signal completes the current step when its turn ends. A missing signal gets one
+   * correction on the same step, then stops without advancing. Conversation text never proves success.
    */
-  turnEnded(taskId: string, agent: string, text: string): Promise<void> {
+  turnEnded(taskId: string, agent: string, _text: string): Promise<void> {
     return this.serial(taskId, async () => {
       const task = this.deps.store.tasks.get(taskId);
       if (task === undefined || task.status !== "running") return;
@@ -167,12 +151,41 @@ export class Crew {
       if (plan === undefined) return;
       const i = doingBy(plan, agent, task.team);
       if (i !== undefined) {
-        const result = plan.steps[i]?.result ?? oneLine(text);
-        // The step's result is kept in the plan. The agent's own message already says it, so no line goes in the room.
-        this.deps.plans.update(taskId, (p) => finish(p, i, result === "" ? "done" : result));
+        const result = plan.steps[i]?.result;
+        if (result === undefined || result.trim() === "") {
+          if ((plan.steps[i]?.completionRetries ?? 0) >= 1) {
+            const why =
+              "The step ended twice without a successful step_done result. Its work is still incomplete.";
+            this.deps.plans.update(taskId, (p) => ({
+              ...p,
+              steps: p.steps.map((s, n) => (n === i ? { ...s, status: "stopped", reason: why } : s)),
+            }));
+            void this.deps.host.pauseForOwner(taskId, why).catch(() => undefined);
+            return;
+          }
+          this.deps.plans.update(taskId, (p) => ({
+            ...p,
+            steps: p.steps.map((s, n) => (n === i ? { ...s, status: "todo", completionRetries: 1 } : s)),
+          }));
+          await this.advance(task, agent);
+          return;
+        }
+        this.deps.plans.update(taskId, (p) => finish(p, i, result));
       }
       await this.advance(task, agent);
     });
+  }
+
+  /** A waiting or interrupted turn cannot leave an earlier completion signal behind. */
+  defer(taskId: string, agent: string): void {
+    const task = this.deps.store.tasks.get(taskId);
+    const plan = this.deps.plans.latest(taskId)?.plan;
+    const i = task === undefined || plan === undefined ? undefined : doingBy(plan, agent, task.team);
+    if (i !== undefined)
+      this.deps.plans.update(taskId, (p) => ({
+        ...p,
+        steps: p.steps.map((s, n) => (n === i ? { ...s, result: undefined } : s)),
+      }));
   }
 
   /** The agent's own one-line result for its step, kept until its turn ends. */
@@ -181,6 +194,15 @@ export class Crew {
     const plan = this.deps.plans.latest(taskId)?.plan;
     const i = task === undefined || plan === undefined ? undefined : doingBy(plan, agent, task.team);
     if (i === undefined) return "You have no step in the plan right now. Nothing to report.";
+    const pending = this.deps.store.room.pendingOfTypes(
+      [taskId],
+      ["permission", "approval", "ask", "secret-request"],
+    );
+    if ((pending.get(taskId)?.length ?? 0) > 0)
+      throw new UserError(
+        "This step still has pending operations or decisions. Complete them before calling step_done.",
+        409,
+      );
     this.deps.plans.update(taskId, (p) => noteResult(p, i, result));
     return `Noted. Step ${i + 1} is done when your turn ends.`;
   }
@@ -332,7 +354,7 @@ export class Crew {
   /** Whether the task has a plan with a step still to do. */
   unfinished(taskId: string): boolean {
     const plan = this.deps.plans.latest(taskId)?.plan;
-    return plan !== undefined && unfinished(plan);
+    return plan?.steps.some((s) => statusOf(s) !== "done") ?? false;
   }
 
   // ---------------------------------------------------------------------------

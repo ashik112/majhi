@@ -25,15 +25,15 @@ export interface CoordinatorDeps {
   store: Store;
   room: RoomService;
   tasks: TaskService;
-  /** The plan's steps: a finished turn is what finishes the step its agent was on. */
-  crew: Pick<Crew, "turnEnded">;
+  /** Advances a step only after an explicit successful result; waiting turns clear that signal. */
+  crew: Pick<Crew, "turnEnded"> & Partial<Pick<Crew, "defer">>;
   /** Whether the agent waits on a background run it started (`wait: true`): then its step waits too. */
   waitsOnProcess?: ((task: string, agent: string) => boolean) | undefined;
 }
 
 /**
  * The room (SPEC 5.3). When an agent ends a turn, its question to the owner becomes a Reply card, and the
- * step of the plan it was on is done. Nothing an agent writes wakes another agent: workers get work only
+ * step stays open unless it has an explicit successful result. Workers get work only
  * from the plan (`Crew`), and the owner's @mention is how an agent joins a task.
  */
 export class RoomCoordinator {
@@ -72,7 +72,11 @@ export class RoomCoordinator {
     if (questioned) this.postQuestion(task.id, turn.agent, text);
     // The step waits while its agent waits on the owner or on a background process, and when its model's
     // safeguards stopped it (the idle watch gives the step to another agent then).
-    if (asked || questioned || busy || turn.refused === true) return;
+    const pending = store.room.pendingOfTypes([task.id], ["permission", "approval", "ask", "secret-request"]);
+    if (asked || questioned || busy || turn.refused === true || (pending.get(task.id)?.length ?? 0) > 0) {
+      this.deps.crew.defer?.(task.id, turn.agent);
+      return;
+    }
     await this.deps.crew.turnEnded(task.id, turn.agent, text);
   }
 

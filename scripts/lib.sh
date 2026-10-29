@@ -49,12 +49,10 @@ compose_env() {
   fi
   export MAJHI_SSH_AGENT
 
-  # Laya in Docker (PyTorch on the CPU, or CUDA on an NVIDIA GPU) everywhere but Apple silicon Macs,
-  # which run it natively (SPEC 5.12). LAYA=docker on a Mac is the fallback; LAYA=off skips it.
+  # Laya stays off by default. Native inference is disabled in the helper because of excessive
+  # memory use. LAYA=docker explicitly opts into PyTorch on the CPU or an NVIDIA GPU.
   # MAJHI_LAYA records the mode for the host helper, whose updates build and start Laya the same way.
-  if [ -z "${LAYA:-}" ]; then
-    if [ "$(uname -s)-$(uname -m)" = Darwin-arm64 ]; then LAYA=native; else LAYA=docker; fi
-  fi
+  LAYA=${LAYA:-off}
   MAJHI_LAYA=$LAYA
   COMPOSE_PROFILES=""
   MAJHI_LAYA_GPU=""

@@ -239,5 +239,6 @@ export function permissionPayload(
     ...(item.connection === undefined ? {} : { connection: item.connection }),
     ...(item.risk === undefined ? {} : { risk: item.risk }),
     ...(item.hint === undefined ? {} : { hint: item.hint }),
+    ...(item.resume === undefined ? {} : { resume: item.resume }),
   };
 }

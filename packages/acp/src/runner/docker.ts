@@ -299,6 +299,7 @@ export function dockerRunArgs(
     "run",
     options.tty === true ? "-it" : "-i",
     "--rm",
+    "--pull=never",
     "--init",
     "--name",
     name,

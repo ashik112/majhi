@@ -1,7 +1,7 @@
 import type { AuditBy, AuditDecision, AuditEntry, AuditList, AuditListInput } from "@majhi/shared";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, lte, max, type SQL, sql } from "drizzle-orm";
 import type { Db } from "./db.ts";
-import { audit, runs, skillUses, taskAllowances, tasks } from "./schema.ts";
+import { audit, permissionGrants, runs, skillUses, taskAllowances, tasks } from "./schema.ts";
 
 /** A JSON array of names as stored on a run; undefined when none was recorded or it is not an array of strings. */
 function namesOf(json: string | null): string[] | undefined {
@@ -347,6 +347,37 @@ export class PermissionRepo {
       .orderBy(column)
       .all()
       .flatMap((r) => (r.value === null ? [] : [r.value]));
+  }
+
+  /** Saves one retry. Expired grants are discarded instead of accumulating. */
+  grantOnce(task: string, agent: string, fingerprint: string, expiresAt: number, now: number): void {
+    this.db.transaction(() => {
+      this.db.delete(permissionGrants).where(lte(permissionGrants.expiresAt, now)).run();
+      this.db
+        .insert(permissionGrants)
+        .values({ task, agent, fingerprint, expiresAt })
+        .onConflictDoUpdate({
+          target: [permissionGrants.task, permissionGrants.agent, permissionGrants.fingerprint],
+          set: { expiresAt },
+        })
+        .run();
+    });
+  }
+
+  /** Atomically consumes the matching grant. A different agent, request or task cannot use it. */
+  takeOnce(task: string, agent: string, fingerprint: string, now: number): boolean {
+    const found = this.db
+      .delete(permissionGrants)
+      .where(
+        and(
+          eq(permissionGrants.task, task),
+          eq(permissionGrants.agent, agent),
+          eq(permissionGrants.fingerprint, fingerprint),
+        ),
+      )
+      .returning({ until: permissionGrants.expiresAt })
+      .get();
+    return found !== undefined && found.until > now;
   }
 
   allow(task: string, kind: string): void {
