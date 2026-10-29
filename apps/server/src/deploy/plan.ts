@@ -21,7 +21,7 @@ import type { DeployService } from "./service.ts";
  */
 
 export interface DeployPlanDeps {
-  service: Pick<DeployService, "evaluate">;
+  service: Pick<DeployService, "evaluate"> & Partial<Pick<DeployService, "reconcilePlanned">>;
   repo: Pick<DeployRepo, "find" | "ofTask">;
   /** Who does each deploy step, by the one ship decision. */
   ship(task: string): Promise<Pick<ShipPlan, "steps" | "rest" | "facts">>;
@@ -84,6 +84,7 @@ export class DeployPlanner {
     };
     const environments = new Map<string, readonly DeployEnvironment[]>();
     for (const rec of mine) {
+      this.deps.service.reconcilePlanned?.(rec);
       if (!environments.has(rec.project)) {
         environments.set(rec.project, await this.deps.environments(rec.project).catch(() => []));
       }

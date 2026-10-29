@@ -414,8 +414,11 @@ export class FindingsService {
     actor: FindingActor,
     options: { followUpOf?: string } = {},
   ): Promise<FindingToTaskResult> {
-    if (actor.kind === "agent") {
-      throw new UserError("Only the owner and the captain make tasks from findings.", 409);
+    if (actor.kind !== "owner") {
+      throw new UserError(
+        "Only the owner creates a task from a finding. Keep related work in its existing task.",
+        409,
+      );
     }
     const found = this.get(id);
     this.reach(actor, found);

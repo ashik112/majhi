@@ -67,7 +67,7 @@ export type HostSource =
   | { status?: undefined; problem: string };
 
 /** Remembers each CLI's version for a while, so a health check every few minutes does not start every CLI. */
-export type ToolCache = Map<string, { at: number; check: Check }>;
+export type ToolCache = Map<string, { at: number; check: Check; ttlMs?: number }>;
 
 export interface CheckContext {
   env: ServerEnv;
@@ -668,14 +668,14 @@ export function exportCheck(fingerprint: string, last: KeyExportRecord | undefin
 }
 
 /** Each agent CLI's version. A missing CLI fails when an account uses it, and warns otherwise. */
-async function checkTools(ctx: CheckContext): Promise<Check[]> {
-  const { env, services } = ctx;
+export async function checkTools(ctx: CheckContext): Promise<Check[]> {
+  const { services } = ctx;
   const now = ctx.now ?? Date.now;
   const accounts = await services.accounts.list().catch(() => []);
   return Promise.all(
     services.runtime.toolInfos().map(async (tool): Promise<Check> => {
       const cached = ctx.toolCache?.get(tool.id);
-      if (cached !== undefined && now() - cached.at < TOOL_CACHE_MS) return cached.check;
+      if (cached !== undefined && now() - cached.at < (cached.ttlMs ?? TOOL_CACHE_MS)) return cached.check;
       const base = { id: `tool:${tool.id}`, group: "majhi", name: `${tool.name} CLI` } as const;
       let check: Check;
       try {
@@ -686,11 +686,23 @@ async function checkTools(ctx: CheckContext): Promise<Check[]> {
         };
       } catch (err) {
         const used = accounts.some((a) => a.tool === tool.id);
+        const timeout =
+          /timed? out|timeout/i.test(errorMessage(err)) ||
+          ["ETIMEDOUT", "AbortError", "TimeoutError"].includes(errorCode(err) ?? "");
+        const runnerUnavailable = errorMessage(err).startsWith("The local agent runner ");
         check = {
           ...base,
-          status: used ? "fail" : "warn",
-          detail: `${firstLine(errorMessage(err))}. Update majhi to reinstall it.`,
+          status: timeout || runnerUnavailable ? "warn" : used ? "fail" : "warn",
+          detail: runnerUnavailable
+            ? "The agent runner is unavailable. Restore it with Rebuild majhi on Health; the CLI has not been checked."
+            : timeout
+              ? "The host is slow: the CLI version check timed out. Majhi retries shortly."
+              : `${firstLine(errorMessage(err))}. Update majhi to reinstall it.`,
         };
+        if (timeout || runnerUnavailable) {
+          ctx.toolCache?.set(tool.id, { at: now(), check, ttlMs: 30_000 });
+          return check;
+        }
       }
       ctx.toolCache?.set(tool.id, { at: now(), check });
       return check;

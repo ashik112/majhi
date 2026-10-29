@@ -815,6 +815,8 @@ export const PlanStepSchema = z.strictObject({
   result: z.string().max(300).optional(),
   /** Times the step was sent back for changes. */
   sentBack: z.number().int().nonnegative().optional(),
+  /** Bounded correction when a turn ends without reporting success. */
+  completionRetries: z.number().int().min(0).max(1).optional(),
   /** Why it stopped or was last sent back. */
   reason: z.string().max(600).optional(),
 });
@@ -951,6 +953,14 @@ export const RoomItemSchema = z.discriminatedUnion("type", [
     toolCallId: z.string().optional(),
     options: z.array(PermissionOptionSchema),
     state: z.enum(["pending", "answered", "auto", "cancelled"]),
+    /** A bounded retry after restart. Only a hash is stored, never raw tool arguments or secrets. */
+    resume: z
+      .object({
+        fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
+        expiresAt: z.number().int().positive(),
+        tool: z.object({ connection: z.string(), name: z.string() }).optional(),
+      })
+      .optional(),
     /** The option picked, by the owner (`answered`) or by the workspace's level (`auto`). */
     chosen: z.string().optional(),
     /** What kind of action it asks for (docs/briefs/workflow-reset.md, step 1b). Older items lack it. */

@@ -246,6 +246,8 @@ func New(o Options) (*App, error) {
 		Kind: editor.PathKind, IsExecutable: editor.IsExecutableFile,
 	})
 	a.laya = laya.New(laya.Options{
+		// Keep native inference off even when an older service has MAJHI_LAYA=native.
+		Disabled:  true,
 		MajhiHome: cfg.MajhiHome, Home: cfg.Home, Path: path, GOOS: o.GOOS, Arch: o.Arch, OSRelease: o.OSRelease,
 		Run: deps.Run, Source: py.Layad, Log: deps.Log,
 	})

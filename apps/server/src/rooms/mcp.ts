@@ -112,7 +112,7 @@ const ROOM_TOOLS: Tool[] = [
   {
     name: "step_done",
     description:
-      "Say what your step of the plan produced, in one line. majhi posts it in the room as the step's result when your turn ends and starts the next step. Without it, the first line of your last message is used.",
+      "Mark your current plan step successful with its result and verification. Call only after the requested work succeeds. Waiting, failed or incomplete work must not call step_done. Ending a turn alone never completes a step.",
     input: z.object({ result: z.string().trim().min(1).max(300) }),
   },
   {

@@ -2157,6 +2157,17 @@ ALTER TABLE deploys ADD COLUMN version TEXT;
 ALTER TABLE deploys ADD COLUMN replaces TEXT;
 `,
   },
+  {
+    id: 201,
+    name: "durable one-use permission grants",
+    sql: `CREATE TABLE permission_grants (
+      task TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+      agent TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      expires_at INTEGER NOT NULL,
+      PRIMARY KEY (task, agent, fingerprint)
+    );`,
+  },
 ];
 
 /** Applies every migration not yet recorded, each in its own transaction. Returns the ids it applied. */

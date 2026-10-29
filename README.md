@@ -74,7 +74,7 @@ majhi finds the GitHub, GitLab and Bitbucket logins and SSH keys already on your
 
 An agent desk makes hundreds of small calls a day. Is this task big or small? Which model fits? Which team should take it? Did the reviewer approve? Is this text in a repo trying to give the agent orders? Paying a frontier model for each of those adds up fast.
 
-majhi hands them to **[Laya](https://github.com/NandhaKishorM/laya)**, a small open model that runs on your own machine (natively on Apple silicon). It is free, private and quick, and it only acts when its answer clearly beats a guess; otherwise plain rules decide. Agents can ask it quick yes or no questions instead of spending their own tokens, and the cost view shows what it saved. The big models only get the work that needs them.
+majhi supports **[Laya](https://github.com/NandhaKishorM/laya)** for small decisions, but leaves it off by default. Native Laya is disabled because of excessive memory use. Docker inference is available with an explicit `LAYA=docker` opt-in. When Laya is unavailable, decisions use their configured fallback chain, which always ends with plain rules.
 
 And you always know the bill: tokens, cost and every account's usage window, per client, project and agent. Long sessions compact before they fill up, so costs do not creep.
 
@@ -122,7 +122,7 @@ You need:
 
 Then run the install line above.
 
-At login, the host helper (the LaunchAgent `dev.majhi.host`) opens OrbStack or Docker Desktop when it is not running, then starts majhi. On Apple silicon it also runs Laya on the Mac's GPU.
+At login, the host helper (the LaunchAgent `dev.majhi.host`) opens OrbStack or Docker Desktop when it is not running, then starts majhi. The helper does not start native Laya, including models installed by an earlier version.
 
 ### Linux
 
@@ -139,7 +139,7 @@ Then run the install line above.
 
 At login, systemd starts two user units: the host helper (`majhi-host.service`), which starts majhi, and majhi's SSH agent (`majhi-ssh-agent.service`), used when your session has none. Docker Engine starts at boot once you run `sudo systemctl enable --now docker`.
 
-With an NVIDIA GPU and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), the installer and `make up` give Laya the GPU. Its image is then a few GB bigger. `LAYA_GPU=off` (`curl ... | LAYA_GPU=off sh`, or `make up LAYA_GPU=off`) keeps it on the CPU, and `.env.example` says what an older GPU needs.
+With an NVIDIA GPU and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), `make up LAYA=docker` gives Laya the GPU. Its image is then a few GB bigger. `LAYA_GPU=off` (`curl ... | LAYA=docker LAYA_GPU=off sh`, or `make up LAYA=docker LAYA_GPU=off`) keeps it on the CPU, and `.env.example` says what an older GPU needs.
 
 ### Windows (WSL2)
 
@@ -154,7 +154,7 @@ Run the line in the distro's terminal. Keep your repos in the distro (for exampl
 
 Then run the install line above.
 
-At sign-in, Docker Desktop starts the distro, and systemd starts the host helper and majhi's SSH agent there, as on Linux. The installer turns on lingering for your user so they run with no terminal open, or prints the `sudo loginctl enable-linger` line to run. WSL2 usually has no keyring, so export the secrets key on majhi's Health page and keep the file safe. With an NVIDIA driver in Windows, Laya gets the GPU, as on Linux.
+At sign-in, Docker Desktop starts the distro, and systemd starts the host helper and majhi's SSH agent there, as on Linux. The installer turns on lingering for your user so they run with no terminal open, or prints the `sudo loginctl enable-linger` line to run. WSL2 usually has no keyring, so export the secrets key on majhi's Health page and keep the file safe. With an NVIDIA driver in Windows and an explicit `LAYA=docker` opt-in, Laya gets the GPU, as on Linux.
 
 The river journey walks you through your project folder, your first AI account, your clients, their git logins, your repos and the captain. After that, updates are one click.
 

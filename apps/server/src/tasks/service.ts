@@ -580,6 +580,12 @@ export class TaskService {
   // Create
 
   async create(given: CreateInput): Promise<Task> {
+    if (given.byOwner !== true && (given.parent !== undefined || given.followUpOf !== undefined)) {
+      throw new UserError(
+        "Keep related work in the current task and its plan. Only the owner creates child or follow-up tasks.",
+        409,
+      );
+    }
     const promoting = given.promote === undefined ? undefined : this.promotableChat(given);
     // A separate title becomes the first line, so the parser and the brief see one text as usual.
     const titled = given.title === undefined ? given : { ...given, text: `${given.title}\n\n${given.text}` };
@@ -4028,6 +4034,7 @@ export class TaskService {
    * agent got. A `brief` prompt makes the agent read TASK.md, so it only records the block.
    */
   async beforePrompt(turn: { task: string; agent: string; brief: boolean }): Promise<string | undefined> {
+    this.crew.defer(turn.task, turn.agent);
     try {
       const task = this.deps.store.tasks.get(turn.task);
       if (task === undefined || task.team[0] !== turn.agent) return undefined;

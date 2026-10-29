@@ -105,6 +105,8 @@ export function syncFact(h: SyncHead): string {
 
 /** What a deploy reads from a project's repository. Read only. */
 export interface DeployGit {
+  /** Full repository tree for verifying a merge that preserves checked content. */
+  tree?(path: string, commit: string): Promise<string | undefined>;
   /** The head a deploy ships, read from the source remote's base and checked against each deploy remote's. */
   heads(path: string, base: string, source: string, deploy: readonly string[]): Promise<DeployHead>;
   /** The newest tip of the base branch: the local branch and each remote's copy, whichever contains the others. For reading files only: a deploy decides from `heads`. */
@@ -139,6 +141,12 @@ export function envKeys(text: string): string[] {
 
 export const deployGit: DeployGit = {
   heads: readHeads,
+  async tree(path, commit) {
+    if (!/^[a-f0-9]{40,64}$/.test(commit)) return undefined;
+    return git(path, ["rev-parse", "--verify", `${commit}^{tree}`])
+      .then((out) => out.trim())
+      .catch(() => undefined);
+  },
   async file(path, commit, name) {
     return git(path, ["show", `${commit}:${name}`]).catch(() => undefined);
   },

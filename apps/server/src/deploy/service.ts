@@ -77,6 +77,7 @@ export interface DeployProject {
 export interface DeployTask {
   id: string;
   org: string | undefined;
+  repos?: readonly { project: string; landed?: { commit: string } | undefined }[];
 }
 
 export interface DeployDeps {
@@ -209,6 +210,69 @@ export class DeployService {
     { at: number; answer: { kind: "unpushed" | "setup"; why: string } | undefined }
   >();
 
+  private readonly observed = new Map<number, number>();
+
+  /** Read the actual target in the background; reports in a conversation never mark a deploy live. */
+  reconcilePlanned(record: DeployRecord): void {
+    const last = this.observed.get(record.id);
+    if (record.state !== "planned" || (last !== undefined && this.deps.now().getTime() - last < 30_000))
+      return;
+    if (this.observed.size >= 1000) this.observed.clear();
+    this.observed.set(record.id, this.deps.now().getTime());
+    const work = this.observePlanned(record)
+      .catch(() => undefined)
+      .finally(() => {
+        this.flying.delete(work);
+      });
+    this.flying.add(work);
+  }
+
+  private async observePlanned(record: DeployRecord): Promise<void> {
+    const landing =
+      record.task === undefined
+        ? undefined
+        : this.deps.tasks.get(record.task)?.repos?.find((r) => r.project === record.project)?.landed;
+    if (landing === undefined) return;
+    const project = await this.deps.projects.get(record.project);
+    const env = project.environments.find((e) => e.env === record.env);
+    if (env?.recipe === undefined || project.base === undefined) return;
+    const current = await this.current(record.project, record.env);
+    if (current?.commit === undefined || current.from === "record" || current.from === "owner") return;
+    const head = await this.headOf(project, project.base, record.runs, true);
+    if (head.kind !== "ready") return;
+    if (head.commit !== current.commit) {
+      const trees = this.deps.git.tree;
+      if (trees === undefined) return;
+      const expected = await trees(project.path, head.commit);
+      if (expected === undefined || (await trees(project.path, current.commit)) !== expected) return;
+    }
+    if (current.commit !== landing.commit) {
+      const expected = await this.deps.git.tree?.(project.path, landing.commit);
+      if (expected === undefined || (await this.deps.git.tree?.(project.path, current.commit)) !== expected)
+        return;
+    }
+    if (!(await this.verified(project, current.commit))) return;
+    const result = await this.verify(this.contextFor(project, env, current.commit, project.base));
+    if (!result.ok) return;
+    const again = await this.current(record.project, record.env);
+    if (
+      again?.commit !== current.commit ||
+      again.version !== current.version ||
+      again.from === "record" ||
+      again.from === "owner"
+    )
+      return;
+    const at = this.deps.now().toISOString();
+    const live = this.deps.repo.observeLive(record.id, current.commit, at, {
+      ...(current.version === undefined ? {} : { version: current.version }),
+      check: { ok: true, detail: `Observed deployment: ${result.detail}`, at },
+    });
+    if (live === undefined) return;
+    this.audit(live, true, "Reconciled a verified deployment observed on the target");
+    this.changed();
+    this.deps.onLive?.(live);
+  }
+
   constructor(private readonly deps: DeployDeps) {}
 
   private contextFor(
@@ -225,6 +289,19 @@ export class DeployService {
       commit,
       repoOf: (remote) => this.deps.repoRef(project, remote),
     };
+  }
+
+  /** A merge commit is checked when its full tree equals an already verified landing. */
+  private async verified(project: DeployProject, commit: string): Promise<boolean> {
+    const landed = this.deps.tasks.landedCommits(project.id);
+    if (landed.has(commit)) return true;
+    if (this.deps.git.tree === undefined) return false;
+    const tree = await this.deps.git.tree(project.path, commit);
+    if (tree === undefined) return false;
+    for (const checked of landed) {
+      if ((await this.deps.git.tree(project.path, checked)) === tree) return true;
+    }
+    return false;
   }
 
   /** Why a deploy of the commit to the environment may not start, or what it would run with. Starts nothing. */
@@ -277,7 +354,7 @@ export class DeployService {
       actor,
       commit,
       tip,
-      landed: this.deps.tasks.landedCommits(project.id).has(commit),
+      landed: await this.verified(project, commit),
       checksConfigured: await this.deps.checksConfigured(project.id),
       confirmUnchecked: req.confirmUnchecked === true,
       before,
@@ -928,31 +1005,27 @@ export class DeployService {
     }
     const recipe = env?.recipe;
     if (recipe === undefined || env === undefined) return found;
-    if (found !== undefined && goesBackBy(recipe, found) === undefined) return found;
     const source = recipe.live;
     if (source !== undefined && project.base !== undefined) {
       const provider = this.deps.providers[source.kind === "run-name" ? "github-workflow" : "gitlab-job"];
       const ctx = this.contextFor(project, env, found?.commit ?? "unknown", project.base);
-      const said = await provider.liveVersion?.(ctx, source);
+      const said = await provider.liveVersion?.(ctx, source).catch(() => undefined);
       if (said !== undefined) {
-        const version = found?.version ?? said.version;
-        const commit =
-          found?.commit ??
-          said.commit ??
-          (version === undefined ? undefined : commitOfVersion(recipe, version));
+        const version = said.version;
+        const commit = said.commit ?? (version === undefined ? undefined : commitOfVersion(recipe, version));
         found = {
           ...(version === undefined ? {} : { version }),
           ...(commit === undefined ? {} : { commit }),
           ...(said.job === undefined ? {} : { job: said.job }),
-          from: found === undefined ? "ci" : "record",
+          from: "ci",
         };
       }
     }
-    if (found?.version === undefined && recipe.running !== undefined) {
+    if (recipe.running !== undefined) {
       const tag = await this.runningTag(projectId, env, recipe.running, opts.connection);
       if (tag !== undefined) {
-        const commit = found?.commit ?? commitOfVersion(recipe, tag);
-        found = { ...found, version: tag, ...(commit === undefined ? {} : { commit }), from: "host" };
+        const commit = found?.version === tag ? found.commit : commitOfVersion(recipe, tag);
+        found = { version: tag, ...(commit === undefined ? {} : { commit }), from: "host" };
       }
     }
     // A version whose commit is not known yet: the build that made it was run from one.

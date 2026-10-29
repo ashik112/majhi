@@ -404,7 +404,7 @@ export type DeployState = z.infer<typeof DeployStateSchema>;
 
 /** The moves a record may make. Anything else is a bug, so the store refuses it. */
 export const DEPLOY_MOVES: Readonly<Record<DeployState, readonly DeployState[]>> = {
-  planned: ["queued", "held"],
+  planned: ["queued", "held", "verifying"],
   held: ["queued"],
   queued: ["running", "failed", "held"],
   running: ["verifying", "failed"],

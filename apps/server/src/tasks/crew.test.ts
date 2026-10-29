@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import type { AccountUsage, RoomItem, Task, TeamPlan } from "@majhi/shared";
+import type { AccountUsage, RoomItem, Task, TaskId, TeamPlan } from "@majhi/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Turn } from "../testing/fakeSession.ts";
 import { until } from "../testing/until.ts";
@@ -51,7 +51,7 @@ async function must(name: string, body: unknown): Promise<void> {
  */
 async function crewWorld(
   scripts: Record<string, Say>,
-  options: { review?: boolean; usages?: Record<string, number>; reviewer?: boolean } = {},
+  options: { review?: boolean; usages?: Record<string, number>; reviewer?: boolean; explicit?: boolean } = {},
 ) {
   clock = new Date("2026-10-19T12:00:00.000Z");
   w = await taskWorld({ idleWatchMs: NEVER_MS, runClock: () => clock });
@@ -91,7 +91,11 @@ async function crewWorld(
       list.push(turn.text);
       const say = scripts[agent];
       const text = say === undefined ? "ok" : await say(turn, list.length);
-      if (text !== undefined) turn.emit({ type: "text", messageId: `m${list.length}`, text });
+      if (text !== undefined) {
+        if (options.explicit !== false && text !== "Plan recorded.")
+          h.majhi.services.tasks.crew.stepDone("ACM-1", agent, text);
+        turn.emit({ type: "text", messageId: `m${list.length}`, text });
+      }
       return "end_turn";
     };
   };
@@ -132,7 +136,7 @@ const planning =
       await w.h.majhi.services.tasks.recordPlan("ACM-1", "acme-lead", plan(...who));
       return "Plan recorded.";
     }
-    return undefined;
+    return "Completed and checked.";
   };
 
 describe("an agent that cannot run", () => {
@@ -306,4 +310,68 @@ describe("priority preemption", () => {
     // Its first turn was cut at the preemption and it was resumed once: two prompts, never a third.
     expect(prompts.slow).toHaveLength(2);
   });
+});
+
+describe("explicit completion", () => {
+  it("does not advance a plan when the agent only reports that nothing ran", async () => {
+    const { services } = await crewWorld(
+      {
+        "acme-lead": (turn, n) =>
+          n === 1
+            ? planning("me", "acme-builder")(turn, n)
+            : "No watches exist. Nothing was installed. The report is written.",
+      },
+      { explicit: false },
+    );
+    await must("tasks.start", { id: "ACM-1" });
+    await services.runs.idle();
+    expect(planOf().steps.map((s) => s.status ?? "todo")).toEqual(["stopped", "todo"]);
+    expect(planOf().steps[0]?.completionRetries).toBe(1);
+  });
+
+  it("refuses a plan that silently recruits an agent outside the owner's team", async () => {
+    const { services } = await crewWorld({});
+    await expect(
+      services.tasks.recordPlan("ACM-1", "acme-lead", plan("me", "acme-stranger")),
+    ).rejects.toThrow("only the owner adds workers");
+    expect(task().team).toEqual(["acme-lead", "acme-builder", "acme-w2"]);
+  });
+});
+
+it("does not retain a completion signal through pending approval or a replacement turn", async () => {
+  let finish: () => void = () => undefined;
+  const held = new Promise<void>((r) => {
+    finish = r;
+  });
+  release = finish;
+  const { services, prompts } = await crewWorld(
+    {
+      "acme-lead": async (turn, n) => {
+        if (n === 1) return planning("me", "acme-builder")(turn, n);
+        await held;
+        return "The operation has not completed.";
+      },
+    },
+    { explicit: false },
+  );
+  await must("tasks.start", { id: "ACM-1" });
+  await until(() => (prompts["acme-lead"]?.length ?? 0) === 2);
+  const card = {
+    type: "permission" as const,
+    agent: "acme-lead",
+    title: "Deploy",
+    options: [],
+    state: "pending" as const,
+  };
+  services.room.post("ACM-1" as TaskId, "perm:test", card);
+  expect(() => services.tasks.crew.stepDone("ACM-1", "acme-lead", "Installed and verified")).toThrow(
+    "pending operations",
+  );
+  services.room.post("ACM-1" as TaskId, "perm:test", { ...card, state: "answered" });
+  services.tasks.crew.stepDone("ACM-1", "acme-lead", "Installed and verified");
+  await services.tasks.beforePrompt({ task: "ACM-1", agent: "acme-lead", brief: false });
+  expect(planOf().steps[0]?.result).toBeUndefined();
+  finish();
+  await services.runs.idle();
+  expect(planOf().steps[1]?.status ?? "todo").toBe("todo");
 });

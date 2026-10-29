@@ -35,6 +35,7 @@ export interface Rig {
   store: Store;
   hosts: FakeHosts;
   service: DeployService;
+  providers: Providers;
   tell: string[];
   incidents: { title: string; text: string; record: DeployRecord }[];
   remote: { alias: string; command: string }[];
@@ -43,7 +44,14 @@ export interface Rig {
   landed: Set<string>;
   health: { status: number; queue: number[] };
   project: DeployProject;
-  tasks: Map<string, { id: string; org: string | undefined }>;
+  tasks: Map<
+    string,
+    {
+      id: string;
+      org: string | undefined;
+      repos?: { project: string; landed?: { commit: string } | undefined }[];
+    }
+  >;
   checks: { configured: boolean };
   /** False: the workspace is not signed in to the host. */
   signedIn: { value: boolean };
@@ -137,7 +145,7 @@ export async function rig(
     ssh: createSshProvider(providerDeps),
   };
   const tasks: Rig["tasks"] = new Map([
-    ["ACM-1", { id: "ACM-1", org: "acme" }],
+    ["ACM-1", { id: "ACM-1", org: "acme", repos: [{ project: "storefront", landed: { commit: C1 } }] }],
     ["GLX-9", { id: "GLX-9", org: "globex" }],
   ]);
   const checks = { configured: true };
@@ -192,6 +200,7 @@ export async function rig(
     store,
     hosts,
     service,
+    providers,
     tell,
     incidents,
     remote,

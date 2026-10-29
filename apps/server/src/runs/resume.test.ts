@@ -92,15 +92,16 @@ describe("restart and crash", () => {
     expect(again.majhi.services.store.runs.forTask("ACM-1").at(-1)?.checkpoint).toBe(1);
   });
 
-  it("tells a task agent whose open permission request the restart ended, once, with its resume", async () => {
+  it("preserves a task agent approval across restart and finishes the approved operation once", async () => {
     w = await taskWorld();
     expect((await w.h.cmd("authority.set", { org: "acme", level: "routine" })).status).toBe(200);
     let asked = false;
+    let executions = 0;
     w.h.runtime.onSession = (session) => {
-      if (w.h.runtime.sessions.length > 0) return;
       session.script = async (turn) => {
+        if (executions > 0) return "end_turn";
         asked = true;
-        await turn.ask({
+        const outcome = await turn.ask({
           title: "git push origin main",
           kind: "execute",
           command: "git push origin main",
@@ -110,6 +111,7 @@ describe("restart and crash", () => {
             { id: "reject", name: "Deny", kind: "reject_once" },
           ],
         });
+        if (outcome === "allow") executions++;
         return "end_turn";
       };
     };
@@ -127,10 +129,17 @@ describe("restart and crash", () => {
     extra = w.h.restart();
     const again = extra;
     await until(() => w.h.runtime.sessions.length === 2, "a new session");
+    const card = (await items(again)).find((i) => i.type === "permission");
+    expect(card).toMatchObject({ state: "pending" });
+    expect(
+      (await again.cmd("room.permission", { task: "ACM-1", item: card?.id, option: "allow" })).status,
+    ).toBe(200);
+    await until(() => executions === 1, "the approved operation to finish");
     await again.majhi.services.runs.idle();
     const heard = JSON.stringify(w.h.runtime.sessions[1]?.prompts);
-    expect(heard.split("ended without an answer")).toHaveLength(2);
+    expect(heard).not.toContain("ended without an answer");
     expect(heard).toContain("Continue from where you stopped");
-    expect((await items(again)).find((i) => i.type === "permission")).toMatchObject({ state: "cancelled" });
+    expect((await items(again)).filter((i) => i.type === "permission" && i.state !== "auto")).toHaveLength(1);
+    expect((await items(again)).find((i) => i.type === "permission")).toMatchObject({ state: "answered" });
   });
 });

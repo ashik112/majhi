@@ -42,6 +42,8 @@ const (
 
 // Options are what Laya needs.
 type Options struct {
+	// Disabled prevents installation and inference, including an earlier model install.
+	Disabled bool
 	// MajhiHome is `~/.majhi`. Everything of Laya lives in `<MajhiHome>/laya`.
 	MajhiHome string
 	// Home is the owner's home, for finding Python.
@@ -116,6 +118,8 @@ func New(o Options) *Laya {
 	}
 	darwin, _ := strconv.Atoi(strings.SplitN(o.OSRelease, ".", 2)[0])
 	switch {
+	case o.Disabled:
+		l.status = protocol.LayaStatus{State: protocol.LayaUnsupported, Detail: "Native Laya is disabled because of excessive memory use."}
 	case o.GOOS != "darwin" || o.Arch != "arm64":
 		l.status = protocol.LayaStatus{State: protocol.LayaUnsupported, Detail: "Laya needs a Mac with Apple silicon."}
 	case darwin < minDarwin:

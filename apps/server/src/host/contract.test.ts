@@ -98,21 +98,10 @@ esac
 exit 0
 `;
 
-/** Stands in for the Laya service the helper starts: prints its port, answers `/predict`. */
+/** Records any attempt to start Python. Disabled Laya must never run it. */
 const FAKE_PYTHON = `#!/usr/bin/env node
-const http = require("node:http");
-const server = http.createServer((req, res) => {
-  if (req.headers.authorization !== "Bearer " + process.env.MAJHI_LAYA_TOKEN) { res.writeHead(401); res.end("{}"); return; }
-  req.resume();
-  req.on("end", () => {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({
-      answers: { q1: { type: "choice", confidence: 0.9, choice: "yes", probabilities: { yes: 0.9, no: 0.1 } } },
-      loadMs: 0, predictMs: 3,
-    }));
-  });
-});
-server.listen(0, "127.0.0.1", () => console.log(JSON.stringify({ ready: true, port: server.address().port })));
+require("node:fs").writeFileSync(__filename + ".started", "started");
+process.exit(1);
 `;
 
 async function script(dir: string, name: string, text: string): Promise<void> {
@@ -247,6 +236,7 @@ describe("the Go host helper against the shared schemas", { timeout: 120_000 }, 
         MAJHI_REPO: repo,
         MAJHI_HOST_VERSION: "contract",
         MAJHI_HOST_SSH: join(bin, "ssh"),
+        MAJHI_LAYA: "native",
         DOCKER_LOG: dockerLog,
         GIT_CONFIG_GLOBAL: "/dev/null",
         GIT_CONFIG_NOSYSTEM: "1",
@@ -505,17 +495,27 @@ describe("the Go host helper against the shared schemas", { timeout: 120_000 }, 
     });
   });
 
-  it("answers Laya's jobs", async () => {
-    expect((await call("decisions.status", {})).result).toEqual({ state: "ready", version: "0.2.0" });
-    expect((await call("decisions.install", {})).result).toEqual({ state: "ready", version: "0.2.0" });
-    const decided = (
-      await call("decide", {
-        state: "A task ends",
-        questions: { q1: { type: "choice", instructions: "Is it done?", criteria: ["yes", "no"] } },
-      })
-    ).result;
-    expect(decided.answers.q1).toMatchObject({ type: "choice", choice: "yes" });
-    expect((await call("decisions.status", {})).result.state).toBe("loaded");
+  it("keeps native Laya disabled even with an existing install", async () => {
+    const disabled = {
+      state: "unsupported",
+      detail: "Native Laya is disabled because of excessive memory use.",
+    };
+    expect((await call("decisions.status", {})).result).toEqual(disabled);
+    expect((await call("decisions.install", {})).result).toEqual(disabled);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await expect(
+        call("decide", {
+          state: "A task ends",
+          questions: { q1: { type: "choice", instructions: "Is it done?", criteria: ["yes", "no"] } },
+        }),
+      ).rejects.toThrow(disabled.detail);
+    }
+    expect((await call("decisions.status", {})).result).toEqual(disabled);
+    await expect(stat(join(majhiHome, "laya", "venv", "bin", "python.started"))).rejects.toHaveProperty(
+      "code",
+      "ENOENT",
+    );
+    await expect(stat(join(majhiHome, "laya", "layad.py"))).rejects.toHaveProperty("code", "ENOENT");
   });
 
   it("reads the checkout, remounts and updates", async () => {

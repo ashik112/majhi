@@ -127,6 +127,14 @@ export class DeployRepo {
     return row === undefined ? undefined : record(row);
   }
 
+  /** Reconcile a planned step only after an observed commit and its health were verified. */
+  observeLive(id: number, commit: string, at: string, patch: DeployPatch): DeployRecord | undefined {
+    return this.sqlite.transaction(() => {
+      const verifying = this.move(id, "planned", "verifying", at, { ...patch, commit });
+      return verifying === undefined ? undefined : this.move(id, "verifying", "live", at, { finished: true });
+    })();
+  }
+
   /** A project's deploys, newest first. */
   ofProject(project: string, limit: number): DeployRecord[] {
     return this.rows("SELECT * FROM deploys WHERE project = ? ORDER BY id DESC LIMIT ?", project, limit);

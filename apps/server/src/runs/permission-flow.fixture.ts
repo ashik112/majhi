@@ -9,7 +9,11 @@ import { PermissionFlow } from "./permission-flow.ts";
 import type { AgentRun } from "./run.ts";
 
 /** A flow over fakes: the room keeps items by id, the store keeps allowances. Only what the flow calls. */
-export function flow(levels: Record<string, string> = { acme: "routine", globex: "routine" }) {
+export function flow(
+  levels: Record<string, string> = { acme: "routine", globex: "routine" },
+  durable?: Pick<Store["permissions"], "grantOnce" | "takeOnce">,
+) {
+  const grants = new Map<string, number>();
   const items = new Map<string, RoomItem>();
   const byTask = new Set<string>();
   const logged: { task: string; kind: string; by: string }[] = [];
@@ -21,6 +25,7 @@ export function flow(levels: Record<string, string> = { acme: "routine", globex:
   } as unknown as RoomService;
   const orgOf = (task: string) => (task.startsWith("GLX") ? "globex" : "acme");
   const store = {
+    transaction: <T>(work: () => T): T => work(),
     room: {
       pendingPermissions: () =>
         [...items.values()].filter((i) => i.type === "permission" && i.state === "pending"),
@@ -46,6 +51,17 @@ export function flow(levels: Record<string, string> = { acme: "routine", globex:
       }),
     },
     permissions: {
+      grantOnce: (task: string, agent: string, key: string, until: number, now: number) =>
+        durable === undefined
+          ? grants.set(`${task}|${agent}|${key}`, until)
+          : durable.grantOnce(task, agent, key, until, now),
+      takeOnce: (task: string, agent: string, key: string, now: number) => {
+        if (durable !== undefined) return durable.takeOnce(task, agent, key, now);
+        const id = `${task}|${agent}|${key}`;
+        const until = grants.get(id);
+        grants.delete(id);
+        return until !== undefined && until > now;
+      },
       allow: (task: string, key: string) => byTask.add(`${task}|${key}`),
       allowed: (task: string, key: string) => byTask.has(`${task}|${key}`),
       log: (row: { task: string; kind: string; by: string }) => logged.push(row),
@@ -72,25 +88,23 @@ export function flow(levels: Record<string, string> = { acme: "routine", globex:
   const deferred = new DeferredResults();
   const woken: string[] = [];
   const launched = { ran: [] as string[], fails: false };
-  const permissions = new PermissionFlow(
-    {
-      store,
-      room,
-      connections,
-      config,
-      deferred,
-      runAllowed: async (_task: string, _agent: string, command: string) => {
-        if (launched.fails) throw new Error("no runner");
-        launched.ran.push(command);
-        return "p1";
-      },
-      notify: (_task, _agent, text, claim) => {
-        if (claim?.() !== false) woken.push(text);
-      },
+  const deps = {
+    store,
+    room,
+    connections,
+    config,
+    deferred,
+    runAllowed: async (_task: string, _agent: string, command: string) => {
+      if (launched.fails) throw new Error("no runner");
+      launched.ran.push(command);
+      return "p1";
     },
-    live,
-    () => new Date("2026-10-04T12:00:00Z"),
-  );
+    notify: (_task: string, _agent: string, text: string, claim?: () => boolean) => {
+      if (claim?.() !== false) woken.push(text);
+    },
+  };
+  const makePermissions = () => new PermissionFlow(deps, live, () => new Date("2026-10-04T12:00:00Z"));
+  const permissions = makePermissions();
   const ask = (title: string, over: Partial<PermissionAsk> = {}): PermissionAsk =>
     ({
       title,
@@ -122,5 +136,19 @@ export function flow(levels: Record<string, string> = { acme: "routine", globex:
         secrets: [],
       },
     });
-  return { permissions, runOf, ask, shell, items, held, added, rules, logged, deferred, woken, launched };
+  return {
+    permissions,
+    restart: makePermissions,
+    runOf,
+    ask,
+    shell,
+    items,
+    held,
+    added,
+    rules,
+    logged,
+    deferred,
+    woken,
+    launched,
+  };
 }

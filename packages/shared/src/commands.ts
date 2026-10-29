@@ -4348,7 +4348,7 @@ export const commands = {
   "captain.reportBug": {
     risk: "change",
     summary:
-      "File a fix task on majhi's own project in the Private workspace for a bug in majhi itself (an error that starts with 'majhi problem:', a check majhi runs wrong, a refusal that contradicts an approval, a missing program on its server, a tool it routes wrong). Works from any workspace's thread, and never from a client case: a case files no bugs. Do not work around such an error and do not ask the owner to fix it by hand: file it here, then tell the owner in one line with the task id. Write the exact error, what you did and what you expected; nothing else of the workspace",
+      "Record a bug in the current task or conversation with its exact error, reproduction and expected result. This never creates another task. Keep related work and blockers in the current plan; do not fan out follow-up tasks.",
     input: z.object({
       title: z.string().trim().min(1).max(120),
       details: z.string().trim().min(1).max(4000),
