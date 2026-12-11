@@ -65,6 +65,11 @@ export interface KeyRestoreDeps {
   secrets: SecretStore;
   /** Asks the host helper to write the key to the key file and restart majhi (`secretsKey.restore`). */
   writeKey: (key: string) => Promise<SecretsKeyRestore>;
+  /**
+   * The desktop app's server runs on this computer and reads the key file at each use, so a written key works at
+   * once. Docker majhi gets the key file mounted when it starts, so without a restart it needs `make up`.
+   */
+  install?: "docker" | "desktop";
 }
 
 /**
@@ -74,7 +79,7 @@ export interface KeyRestoreDeps {
  */
 export async function restoreKey(
   input: { content: string; passphrase: string },
-  { secrets, writeKey }: KeyRestoreDeps,
+  { secrets, writeKey, install = "docker" }: KeyRestoreDeps,
 ): Promise<{ detail: string }> {
   const key = await decryptKeyExport(input.content, input.passphrase);
   if (!(await secrets.opens(key))) throw new UserError(NOT_THIS_KEY, 409);
@@ -82,14 +87,17 @@ export async function restoreKey(
     if ((await secrets.fingerprint()) === keyFingerprint(key)) return { detail: ALREADY_IN_USE };
     throw new UserError(KEY_WORKS, 409);
   }
-  return { detail: restoredDetail(await writeKey(key)) };
+  return { detail: restoredDetail(await writeKey(key), install) };
 }
 
-function restoredDetail(result: SecretsKeyRestore): string {
+function restoredDetail(result: SecretsKeyRestore, install: "docker" | "desktop"): string {
   const done = result.written ? "Restored the secrets key." : "The key file already holds this key.";
-  const load = result.restarts
-    ? "majhi restarts to load it and is back in a few seconds."
-    : "Run `make up` in the majhi folder once to load it.";
+  const load =
+    install === "desktop"
+      ? "majhi uses it now."
+      : result.restarts
+        ? "majhi restarts to load it and is back in a few seconds."
+        : "Run `make up` in the majhi folder once to load it.";
   const aside = result.keptAside === undefined ? "" : ` The old key file is kept as ${result.keptAside}.`;
   return `${done} ${load}${aside}`;
 }

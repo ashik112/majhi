@@ -32,6 +32,7 @@ import type { SecretsKeyState } from "../../platform/secrets/store.ts";
 import { checkRunnerIsolation, checkSerena } from "../../runtime/runner/check.ts";
 import { SERENA_COMMAND } from "../../runtime/runs/serena.ts";
 import { sizeText } from "../../work/tasks/folder-sweep.ts";
+import { type Install, reinstallStep, setupStep, toolsHome } from "../install.ts";
 import { machineLine, machineWarnings, upperFirst } from "../machine/busy.ts";
 
 const run = promisify(execFile);
@@ -92,17 +93,19 @@ export async function collectChecks(ctx: CheckContext): Promise<Check[]> {
   const groups = await Promise.all([
     [checkConfig(state, home)],
     checkMajhiHome(ctx.env.majhiHome, home).then((c) => [c]),
-    checkGit().then((c) => [c]),
-    checkRoots(state, home, ctx.host),
-    [checkHostHelper(ctx.host)],
-    checkSshAgent(ctx.host.status?.info?.ssh, ctx.host, ctx.env.sshAgentOff).then((c) => [c]),
+    checkGit(ctx.env.install).then((c) => [c]),
+    checkRoots(state, home, ctx.host, ctx.env.install),
+    [checkHostHelper(ctx.host, ctx.env.install)],
+    checkSshAgent(ctx.host.status?.info?.ssh, ctx.host, ctx.env.sshAgentOff, ctx.env.install).then((c) => [
+      c,
+    ]),
     checkSshHosts(ctx.sshHosts, ctx.host, ctx.env.sshAgentOff),
     checkTasksDir(state, home),
     checkDisk(state, home).then((c) => [c]),
     [checkTaskFolders(ctx.services), ...checkLowDisk(ctx.services)],
     [checkMachine(ctx.services)],
     checkClientChat(ctx.services),
-    checkSecrets(ctx.services),
+    checkSecrets(ctx.services, ctx.env.install),
     checkKeyBackup(ctx),
     checkBackups(ctx),
     checkTools(ctx),
@@ -199,8 +202,6 @@ function helperConnected(host: HostSource): boolean {
   return host.status?.connected === true;
 }
 
-const MAKE_UP = "Run make up in the majhi folder once.";
-
 export function checkConfig(state: ConfigState, home: string): Check {
   const file = collapseHome(state.file, home);
   const base = { id: "config", group: "majhi", name: "Config" } as const;
@@ -254,21 +255,27 @@ async function checkMajhiHome(dir: string, home: string): Promise<Check> {
   }
 }
 
-async function checkGit(): Promise<Check> {
+async function checkGit(install: Install): Promise<Check> {
   const base = { id: "git", group: "majhi", name: "Git" } as const;
   try {
     const { stdout } = await run("git", ["--version"], { timeout: TOOL_TIMEOUT_MS });
     return { ...base, status: "pass", detail: stdout.trim() };
   } catch (err) {
-    const detail =
-      errorCode(err) === "ENOENT"
-        ? "git is missing from the majhi image. Run `make up` to rebuild it."
-        : errorMessage(err);
+    const missing =
+      install === "desktop"
+        ? "git is not installed on this computer. Install it (on a Mac: xcode-select --install), then quit majhi and open it again."
+        : "git is missing from the majhi image. Run `make up` to rebuild it.";
+    const detail = errorCode(err) === "ENOENT" ? missing : errorMessage(err);
     return { ...base, status: "fail", detail };
   }
 }
 
-async function checkRoots(state: ConfigState, home: string, host: HostSource): Promise<Check[]> {
+async function checkRoots(
+  state: ConfigState,
+  home: string,
+  host: HostSource,
+  install: Install,
+): Promise<Check[]> {
   if (state.status !== "loaded") {
     return [
       {
@@ -284,7 +291,17 @@ async function checkRoots(state: ConfigState, home: string, host: HostSource): P
     state.config.workspaces.map(async (root): Promise<Check> => {
       const shown = collapseHome(root, home);
       const base = { id: `root:${root}`, group: "host", name: `Workspace root ${shown}` } as const;
-      if (await isDirectory(root)) return { ...base, status: "pass", detail: `${shown} is mounted` };
+      if (await isDirectory(root)) {
+        return { ...base, status: "pass", detail: install === "desktop" ? `${shown} is there` : `${shown} is mounted` };
+      }
+      // The app runs on this computer: nothing to mount, so a missing root is a folder that is not there.
+      if (install === "desktop") {
+        return {
+          ...base,
+          status: "fail",
+          detail: `${shown} is not there. Create the folder, or pick another root in Settings.`,
+        };
+      }
       return helperCanRemount(host)
         ? {
             ...base,
@@ -292,23 +309,25 @@ async function checkRoots(state: ConfigState, home: string, host: HostSource): P
             detail: `${shown} is not visible to majhi yet. majhi restarts itself to mount it.`,
             fix: { label: "Mount it" },
           }
-        : { ...base, status: "fail", detail: `${shown} is not visible to majhi. ${MAKE_UP}` };
+        : { ...base, status: "fail", detail: `${shown} is not visible to majhi. ${setupStep(install)}` };
     }),
   );
 }
 
-export function checkHostHelper(host: HostSource): Check {
+export function checkHostHelper(host: HostSource, install: Install = "docker"): Check {
   const base = { id: "host-helper", group: "host", name: "Host helper" } as const;
   if (host.status === undefined) return { ...base, status: "warn", detail: host.problem };
   const { status } = host;
   if (!status.connected) {
-    return {
-      ...base,
-      status: "warn",
-      detail: `Not connected, so folder browsing, remounts and one-click updates are off. ${MAKE_UP}`,
-    };
+    const off =
+      install === "desktop"
+        ? "folder browsing, sign-ins and the keychain are off"
+        : "folder browsing, remounts and one-click updates are off";
+    return { ...base, status: "warn", detail: `Not connected, so ${off}. ${setupStep(install)}` };
   }
   const version = status.info === undefined ? "" : ` (version ${status.info.version})`;
+  // The app's helper never remounts or rebuilds: the app runs on this computer and updates come with a new app.
+  if (install === "desktop") return { ...base, status: "pass", detail: `Connected${version}` };
   if (status.info?.canRemount !== true) {
     return {
       ...base,
@@ -330,6 +349,7 @@ export async function checkSshAgent(
   ssh: SshStatus | undefined,
   host?: HostSource,
   agentOff = false,
+  install: Install = "docker",
 ): Promise<Check> {
   const base = { id: "ssh-agent", group: "ssh", name: "SSH agent" } as const;
   const name = base.name;
@@ -344,10 +364,15 @@ export async function checkSshAgent(
   const socket = process.env.SSH_AUTH_SOCK;
   const reload = host !== undefined && helperConnected(host) ? { fix: { label: "Reload SSH keys" } } : {};
   if (socket === undefined || socket === "") {
+    // The app takes the login session's agent: macOS always has one; a Linux desktop starts one with the session.
+    const step =
+      install === "desktop"
+        ? "Start an SSH agent in your login session, then quit majhi and open it again."
+        : setupStep(install);
     return {
       ...base,
       status: "fail",
-      detail: `SSH_AUTH_SOCK is not set, so git over SSH cannot use your keys. ${MAKE_UP}`,
+      detail: `SSH_AUTH_SOCK is not set, so git over SSH cannot use your keys. ${step}`,
     };
   }
   let keys: number;
@@ -359,7 +384,7 @@ export async function checkSshAgent(
       return {
         ...base,
         status: "warn",
-        detail: "ssh-add is missing from the majhi image, so the agent was not checked",
+        detail: `ssh-add is missing from ${toolsHome(install)}, so the agent was not checked`,
       };
     }
     // Exit 1 means the agent answered but holds no keys yet.
@@ -367,7 +392,7 @@ export async function checkSshAgent(
       return {
         ...base,
         status: "fail",
-        detail: `Cannot reach the agent at ${socket}. ${MAKE_UP}`,
+        detail: `Cannot reach the agent at ${socket}. ${setupStep(install)}`,
         ...reload,
       };
     }
@@ -541,9 +566,9 @@ export function diskStatus(freeBytes: number): CheckStatus {
 
 const SECRETS_KEY_CHECK = { id: "secrets-key", group: "majhi", name: "Secrets key" } as const;
 
-async function checkSecrets(services: Services): Promise<Check[]> {
+async function checkSecrets(services: Services, install: Install): Promise<Check[]> {
   try {
-    return [secretsKeyCheck(await services.secrets.keyState())];
+    return [secretsKeyCheck(await services.secrets.keyState(), install)];
   } catch (err) {
     const detail = `Cannot read the key file or secrets.age: ${errorMessage(err)}`;
     return [{ ...SECRETS_KEY_CHECK, status: "fail", detail }];
@@ -551,7 +576,7 @@ async function checkSecrets(services: Services): Promise<Check[]> {
 }
 
 /** Fails when saved API keys cannot be read. Without a working key, it offers the export's restore. */
-function secretsKeyCheck(state: SecretsKeyState): Check {
+function secretsKeyCheck(state: SecretsKeyState, install: Install): Check {
   const base = SECRETS_KEY_CHECK;
   const restore = { fix: { label: "Restore from export" } };
   switch (state) {
@@ -561,7 +586,8 @@ function secretsKeyCheck(state: SecretsKeyState): Check {
       return {
         ...base,
         status: "warn",
-        detail: `No key file, so API keys cannot be saved. ${MAKE_UP} It creates the key. Or restore the key from its export.`,
+        // The app makes the key itself at start (SecretStore.makeKeyIfMissing), so it only lands here on a failure.
+        detail: `No key file, so API keys cannot be saved. ${setupStep(install)} It creates the key. Or restore the key from its export.`,
         ...restore,
       };
     case "lost":
@@ -697,7 +723,7 @@ export async function checkTools(ctx: CheckContext): Promise<Check[]> {
             ? "The agent runner is unavailable. Restore it with Rebuild majhi on Health; the CLI has not been checked."
             : timeout
               ? "The host is slow: the CLI version check timed out. Majhi retries shortly."
-              : `${firstLine(errorMessage(err))}. Update majhi to reinstall it.`,
+              : `${firstLine(errorMessage(err))}. ${reinstallStep(ctx.env.install)}`,
         };
         if (timeout || runnerUnavailable) {
           ctx.toolCache?.set(tool.id, { at: now(), check, ttlMs: 30_000 });

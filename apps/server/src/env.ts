@@ -41,6 +41,13 @@ const EnvSchema = z.object({
   /** Git commit the image was built from, baked in by the Dockerfile. */
   MAJHI_COMMIT: z.string().trim().min(1).optional(),
   MAJHI_SECRETS_KEY_FILE: AbsolutePath.default("/run/secrets/majhi_key"),
+  /** How majhi was installed: `docker` (`make up`, the default) or `desktop` (the app, apps/desktop). */
+  MAJHI_INSTALL: z.enum(["docker", "desktop"]).default("docker"),
+  /**
+   * The host helper's token, when the process that started this server gave one to it and its helper (the desktop
+   * app does, fresh at each launch). Then `host.token` is not read, so no other helper can poll this server.
+   */
+  MAJHI_HOST_TOKEN: z.string().trim().min(32).optional(),
   /** The SSH agent socket gen-override gave the server, or `off` (DECISIONS). Only `off` is read here. */
   MAJHI_SSH_AGENT: z.string().trim().min(1).optional(),
   MAJHI_ADAPTER_CLAUDE: JsonCommand.optional(),
@@ -128,6 +135,10 @@ export interface ServerEnv {
   commit: string;
   /** File holding the age identity that protects `secrets.age`. It may not exist. */
   secretsKeyFile: string;
+  /** `MAJHI_INSTALL`: Docker (`make up`) or the desktop app. Decides what majhi can fix itself and what it advises. */
+  install: "docker" | "desktop";
+  /** `MAJHI_HOST_TOKEN`: the helper's token from the environment, used instead of `host.token`. */
+  hostToken?: string;
   /** `MAJHI_SSH_AGENT=off`: the owner turned off the SSH agent for majhi's git. */
   sshAgentOff: boolean;
   /** How agent CLIs are started: the only host values they see, and adapter overrides for tests. */
@@ -197,6 +208,8 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
     version: env.MAJHI_VERSION ?? pkg.version,
     commit: env.MAJHI_COMMIT ?? "dev",
     secretsKeyFile: env.MAJHI_SECRETS_KEY_FILE,
+    install: env.MAJHI_INSTALL,
+    ...(env.MAJHI_HOST_TOKEN === undefined ? {} : { hostToken: env.MAJHI_HOST_TOKEN }),
     sshAgentOff: env.MAJHI_SSH_AGENT === "off",
     runtime: { base: baseEnv(source), adapters, usage, ...claudeProfile },
     ...(env.MAJHI_NET_PROBE === undefined ? {} : { netProbe: env.MAJHI_NET_PROBE }),

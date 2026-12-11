@@ -62,6 +62,9 @@ func start() error {
 	if err != nil {
 		return err
 	}
+	// The token is for the poll only: no sign-in, git or editor the helper starts may see it.
+	delete(env, config.HostTokenVar)
+	_ = os.Unsetenv(config.HostTokenVar)
 	osName := platform.CurrentOS(env)
 	if osName == "" {
 		fmt.Fprintln(os.Stderr, "majhi's host helper runs on macOS, Linux and WSL2.")

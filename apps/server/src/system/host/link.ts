@@ -82,6 +82,8 @@ export class HostJobError extends Error {
 export interface HostLinkOptions {
   /** How long a poll waits for a job before it ends empty. */
   pollTimeoutMs?: number;
+  /** What a call says when no helper is connected: how to start one depends on how majhi was installed. */
+  offlineMessage?: string;
   connectedWindowMs?: number;
   now?: () => number;
 }
@@ -109,8 +111,10 @@ export class HostLink {
   private readonly pollTimeoutMs: number;
   private readonly connectedWindowMs: number;
   private readonly now: () => number;
+  private readonly offlineMessage: string | undefined;
 
   constructor(options: HostLinkOptions = {}) {
+    this.offlineMessage = options.offlineMessage;
     this.pollTimeoutMs = options.pollTimeoutMs ?? HOST_POLL_TIMEOUT_MS;
     this.connectedWindowMs = options.connectedWindowMs ?? CONNECTED_WINDOW_MS;
     this.now = options.now ?? Date.now;
@@ -158,7 +162,7 @@ export class HostLink {
     timeoutMs = DEFAULT_CALL_TIMEOUT_MS,
     onProgress?: (progress: HostProgress) => void,
   ): Promise<HostResult<M>> {
-    if (!this.isConnected()) return Promise.reject(new HostOfflineError());
+    if (!this.isConnected()) return Promise.reject(new HostOfflineError(this.offlineMessage));
     const job = HostJobSchema.parse({ id: randomUUID(), method, params });
     const parse = parseResult[method];
     if (onProgress !== undefined) this.progressListeners.set(job.id, onProgress);

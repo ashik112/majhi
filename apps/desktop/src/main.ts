@@ -1,4 +1,5 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
@@ -40,6 +41,8 @@ let origin: string | undefined;
 let window: BrowserWindow | undefined;
 let stopping = false;
 const recent: string[] = [];
+/** This launch's host token: the server answers only the helper started below, never one `make up` installed. */
+const hostToken = randomBytes(32).toString("hex");
 
 function log(line: string): void {
   recent.push(line);
@@ -119,7 +122,12 @@ function startHelper(at: string): void {
     return;
   }
   const child = spawn(files.helper, [], {
-    env: helperEnv({ base: process.env, shellPath: pathForRuns ?? process.env.PATH ?? "", origin: at }),
+    env: helperEnv({
+      base: process.env,
+      shellPath: pathForRuns ?? process.env.PATH ?? "",
+      origin: at,
+      hostToken,
+    }),
     stdio: ["ignore", "pipe", "pipe"],
   });
   helper = child;
@@ -149,6 +157,8 @@ async function startServer(port: number): Promise<void> {
     port,
     bundle: files,
     version: app.getVersion(),
+    home: homedir(),
+    hostToken,
   });
   const child = spawn(process.execPath, [files.serverMain], { env, stdio: ["ignore", "pipe", "pipe"] });
   server = child;

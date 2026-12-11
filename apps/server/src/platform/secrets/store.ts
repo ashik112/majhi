@@ -90,6 +90,25 @@ export class SecretStore {
     return (await decrypts(identity, sealed)) ? "ok" : "wrong";
   }
 
+  /**
+   * Makes a new key file when there is no key and no secrets.age (`missing`), as `make up` does for Docker majhi.
+   * The desktop app calls it at start. Never when secrets.age exists: only its own key opens it. The file is the
+   * owner's alone (0600), in a folder only they can open, and an existing file is never replaced.
+   */
+  async makeKeyIfMissing(): Promise<boolean> {
+    if ((await this.keyState()) !== "missing") return false;
+    const identity = await generateIdentity();
+    await mkdir(dirname(this.keyFile), { recursive: true, mode: 0o700 });
+    try {
+      await writeFile(this.keyFile, `${identity}\n`, { mode: 0o600, flag: "wx" });
+    } catch (err) {
+      if (errorCode(err) === "EEXIST") return false;
+      throw err;
+    }
+    await chmod(this.keyFile, 0o600);
+    return true;
+  }
+
   /** True when this identity opens secrets.age, or when there is no secrets.age yet. */
   async opens(identity: string): Promise<boolean> {
     const sealed = await this.readSealed();

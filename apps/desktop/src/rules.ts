@@ -48,11 +48,14 @@ export interface Bundle {
   read: readonly string[];
 }
 
+/** The secrets key, under the owner's home: where `make up` and the host helper keep it too. */
+export const SECRETS_KEY = ".config/majhi/secrets.key";
+
 /**
  * The server's environment. It starts from the app's own (the server picks what agents get, never all of
  * it), drops Electron's variables, runs Electron as Node, and pins majhi to loopback, the sandbox runner and
  * the bundle. PATH is the login shell's: the bundled adapters first, the bundled `node` last, so a
- * project's own Node and tools win.
+ * project's own Node and tools win. `hostToken` is this launch's: only the app's own helper has it.
  */
 export function serverEnv(input: {
   base: Readonly<Record<string, string | undefined>>;
@@ -60,6 +63,8 @@ export function serverEnv(input: {
   port: number;
   bundle: Bundle;
   version: string;
+  home: string;
+  hostToken: string;
 }): Record<string, string> {
   const env = ownEnv(input.base);
   const origin = originOf(input.port);
@@ -78,6 +83,11 @@ export function serverEnv(input: {
     MAJHI_WEB_DIST: input.bundle.webDist,
     MAJHI_SANDBOX_READ: input.bundle.read.join(":"),
     MAJHI_VERSION: input.version,
+    MAJHI_INSTALL: "desktop",
+    MAJHI_SECRETS_KEY_FILE: `${input.home}/${SECRETS_KEY}`,
+    MAJHI_HOST_TOKEN: input.hostToken,
+    // The app's server is the owner's real majhi, so it reads chat apps. A Docker majhi on 7070 is opened instead.
+    MAJHI_CHATS: "on",
   };
 }
 
@@ -91,13 +101,22 @@ function ownEnv(base: Readonly<Record<string, string | undefined>>): Record<stri
   return env;
 }
 
-/** The host helper's environment: the owner's, the login shell's PATH, and the server it serves. */
+/**
+ * The host helper's environment: the owner's, the login shell's PATH, the server it serves and this launch's
+ * token. No `MAJHI_REPO`, so the helper never rebuilds or replaces anything (that is Docker majhi's update).
+ */
 export function helperEnv(input: {
   base: Readonly<Record<string, string | undefined>>;
   shellPath: string;
   origin: string;
+  hostToken: string;
 }): Record<string, string> {
-  return { ...ownEnv(input.base), PATH: input.shellPath, MAJHI_URL: input.origin };
+  return {
+    ...ownEnv(input.base),
+    PATH: input.shellPath,
+    MAJHI_URL: input.origin,
+    MAJHI_HOST_TOKEN: input.hostToken,
+  };
 }
 
 /** Markers around the PATH a login shell prints, so whatever its startup files print is ignored. */

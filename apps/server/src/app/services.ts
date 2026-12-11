@@ -383,6 +383,8 @@ export interface Services {
   runtime: AcpRuntime;
   /** What agent CLIs run with: through the runner when there is one, so version checks, probes and usage reads need no CLI in this image. */
   runtimeOptions: RuntimeOptions;
+  /** How majhi was installed: what it can fix itself and what it tells the owner to do. */
+  install: ServerEnv["install"];
   secrets: SecretStore;
   /** The passphrase-protected export of the secrets key, and which key it was. */
   keyExports: KeyExports;
@@ -597,6 +599,15 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     (err) => console.error(`Could not move project SSH aliases to the git accounts: ${errorMessage(err)}`),
   );
   const secrets = new SecretStore(env.majhiHome, env.secretsKeyFile);
+  // Docker majhi gets its key from `make up`. The app has no such step, so it makes the key on its first start.
+  if (env.install === "desktop") {
+    void secrets.makeKeyIfMissing().then(
+      (made) => {
+        if (made) console.info(`Made a new secrets key at ${env.secretsKeyFile}.`);
+      },
+      (err) => console.error(`Could not make the secrets key at ${env.secretsKeyFile}: ${errorMessage(err)}`),
+    );
+  }
   const cache = new AccountCache(env.majhiHome);
   const agentStore = new AgentStore(env.majhiHome);
   const events = new EventHub();
@@ -3977,6 +3988,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     applyRunMemory,
     runtime,
     runtimeOptions: sessionOptions,
+    install: env.install,
     secrets,
     keyExports: new KeyExports(env.majhiHome, secrets),
     secretService,

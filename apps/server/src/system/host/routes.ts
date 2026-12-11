@@ -15,6 +15,8 @@ export interface HostRoutesDeps {
   link: HostLink;
   /** Holds `host.token`. */
   majhiHome: string;
+  /** The token from the environment (`MAJHI_HOST_TOKEN`). When set, `host.token` is not read. */
+  token?: string;
 }
 
 /**
@@ -23,7 +25,7 @@ export interface HostRoutesDeps {
  * `POST /reply` takes the helper's answer to a job;
  * `POST /progress` takes `HostProgress` for a job still running.
  */
-export function hostRoutes({ link, majhiHome }: HostRoutesDeps): Hono {
+export function hostRoutes({ link, majhiHome, token }: HostRoutesDeps): Hono {
   const app = new Hono();
 
   app.use("*", async (c, next) => {
@@ -34,7 +36,7 @@ export function hostRoutes({ link, majhiHome }: HostRoutesDeps): Hono {
         403,
       );
     }
-    if (!(await isHostAuthorized(c.req.header("authorization"), majhiHome))) {
+    if (!(await isHostAuthorized(c.req.header("authorization"), majhiHome, token))) {
       return c.json({ error: "Missing or wrong host token" } satisfies ApiError, 401);
     }
     await next();

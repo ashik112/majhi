@@ -48,11 +48,15 @@ describe("the server's environment", () => {
       ELECTRON_NO_ATTACH_CONSOLE: "1",
       MAJHI_RUNNER: "local",
       MAJHI_HOST: "0.0.0.0",
+      MAJHI_HOST_TOKEN: "from-outside",
+      MAJHI_SECRETS_KEY_FILE: "/tmp/elsewhere.key",
     },
     shellPath: `/opt/homebrew/bin:/usr/bin:/opt/homebrew/bin:${bundle.node}:/bin`,
     port: 7071,
     bundle,
     version: "1.2.3",
+    home: "/Users/owner",
+    hostToken: "launch-token",
   });
 
   it("pins majhi to loopback and the sandbox, whatever the app was started with", () => {
@@ -61,6 +65,12 @@ describe("the server's environment", () => {
     expect(env.MAJHI_PORT).toBe("7071");
     expect(env.MAJHI_ORIGIN).toBe("http://127.0.0.1:7071");
     expect(env.MAJHI_SANDBOX_READ).toBe("/Applications/majhi.app/Contents");
+  });
+
+  it("answers only this launch's helper and keeps the secrets key where make up does", () => {
+    expect(env.MAJHI_HOST_TOKEN).toBe("launch-token");
+    expect(env.MAJHI_INSTALL).toBe("desktop");
+    expect(env.MAJHI_SECRETS_KEY_FILE).toBe("/Users/owner/.config/majhi/secrets.key");
   });
 
   it("runs Electron as Node and passes on no other Electron setting", () => {
@@ -81,14 +91,22 @@ describe("the server's environment", () => {
 describe("the host helper's environment", () => {
   it("serves the app's server and drops the app's own settings", () => {
     const env = helperEnv({
-      base: { HOME: "/Users/owner", ELECTRON_RUN_AS_NODE: "1", MAJHI_URL: "http://10.0.0.5:7070" },
+      base: {
+        HOME: "/Users/owner",
+        ELECTRON_RUN_AS_NODE: "1",
+        MAJHI_URL: "http://10.0.0.5:7070",
+        MAJHI_REPO: "/Users/owner/majhi",
+      },
       shellPath: "/opt/homebrew/bin:/usr/bin",
       origin: "http://127.0.0.1:7071",
+      hostToken: "launch-token",
     });
+    // No MAJHI_REPO: the helper never runs Docker majhi's update from the app.
     expect(env).toEqual({
       HOME: "/Users/owner",
       PATH: "/opt/homebrew/bin:/usr/bin",
       MAJHI_URL: "http://127.0.0.1:7071",
+      MAJHI_HOST_TOKEN: "launch-token",
     });
   });
 });
