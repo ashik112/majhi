@@ -142,9 +142,10 @@ async function startServer(port: number): Promise<void> {
   const files = bundle();
   if (!existsSync(files.serverMain))
     throw new Error(`The app is missing majhi's server (${files.serverMain}).`);
+  pathForRuns = await shellPath();
   const env = serverEnv({
     base: process.env,
-    shellPath: (pathForRuns = await shellPath()),
+    shellPath: pathForRuns,
     port,
     bundle: files,
     version: app.getVersion(),
