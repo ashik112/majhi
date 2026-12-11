@@ -3391,7 +3391,12 @@ Tests: only the rules that guard something: which addresses the window may load,
 **Left for the owner (Mac only):** build the dmg, sign and notarize it with the Apple account, and run a real agent task from the app.
 
 **Known gaps.**
-- Codex on the Mac needs the `/etc/codex` hook setup, which only the Docker image does today.
-- The helper's self-update would replace a binary inside a signed app; it must be turned off for the app.
-- A helper started earlier by `make up` (LaunchAgent) could run next to the app's own.
-- The SSH check on Usage still tells the owner to run `make up`.
+- Codex in a native run (the app, or `MAJHI_RUNNER=sandbox`) starts in full access without majhi's PreToolUse hook, so its tool calls do not ask majhi. The Docker image installs the hook in `/etc/codex`; natively Codex reads managed hooks only from `/etc/codex` or the Mac's device management. See "Desktop gaps" below.
+
+### Desktop gaps, 2026-12-12 (branch fix/desktop-gaps)
+
+- **The helper's self-update:** nothing to change. The helper only updates, remounts or replaces itself when it has the majhi checkout (`MAJHI_REPO`); the app never gives it one (now tested in `rules.test.ts`). The update notice cannot show either: it needs the helper to report a newer commit.
+- **A helper from `make up` next to the app's:** the app makes a token at each launch (`MAJHI_HOST_TOKEN`) and gives it to its server and its helper only. With it the server does not read `host.token`, so a LaunchAgent helper's polls are refused (401) and it never takes the app's jobs. The helper takes the token out of its environment before it starts anything. Test: `routes.test.ts`.
+- **`make up` advice in the app:** the server now knows how it was installed (`MAJHI_INSTALL=docker|desktop`, `apps/server/src/system/install.ts`). In the app, Health says to quit and open majhi again instead of `make up`, a missing workspace root is a missing folder (nothing to mount), the helper passes without Docker, git and ssh-add are missing from "this computer", a missing CLI means installing the app again, and a restored secrets key works at once.
+- **Secrets in the app:** the app's server looked for the key at Docker's `/run/secrets/majhi_key`, so API-key accounts could not be added. The app now passes `~/.config/majhi/secrets.key` (where `make up` and the helper keep it), and the server makes the key on its first start when there is neither a key nor `secrets.age` (`SecretStore.makeKeyIfMissing`; never over an existing `secrets.age`). The helper's usual Keychain copy then picks it up. Test: `store.test.ts`.
+- **Chat apps:** the app's server reads chat apps (`MAJHI_CHATS=on`): it is the owner's real majhi. When a Docker majhi already runs on 7070 the app opens that one instead.
