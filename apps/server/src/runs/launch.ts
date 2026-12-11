@@ -22,18 +22,18 @@ import { isBossChat } from "../admin/boss.ts";
 import type { AgentStore } from "../agents/store.ts";
 import { resolvePath } from "../config/load.ts";
 import type { ConfigService } from "../config/service.ts";
+import type { Decisions } from "../decisions/api.ts";
+import { DECIDE_SERVER_NAME } from "../decisions/service.ts";
+import { UserError } from "../errors.ts";
+import { isDirectory } from "../fs.ts";
+import { lockWorktree, type RepairResult, repairWorktree, samePath } from "../git/worktrees.ts";
 import {
   type PreparedRun,
   prepareRunConnections,
   type RunConnections,
   type RunFilesDeps,
   removeRunFiles,
-} from "../connections/run-files.ts";
-import type { Decisions } from "../decisions/api.ts";
-import { DECIDE_SERVER_NAME } from "../decisions/service.ts";
-import { UserError } from "../errors.ts";
-import { isDirectory } from "../fs.ts";
-import { lockWorktree, type RepairResult, repairWorktree, samePath } from "../git/worktrees.ts";
+} from "../integrations/connections/run-files.ts";
 import type { ProcessLaunch } from "../processes/manager.ts";
 import { combineFacts, type ProjectEnvs } from "../projectenv/service.ts";
 import { CONTAINERS_SERVER_NAME, type RoomAccess, type ToolServer } from "../rooms/access.ts";

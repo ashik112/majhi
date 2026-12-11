@@ -1,6 +1,6 @@
 import type { PermissionAsk } from "@majhi/acp";
 import { heaviest, type RiskKind, toolKindRisk } from "@majhi/shared";
-import { insideRoots } from "../connections/read-only.ts";
+import { insideRoots } from "../integrations/connections/read-only.ts";
 import { isMajhiTool, isProcessTool, mcpToolOf } from "./permissions.ts";
 import { type RiskScope, shellRisk } from "./shell-risk.ts";
 

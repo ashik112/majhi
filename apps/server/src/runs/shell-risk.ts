@@ -1,6 +1,6 @@
 import { heaviest, type RiskKind } from "@majhi/shared";
-import { insideRoots, programReads, type ReadScope } from "../connections/read-only.ts";
-import { parseLine, ShellParseError, type SimpleCommand } from "../connections/shell.ts";
+import { insideRoots, programReads, type ReadScope } from "../integrations/connections/read-only.ts";
+import { parseLine, ShellParseError, type SimpleCommand } from "../integrations/connections/shell.ts";
 
 /**
  * What a shell command line does, as a risk kind (docs/briefs/workflow-reset.md, step 1b). The line is read

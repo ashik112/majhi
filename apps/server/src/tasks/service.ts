@@ -79,8 +79,6 @@ import { auditActor, auditDetail, logShip } from "../audit.ts";
 import { accountsOf } from "../autonomy/spend.ts";
 import { connectionScopes } from "../config/sections.ts";
 import type { ConfigService } from "../config/service.ts";
-import { runConnections } from "../connections/access.ts";
-import { useLine } from "../connections/plan.ts";
 import type { Decisions } from "../decisions/api.ts";
 import { errorMessage, UserError } from "../errors.ts";
 import type { EventHub } from "../events/hub.ts";
@@ -105,6 +103,8 @@ import {
   restack,
   WorktreeProblem,
 } from "../git/worktrees.ts";
+import { runConnections } from "../integrations/connections/access.ts";
+import { useLine } from "../integrations/connections/plan.ts";
 import type { MemoryService } from "../memory/service.ts";
 import type { TaskScopes } from "../memory/wiring.ts";
 import { pendingNotices, type Subject } from "../messaging/notify/attention.ts";

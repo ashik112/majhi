@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type Harness, harness } from "../testing/harness.ts";
+import { type Harness, harness } from "../../testing/harness.ts";
 
 const BOSS = { actor: { kind: "agent", id: "majhi-boss" } };
 

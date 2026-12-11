@@ -1,6 +1,6 @@
 import { IdSchema } from "@majhi/shared";
 import { z } from "zod";
-import type { SecretStore } from "../secrets/store.ts";
+import type { SecretStore } from "../../secrets/store.ts";
 import { ConnectError } from "./oauth.ts";
 
 /**

@@ -296,7 +296,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 # pnpm, and the three npm tools. Browser connections (SPEC 5.14): the agent CLI starts one of these MCP servers in the
 # runner and it attaches to the workspace's browser container over CDP. Pinned: raise them here and in
-# apps/server/src/connections/browser.ts together.
+# apps/server/src/integrations/connections/browser.ts together.
 # Vercel `skills` CLI (SPEC 5.2, Phase 6): majhi installs skills by running `skills add <source> -y --copy
 # --agent claude-code codex` here, in a throwaway folder, and moves the result into its own store.
 # Pinned: raise it here and SKILLS_CLI_VERSION in apps/server/src/skills/cli.ts together.

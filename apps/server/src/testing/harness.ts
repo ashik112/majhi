@@ -1,9 +1,9 @@
 import { join } from "node:path";
 import type { Command } from "@majhi/acp";
 import { COMMAND_META_HEADER } from "@majhi/shared";
-import type { RemoteRunFn } from "../connections/remote.ts";
 import type { ContainerDocker } from "../containers/service.ts";
 import type { ServerEnv } from "../env.ts";
+import type { RemoteRunFn } from "../integrations/connections/remote.ts";
 import { type Embedder, HashEmbedder } from "../memory/embedder.ts";
 import type { MrHostOptions } from "../mrs/hosts/index.ts";
 import type { Probe } from "../runs/network.ts";

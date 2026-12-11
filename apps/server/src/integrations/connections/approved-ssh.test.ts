@@ -7,8 +7,8 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { until } from "../testing/until.ts";
-import { taskWorld, type World } from "../testing/world.ts";
+import { until } from "../../testing/until.ts";
+import { taskWorld, type World } from "../../testing/world.ts";
 import type { RemoteRunFn } from "./remote.ts";
 
 const COMMAND = "docker restart api";

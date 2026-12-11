@@ -1,7 +1,7 @@
 import { connect as netConnect } from "node:net";
 import { connect as tlsConnect } from "node:tls";
 import { readOnlySqlProblem } from "@majhi/shared";
-import { runRemote } from "../../connections/remote.ts";
+import { runRemote } from "../../integrations/connections/remote.ts";
 import { type DbEngine, Unavailable, type WatchPorts } from "./checks.ts";
 import { refused, runMongo, runMysql, runPostgres } from "./db-drivers.ts";
 import { isFixStatement } from "./fixes.ts";

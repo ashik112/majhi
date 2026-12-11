@@ -1,7 +1,7 @@
 import { resolve } from "node:path";
 import type { PermissionAsk } from "@majhi/acp";
 import { CodexHookCommandInputSchema, type CodexHookPayload, type CodexHookVerdict } from "@majhi/shared";
-import type { GateConnection } from "../connections/gate.ts";
+import type { GateConnection } from "../integrations/connections/gate.ts";
 import type { HookBinding, HookSession } from "../rooms/access.ts";
 import { mcpToolOf } from "./permissions.ts";
 import type { AgentRun } from "./run.ts";

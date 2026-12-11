@@ -21,11 +21,11 @@ import {
 import { incidentShipsOf, levelOf } from "../captain/levels.ts";
 import { isRootChat } from "../captain/tell.ts";
 import type { ConfigService } from "../config/service.ts";
-import type { DeferredResult, DeferredResults } from "../connections/deferred.ts";
-import type { GateWrite } from "../connections/gate.ts";
-import { redactSecrets } from "../connections/redact.ts";
 import { UserError } from "../errors.ts";
 import { isIncidentTask } from "../incident/engine.ts";
+import type { DeferredResult, DeferredResults } from "../integrations/connections/deferred.ts";
+import type { GateWrite } from "../integrations/connections/gate.ts";
+import { redactSecrets } from "../integrations/connections/redact.ts";
 import type { RoomService } from "../room/service.ts";
 import type { RoomPayload, Store } from "../store/index.ts";
 import { permissionPayload } from "./items.ts";

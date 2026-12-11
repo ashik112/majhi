@@ -6,8 +6,8 @@ import type {
   LiveSource,
   RunNamePart,
 } from "@majhi/shared";
-import type { RemoteRunFn } from "../connections/remote.ts";
 import type { Fetch } from "../gitConnect/http.ts";
+import type { RemoteRunFn } from "../integrations/connections/remote.ts";
 
 /**
  * What a deploy needs from the providers it can run on. One provider per kind of run. A run on a git host

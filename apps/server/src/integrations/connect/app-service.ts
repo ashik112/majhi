@@ -12,7 +12,7 @@ import {
   suggestConnectionId,
 } from "@majhi/shared";
 import { z } from "zod";
-import { UserError } from "../errors.ts";
+import { UserError } from "../../errors.ts";
 import {
   type AppClientStore,
   checkDiscordId,

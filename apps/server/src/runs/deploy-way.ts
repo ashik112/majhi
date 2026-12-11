@@ -1,5 +1,5 @@
 import type { DeployEnvironment } from "@majhi/shared";
-import { parseLine, ShellParseError } from "../connections/shell.ts";
+import { parseLine, ShellParseError } from "../integrations/connections/shell.ts";
 
 /**
  * A raw push or a job play to a project that majhi deploys from its CI asks the owner as any push does, and its card

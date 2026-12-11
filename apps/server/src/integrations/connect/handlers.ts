@@ -1,5 +1,5 @@
-import type { CommandHandlers } from "../commands/handlers.ts";
-import { UserError } from "../errors.ts";
+import type { CommandHandlers } from "../../commands/handlers.ts";
+import { UserError } from "../../errors.ts";
 import type { ConnectService } from "./service.ts";
 
 type ConnectCommand =

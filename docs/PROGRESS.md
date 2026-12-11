@@ -923,7 +923,7 @@ Branch `fix/start-runs-nothing`.
 
 Branch `feat/connections-v2`.
 
-- **What changed.** One typed state per connection (`connecting`, `connected` with `verifiedAt` and what was checked, `failed` with a typed reason and the fix, `needs-attention`). There is no separate "tested". A check ends in a reason read from an HTTP status, an MCP error code or an exit code, never message text (`packages/shared/src/connection-health.ts`, `apps/server/src/connections/health.ts`). States are saved (migration 157), re-checked every four hours, set once at startup for connections that had none, and a refused renewal fails a connection at once.
+- **What changed.** One typed state per connection (`connecting`, `connected` with `verifiedAt` and what was checked, `failed` with a typed reason and the fix, `needs-attention`). There is no separate "tested". A check ends in a reason read from an HTTP status, an MCP error code or an exit code, never message text (`packages/shared/src/connection-health.ts`, `apps/server/src/integrations/connections/health.ts`). States are saved (migration 157), re-checked every four hours, set once at startup for connections that had none, and a refused renewal fails a connection at once.
 - **Every service has a path.** One click: 13 verified plus Cloudflare (full), Neon, PayPal, Intercom, Canva, Webflow, Zapier. MCP server by address (probe, then one click or a header token). On this Mac: gh, glab, vercel, stripe, aws, gcloud, az, each with a check command run signed out for its exit code. Token: GitHub (fine-grained page prefilled), GitLab, Bitbucket, Linear, Sentry, DigitalOcean, each checked with real calls before anything is saved. Own app: one Google card (guided sheet, then live checks for API on and app published), Slack, Discord, Outlook.
 - **Git hosts.** GitHub Enterprise, GitLab self-managed and Bitbucket Server work through a host field. A git sign-in is also a `git` connection with its own state. `hostFor` now validates instead of refusing. Bitbucket's user name is read from `nickname` (the old `username` field is gone from Atlassian's API).
 - **Self-hosted safety.** Hosts that are or resolve to private, loopback or link-local addresses are refused unless the owner confirms; metadata addresses never pass; number tricks are normalised; redirects are never followed with a token; every call a server added by address leads to goes through the same guard.
@@ -1918,7 +1918,7 @@ Only the owner can check a real captain account working overnight with real spen
 
 ## Phase 10 plan (PRV-25)
 
-**Status.** Parts A, B and C are built. The Done when is covered by `apps/server/src/connections/done-when.test.ts` with the fake ACP agent. Only the owner can check a real cluster with a viewer kubeconfig, New Relic's remote MCP server with an API key, and a runner image build (kubectl and the browser MCP servers).
+**Status.** Parts A, B and C are built. The Done when is covered by `apps/server/src/integrations/connections/done-when.test.ts` with the fake ACP agent. Only the owner can check a real cluster with a viewer kubeconfig, New Relic's remote MCP server with an API key, and a runner image build (kubectl and the browser MCP servers).
 
 Branch `task/prv-25-phase-10-connections-and-ops-tasks`, from `main` (`ff601c27`). SPEC 5.14, 5.15 (task kinds, ops flow) and section 7, Phase 10. Parts A and B are built on this branch, in that order. Part C (ops tasks) is a child task on its own branch, built at the same time. One small commit per step.
 

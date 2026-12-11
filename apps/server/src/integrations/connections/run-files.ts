@@ -4,8 +4,8 @@ import { join } from "node:path";
 import type { RunMount } from "@majhi/acp";
 import { MAJHI_RUN_CONNECTIONS_DIR } from "@majhi/acp";
 import type { AgentFrontmatter, Task } from "@majhi/shared";
-import type { ConfigService } from "../config/service.ts";
-import type { SecretStore } from "../secrets/store.ts";
+import type { ConfigService } from "../../config/service.ts";
+import type { SecretStore } from "../../secrets/store.ts";
 import { runConnections } from "./access.ts";
 import type { GateConnection } from "./gate.ts";
 import {

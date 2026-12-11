@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { taskWorld, type World } from "../testing/world.ts";
+import { taskWorld, type World } from "../../testing/world.ts";
 import { FakeAuthServer, FakeMcpServer, fakeService } from "./testing/fakes.ts";
 
 /**

@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { vi } from "vitest";
-import type { RemoteRunFn } from "../connections/remote.ts";
 import type { ContainerDocker } from "../containers/service.ts";
+import type { RemoteRunFn } from "../integrations/connections/remote.ts";
 import type { MrHostOptions } from "../mrs/hosts/index.ts";
 import type { Probe } from "../runs/network.ts";
 import type { HostLink } from "../system/host/link.ts";

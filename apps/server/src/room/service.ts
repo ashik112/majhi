@@ -12,7 +12,7 @@ import {
   type TaskId,
 } from "@majhi/shared";
 import { z } from "zod";
-import { redactDeep } from "../connections/redact.ts";
+import { redactDeep } from "../integrations/connections/redact.ts";
 import type { RoomPayload, Store } from "../store/index.ts";
 import { type CaptainView, roomWithCaptain, showTargets } from "./captain-view.ts";
 

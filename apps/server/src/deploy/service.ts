@@ -19,8 +19,8 @@ import {
   type RemoteConfig,
 } from "@majhi/shared";
 import type { z } from "zod";
-import { classifyRemoteCommand } from "../connections/remote-command.ts";
 import { errorMessage, UserError } from "../errors.ts";
+import { classifyRemoteCommand } from "../integrations/connections/remote-command.ts";
 import { mrRemoteName } from "../mrs/remote.ts";
 import type { DeployRepo } from "../store/deploys.ts";
 import { type DeployGit, type DeployHead, envKeys, type SyncHead, syncFact } from "./git.ts";

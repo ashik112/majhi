@@ -27,8 +27,8 @@ import {
   suggestConnectionId,
   textValue,
 } from "@majhi/shared";
+import { UserError } from "../../errors.ts";
 import { annotationsOf, type ListedTool } from "../connections/mcp-client.ts";
-import { UserError } from "../errors.ts";
 import type { AppClientStore } from "./app-client.ts";
 import { AppService } from "./app-service.ts";
 import type { CliHost } from "./cli-connect.ts";

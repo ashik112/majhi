@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { ConnectAccessSchema, ConnectStateSchema, IdSchema } from "@majhi/shared";
 import { z } from "zod";
-import type { SecretStore } from "../secrets/store.ts";
+import type { SecretStore } from "../../secrets/store.ts";
 
 /**
  * What majhi keeps for one connected service of one workspace (SPEC 5.14). It lives in secrets.age

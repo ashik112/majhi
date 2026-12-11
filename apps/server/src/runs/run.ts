@@ -10,8 +10,8 @@ import type {
   ToolId,
   TurnsPatch,
 } from "@majhi/shared";
-import type { GateWrite } from "../connections/gate.ts";
-import type { RunConnections } from "../connections/run-files.ts";
+import type { GateWrite } from "../integrations/connections/gate.ts";
+import type { RunConnections } from "../integrations/connections/run-files.ts";
 import type { ToolServer } from "../rooms/access.ts";
 import type { ContextBudget, ContextOverride, Usage } from "./context.ts";
 import type { ItemMapper } from "./items.ts";

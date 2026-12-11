@@ -1,5 +1,5 @@
 import { type ConnectionConfig, textValue } from "@majhi/shared";
-import type { PlanDeps } from "../connections/plan.ts";
+import type { PlanDeps } from "../integrations/connections/plan.ts";
 import type { DeployCredentials } from "./types.ts";
 
 /**

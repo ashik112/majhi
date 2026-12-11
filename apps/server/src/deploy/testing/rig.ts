@@ -1,5 +1,5 @@
 import type { DeployEnvironment, DeployRecord, DeployRunStep } from "@majhi/shared";
-import type { RemoteRunFn } from "../../connections/remote.ts";
+import type { RemoteRunFn } from "../../integrations/connections/remote.ts";
 import { Store } from "../../store/index.ts";
 import { createBitbucketProvider } from "../bitbucket.ts";
 import type { DeployGit } from "../git.ts";

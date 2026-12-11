@@ -9,9 +9,9 @@ import {
   type RiskKind,
   type StoppedBy,
 } from "@majhi/shared";
-import { classifyCommand, type GateConnection } from "../connections/gate.ts";
-import { redactSecrets } from "../connections/redact.ts";
 import { errorMessage, UserError } from "../errors.ts";
+import { classifyCommand, type GateConnection } from "../integrations/connections/gate.ts";
+import { redactSecrets } from "../integrations/connections/redact.ts";
 import { findPort, OutputTail } from "./tail.ts";
 
 /** Running processes per task, at most. */

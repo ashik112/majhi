@@ -6,12 +6,12 @@ import {
   serviceById,
   textValue,
 } from "@majhi/shared";
-import type { CommandContext, CommandHandlers } from "../commands/handlers.ts";
+import type { CommandContext, CommandHandlers } from "../../commands/handlers.ts";
+import { UserError } from "../../errors.ts";
+import type { GitConnect } from "../../gitConnect/wire.ts";
+import type { SecretService } from "../../secrets/service.ts";
 import type { McpUrlService } from "../connect/mcp-url.ts";
 import type { ConnectService } from "../connect/service.ts";
-import { UserError } from "../errors.ts";
-import type { GitConnect } from "../gitConnect/wire.ts";
-import type { SecretService } from "../secrets/service.ts";
 import type { GitLink } from "./git-link.ts";
 import type { ConnectionService } from "./service.ts";
 import type { ConnectionTester } from "./tester.ts";

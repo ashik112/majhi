@@ -30,14 +30,14 @@ import {
   TOOL_CATALOG,
   words,
 } from "@majhi/shared";
-import type { AgentStore, StoredAgent } from "../agents/store.ts";
-import { type ConfigSections, connectionScopes } from "../config/sections.ts";
-import type { ConfigService } from "../config/service.ts";
-import { removeConnectionEntry, writeConnection } from "../config/write.ts";
-import { errorCode, formatIssues, UserError } from "../errors.ts";
-import type { SecretService } from "../secrets/service.ts";
-import type { SecretStore } from "../secrets/store.ts";
-import { assertConnectionFile, type UploadStore } from "../uploads/store.ts";
+import type { AgentStore, StoredAgent } from "../../agents/store.ts";
+import { type ConfigSections, connectionScopes } from "../../config/sections.ts";
+import type { ConfigService } from "../../config/service.ts";
+import { removeConnectionEntry, writeConnection } from "../../config/write.ts";
+import { errorCode, formatIssues, UserError } from "../../errors.ts";
+import type { SecretService } from "../../secrets/service.ts";
+import type { SecretStore } from "../../secrets/store.ts";
+import { assertConnectionFile, type UploadStore } from "../../uploads/store.ts";
 import { toolGateOf } from "./tool-gate.ts";
 
 /** Under the majhi home: one folder of files per connection. Never in the config history. */

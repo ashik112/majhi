@@ -1,5 +1,10 @@
 import type { PermissionAsk } from "@majhi/acp";
-import { classifyCommand, classifyTool, type GateConnection, type GateVerdict } from "../connections/gate.ts";
+import {
+  classifyCommand,
+  classifyTool,
+  type GateConnection,
+  type GateVerdict,
+} from "../integrations/connections/gate.ts";
 
 /**
  * The parts of an agent's permission request that are read by name. What a request is worth (its risk kind)

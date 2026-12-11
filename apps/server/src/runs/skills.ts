@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { RunMount } from "@majhi/acp";
-import { removeRunFiles, runFilesRoot } from "../connections/run-files.ts";
-import { ownerOnlyDir } from "../connections/service.ts";
+import { removeRunFiles, runFilesRoot } from "../integrations/connections/run-files.ts";
+import { ownerOnlyDir } from "../integrations/connections/service.ts";
 import { copyFolder } from "../skills/files.ts";
 import type { SkillStore } from "../skills/store.ts";
 

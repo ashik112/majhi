@@ -8,9 +8,9 @@ import {
 import { auditActor, auditDetail } from "../audit.ts";
 import type { DeployHeld, DeployNext, DeployPorts } from "../captain/ports.ts";
 import type { ConfigService } from "../config/service.ts";
-import { type RemoteRunFn, runRemote } from "../connections/remote.ts";
 import { git } from "../git/git.ts";
 import type { Fetch } from "../gitConnect/http.ts";
+import { type RemoteRunFn, runRemote } from "../integrations/connections/remote.ts";
 import { remoteUrl } from "../mrs/push.ts";
 import { mrHostOf, mrRemoteName, realHostOf, repoSlug } from "../mrs/remote.ts";
 import type { ProjectInfo, ProjectService } from "../projects/service.ts";
