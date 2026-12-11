@@ -97,7 +97,8 @@ describe.skipIf(!enabled)("native runner on this machine", () => {
   it("commits on the task's own branch, and nothing else of the repo moves", async () => {
     const main = git(repo, "rev-parse", "main");
     await writeFile(join(worktree, "add.js"), "module.exports = (a, b) => a + b\n");
-    expect((await run("git commit -q -am 'fix add'")).code).toBe(0);
+    const commit = await run("git commit -q -am 'fix add'");
+    expect(commit.code, commit.out).toBe(0);
     expect(git(worktree, "log", "-1", "--format=%s")).toBe("fix add");
     for (const script of [
       "git update-ref refs/heads/main HEAD",
