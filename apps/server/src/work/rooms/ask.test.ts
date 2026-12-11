@@ -1,5 +1,6 @@
 import { roomDecisionId } from "@majhi/shared";
 import { afterEach, describe, expect, it } from "vitest";
+import { bossWorld } from "../../testing/boss.ts";
 import { taskWorld, type World } from "../../testing/world.ts";
 
 let w: World;
@@ -85,6 +86,24 @@ describe("room.answerAsk routing", () => {
     const again = await w.h.cmd("room.answerAsk", { task: taskId, item: card.id, answers: { q1: "opt" } });
     expect(again.status).toBe(200);
     expect(w.h.majhi.services.room.get(taskId, card.id)).toMatchObject({ state: "answered" });
+  });
+
+  it("keeps a task the owner paused paused when the captain answers its question; the agent reads it later", async () => {
+    const b = await bossWorld({ real: false });
+    w = b;
+    const taskId = (
+      await w.h.cmd("tasks.create", { text: "ACM api", repos: [{ project: "acme-api" }], start: true })
+    ).body.id;
+    const card = await postAskCard(taskId, [
+      { id: "q1", question: "Pick", options: [{ id: "opt", label: "Option" }], freeText: false },
+    ]);
+    expect((await w.h.cmd("tasks.stop", { id: taskId })).status).toBe(200);
+
+    await w.h.majhi.services.tasks.answerAsk(taskId, card.id, { q1: "opt" }, "boss");
+    expect(w.h.majhi.services.store.tasks.get(taskId)?.status).toBe("paused");
+    expect(w.h.majhi.services.room.get(taskId, card.id)).toMatchObject({ state: "answered", by: "captain" });
+    const lines = (await b.items(taskId)).filter((i) => i.type === "system").map((i) => JSON.stringify(i));
+    expect(lines.some((l) => l.includes("stays paused"))).toBe(true);
   });
 
   it("holds the room's answer under the card's decision id, so Needs you and the room share one Undo", async () => {

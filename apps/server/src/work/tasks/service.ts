@@ -4673,8 +4673,23 @@ export class TaskService {
       this.note(task.id, mrNotRestarted(task.id, input.agent));
       return;
     }
-    this.cards.settle(task.id, "review", input.settled, input.by ?? "owner");
-    if (task.status !== "running") await this.start(task.id, "owner", { wake: false });
+    const by = input.by ?? "owner";
+    this.cards.settle(task.id, "review", input.settled, by);
+    // The task starts as whoever answered: the captain's or majhi's answer lifts no pause only the owner may lift.
+    // Then the answer waits with the agent and is read when the task runs again; nothing is lost and nothing wakes.
+    if (task.status !== "running") {
+      try {
+        await this.start(task.id, by, { wake: false });
+      } catch (err) {
+        if (by === "owner" || !(err instanceof UserError)) throw err;
+        this.deps.runs.note(task.id, input.agent, input.text);
+        this.note(
+          task.id,
+          `${input.settled}. ${taskNameOf(task)} stays paused; @${input.agent} reads the answer when it runs again.`,
+        );
+        return;
+      }
+    }
     this.deps.runs.notify(task.id, input.agent, input.text);
     this.deps.store.tasks.touch(task.id, this.now().toISOString());
     this.deps.events.emitTask(task.id, true);
