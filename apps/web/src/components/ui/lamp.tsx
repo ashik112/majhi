@@ -40,11 +40,14 @@ export function Lamp({
   state,
   size = 8,
   dim = false,
+  ring = false,
   className,
 }: {
   state: LampState;
   size?: number;
   dim?: boolean;
+  /** An unfilled ring in the state's color: "your call" outside an incident, as Work draws it. */
+  ring?: boolean;
   className?: string;
 }) {
   return (
@@ -54,7 +57,7 @@ export function Lamp({
       className={cn(
         "inline-block shrink-0 rounded-full",
         LAMP_COLOR[state],
-        state === "idle" ? "border-[1.5px] border-current" : "bg-current",
+        state === "idle" || ring ? "border-[1.5px] border-current" : "bg-current",
         dim && "opacity-35",
         !dim && state === "working" && "animate-lamp",
         !dim && (state === "needs" || state === "paused") && "shadow-[var(--lamp-halo)]",

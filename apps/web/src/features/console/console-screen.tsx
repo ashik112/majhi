@@ -552,6 +552,7 @@ export function ConsoleScreen() {
       focus={pane === 0}
       total={data.counts.needYou}
       loading={data.loading}
+      error={data.needsError}
       now={now}
       hues={data.hues}
       offline={lost}

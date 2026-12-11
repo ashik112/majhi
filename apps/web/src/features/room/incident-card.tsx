@@ -105,6 +105,7 @@ export function IncidentLine({
       <li className="list-none">
         <DockBar
           label="Incident"
+          incident
           lamp={view.recovered === undefined ? LAMP[view.status] : "working"}
           title={title}
           line={line}

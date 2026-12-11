@@ -3349,3 +3349,14 @@ The cause behind the repeated card fixes: each card lives in the room and also i
 - A question card whose held answer failed frees itself instead of staying locked on "Sending".
 
 Left: an Undo window click is lost if majhi crashes in those 5 seconds (rare); a reloaded page does not show a held answer.
+## Simpler screens, part 1, 2026-12-11 (branch fix/needs-list)
+
+Found by screenshots of the sample home (300 tasks, four workspaces).
+
+- Needs you was empty and the top bar said "0 need you" while 76 cards waited: one card's sentence was over 500 characters, so the whole list failed its schema. Each decision is now clipped to fit, a bad one is left out and logged, and the pane and top bar say when the list could not be read.
+- Private showed 0 open tasks and $0 this month: tasks without a workspace were nobody's. They count as Private in workspace counts, cost, the Work filter, the roster and the action pickers.
+- Needs you and Work lost their key strips, which were cut off in every width. `?` still lists every key.
+- Red is for incidents only: a question or approval in the room, and a "Your review" or "Your turn" chip, show the hollow ring with plain words.
+- Work cards are tighter (smaller padding, gaps and tag) so about a third more fit.
+
+Left: the room is empty above its card for sample tasks; the chat pane repeats the task name in its tab and header; Usage lists every signed-out account.

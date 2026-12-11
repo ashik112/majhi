@@ -30,6 +30,8 @@ import { buildNeeds, type Needs } from "./needs-model";
 
 export interface ConsoleData {
   loading: boolean;
+  /** Why what waits for the owner could not be read. The screens then say so, never "0 need you". */
+  needsError: string | undefined;
   orgs: readonly OrgView[] | undefined;
   org: string | undefined;
   hues: ReadonlyMap<string, number>;
@@ -139,7 +141,10 @@ export function useConsoleData(now: number): ConsoleData {
   );
 
   return {
-    loading: decisions.data === undefined || taskList.data === undefined,
+    // A failed read is not loading: the screens show the failure instead of a list that never comes.
+    loading: (decisions.data === undefined && decisions.error === null) || taskList.data === undefined,
+    needsError:
+      decisions.data === undefined && decisions.error !== null ? decisions.error.message : undefined,
     orgs,
     org,
     hues,

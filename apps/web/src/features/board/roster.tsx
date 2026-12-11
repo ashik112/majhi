@@ -7,7 +7,7 @@ import { AgentEmoji } from "@/components/agent-avatar";
 import { LAMP_TEXT, Lamp, type LampState } from "@/components/ui/lamp";
 import { UsageBar } from "@/components/ui/usage-bar";
 import { formatPct, usageTone } from "@/features/accounts/model";
-import { accountAtLimit, isOpen } from "@/features/shell/model";
+import { accountAtLimit, inOrg, isOpen } from "@/features/shell/model";
 import { type AgentInfo, useAgentIndex } from "@/lib/agent-index";
 import { cn } from "@/lib/cn";
 import { GLASS } from "@/lib/glass";
@@ -36,7 +36,7 @@ export function rosterRows(
   accounts: readonly AccountView[],
   org: string | undefined,
 ): RosterRow[] {
-  const open = tasks.filter((t) => isOpen(t) && (org === undefined || t.org === org));
+  const open = tasks.filter((t) => isOpen(t) && inOrg(t, org));
   const shown = agents.filter(
     (a) =>
       org === undefined ||

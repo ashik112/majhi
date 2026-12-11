@@ -76,7 +76,8 @@ export function NeedsBlock({
       className={cn(
         "mt-2 flex max-h-[60%] shrink-0 flex-col rounded-xl px-3 py-0.5",
         GLASS,
-        "border-lamp-needs/30",
+        // Red is for incidents: a question or an approval keeps the plain frame.
+        line !== undefined && "border-lamp-needs/30",
       )}
     >
       <ol className="m-0 flex min-h-0 flex-col divide-y divide-line overflow-y-auto p-0">

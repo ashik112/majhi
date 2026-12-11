@@ -38,9 +38,11 @@ export function OrgsView() {
   const orgList = orgs.data ?? [];
   const accountList = accounts.data ?? [];
   const selected = orgList.find((o) => o.id === picked) ?? orgList.find((o) => o.id === filter) ?? orgList[0];
-  const open = (id: string) => (tasks.data ?? []).filter((t) => t.org === id && t.status !== "done").length;
+  // A task or turn without a workspace is Private's: counted with Private, never as nobody's.
+  const open = (id: string) =>
+    (tasks.data ?? []).filter((t) => (t.org ?? PRIVATE) === id && t.status !== "done").length;
   const spent = (id: string): UsageTotals | undefined =>
-    month.data ? (month.data.rows.find((r) => r.key === id)?.totals ?? EMPTY_TOTALS) : undefined;
+    month.data ? (month.data.rows.find((r) => (r.key ?? PRIVATE) === id)?.totals ?? EMPTY_TOTALS) : undefined;
   const lamps = useMemo(
     () =>
       new Map<string, RosterRow>(

@@ -555,27 +555,6 @@ export function WorkPane(props: {
           }
         }}
       />
-      <div className="cs-foot">
-        <span>
-          <Kbd>J</Kbd>
-          <Kbd>K</Kbd> move
-        </span>
-        <span>
-          <Kbd>↵</Kbd> open
-        </span>
-        <span>
-          <Kbd>S</Kbd> stop
-        </span>
-        <span>
-          <Kbd>.</Kbd> start now
-        </span>
-        <span>
-          <Kbd>[</Kbd> fold
-        </span>
-        <span>
-          <Kbd>⇥</Kbd> next pane
-        </span>
-      </div>
     </section>
   );
 }
