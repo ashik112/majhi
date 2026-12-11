@@ -160,11 +160,11 @@ Uses `ListDetail` (left: page list grouped Overview / Components / Flows / Infra
 
 ```
 packages/shared/src/wiki.ts            schemas, roles, page kinds, commands
-apps/server/src/reader/                sealed container runner (moved from map/graph), code_graph
-apps/server/src/wiki/facts/            per-repo extractors (moved Map scanners, catalog, entries)
-apps/server/src/wiki/system/           cross-repo links (moved resolver, endpoints, answers)
-apps/server/src/wiki/writer/           bundle, prompt, parse, source checker
-apps/server/src/wiki/{service,repo,handlers,tools}.ts
+apps/server/src/knowledge/reader/                sealed container runner (moved from map/graph), code_graph
+apps/server/src/knowledge/wiki/facts/            per-repo extractors (moved Map scanners, catalog, entries)
+apps/server/src/knowledge/wiki/system/           cross-repo links (moved resolver, endpoints, answers)
+apps/server/src/knowledge/wiki/writer/           bundle, prompt, parse, source checker
+apps/server/src/knowledge/wiki/{service,repo,handlers,tools}.ts
 apps/web/src/features/wiki/            page list, page view, citations
 docker/wiki-facts.py                   runs inside the reader container
 ```

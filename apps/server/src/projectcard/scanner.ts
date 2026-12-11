@@ -1,6 +1,6 @@
 import { type CardCommands, detectSecrets } from "@majhi/shared";
 import { readCiChecks } from "../ci/checks.ts";
-import { chunkDoc } from "../memory/repo-docs.ts";
+import { chunkDoc } from "../knowledge/memory/repo-docs.ts";
 import { folderName, fsRepoFiles, type RepoFiles } from "./files.ts";
 
 /** What the files of a repo say, before the model or the readiness score. Read by code only. */

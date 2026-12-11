@@ -9,6 +9,8 @@ import { UserError } from "./errors.ts";
 import { topicsFor } from "./events/hub.ts";
 import { createApp } from "./http/app.ts";
 import { readBuildId } from "./http/build-id.ts";
+import { wikiExportOf } from "./knowledge/wiki/export.ts";
+import { wikiEnabledFrom } from "./knowledge/wiki/switch.ts";
 import { eventLoopLag, LIMITS, SelfChecks, startSelfWatch } from "./operations/ops/self.ts";
 import { RepoScanner } from "./scan/scanner.ts";
 import { createServices, type ServiceOptions, type Services } from "./services.ts";
@@ -19,8 +21,6 @@ import { HealthService } from "./system/health/service.ts";
 import { HostLink } from "./system/host/link.ts";
 import { SshHostProbe, sshTargets } from "./system/ssh/hosts.ts";
 import { SystemService } from "./system/updates/service.ts";
-import { wikiExportOf } from "./wiki/export.ts";
-import { wikiEnabledFrom } from "./wiki/switch.ts";
 
 /** Unused uploads are looked for this often. */
 const UPLOAD_SWEEP_MS = 60 * 60 * 1000;

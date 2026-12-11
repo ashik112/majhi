@@ -105,8 +105,8 @@ import {
 } from "../git/worktrees.ts";
 import { runConnections } from "../integrations/connections/access.ts";
 import { useLine } from "../integrations/connections/plan.ts";
-import type { MemoryService } from "../memory/service.ts";
-import type { TaskScopes } from "../memory/wiring.ts";
+import type { MemoryService } from "../knowledge/memory/service.ts";
+import type { TaskScopes } from "../knowledge/memory/wiring.ts";
 import { pendingNotices, type Subject } from "../messaging/notify/attention.ts";
 import { mrRemoteName } from "../mrs/remote.ts";
 import { orgKeys } from "../orgs/keys.ts";

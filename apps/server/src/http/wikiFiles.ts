@@ -1,6 +1,6 @@
 import { type ApiError, CommitShaSchema, IdSchema } from "@majhi/shared";
 import { type Context, Hono } from "hono";
-import type { PdfPrinter } from "../export/pdf.ts";
+import type { PdfPrinter } from "../knowledge/export/pdf.ts";
 import { serveSegments } from "./taskFiles.ts";
 
 export interface WikiFilesDeps {

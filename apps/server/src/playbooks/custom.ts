@@ -11,7 +11,7 @@ import {
   resolveSpec,
 } from "@majhi/shared";
 import { z } from "zod";
-import { type Parsed, parseJson } from "../memory/housekeeper.ts";
+import { type Parsed, parseJson } from "../knowledge/memory/housekeeper.ts";
 
 /**
  * Playbooks the owner makes: by a sentence the cheapest model turns into a spec, or by hand. Either way

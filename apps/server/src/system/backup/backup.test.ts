@@ -7,7 +7,7 @@ import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ConfigHistory } from "../../config/history.ts";
 import type { ServerEnv } from "../../env.ts";
-import { openMemoryDb } from "../../memory/db.ts";
+import { openMemoryDb } from "../../knowledge/memory/db.ts";
 import { generateKey, SecretStore } from "../../secrets/store.ts";
 import { Store } from "../../store/index.ts";
 import { MIGRATIONS, migrate } from "../../store/migrations.ts";

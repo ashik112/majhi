@@ -1,5 +1,5 @@
 import type { Fact, Role, TaskKind } from "@majhi/shared";
-import { reviewRequest } from "../memory/curator.ts";
+import { reviewRequest } from "../knowledge/memory/curator.ts";
 import { difficultyQuestion } from "../runs/difficulty.ts";
 import { delegationQuestion } from "../runs/effort-check.ts";
 import { type Fixture, type SlotDef, SlotRegistry } from "./slots.ts";

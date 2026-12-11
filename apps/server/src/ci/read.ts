@@ -1,5 +1,5 @@
-import { type Located, readLocated } from "../wiki/facts/located.ts";
-import { joinPath, resolveInRepo } from "../wiki/facts/read.ts";
+import { type Located, readLocated } from "../knowledge/wiki/facts/located.ts";
+import { joinPath, resolveInRepo } from "../knowledge/wiki/facts/read.ts";
 
 /**
  * The CI files of a repo, read once with a real YAML parser: GitHub Actions workflows, the GitLab

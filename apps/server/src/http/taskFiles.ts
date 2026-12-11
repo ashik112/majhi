@@ -13,11 +13,11 @@ import {
   viewerKindOfPath,
 } from "@majhi/shared";
 import { type Context, Hono } from "hono";
-import { ExportRefused, exportMarkdown } from "../export/export.ts";
-import { IMAGE_LIMIT, type ImageReader } from "../export/images.ts";
-import type { PdfPrinter } from "../export/pdf.ts";
 import { isBelow } from "../fs.ts";
 import { isCheckLog } from "../handoff/logs.ts";
+import { ExportRefused, exportMarkdown } from "../knowledge/export/export.ts";
+import { IMAGE_LIMIT, type ImageReader } from "../knowledge/export/images.ts";
+import type { PdfPrinter } from "../knowledge/export/pdf.ts";
 
 /** By extension. Anything else is a download, so a browser never guesses. */
 const TYPES: Record<string, string> = {

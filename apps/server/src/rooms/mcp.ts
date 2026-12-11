@@ -33,17 +33,17 @@ import { errorMessage, formatIssues } from "../errors.ts";
 import type { HandoffService } from "../handoff/service.ts";
 import { isLoopbackOrigin } from "../http/origin.ts";
 import { type ConnectionsMcpDeps, connectionsServer } from "../integrations/connections/mcp.ts";
-import { filesServer } from "../memory/files-mcp.ts";
-import { type MemoryMcpDeps, memoryServer } from "../memory/mcp.ts";
-import type { ProcessManager } from "../processes/manager.ts";
-import { processesServer } from "../processes/mcp.ts";
-import type { ProjectService } from "../projects/service.ts";
+import { filesServer } from "../knowledge/memory/files-mcp.ts";
+import { type MemoryMcpDeps, memoryServer } from "../knowledge/memory/mcp.ts";
 import {
   CODE_GRAPH_DESCRIPTION,
   type CodeGraphInput,
   CodeGraphInputSchema,
   type CodeGraphTools,
-} from "../reader/tools.ts";
+} from "../knowledge/reader/tools.ts";
+import type { ProcessManager } from "../processes/manager.ts";
+import { processesServer } from "../processes/mcp.ts";
+import type { ProjectService } from "../projects/service.ts";
 import type { RoomService } from "../room/service.ts";
 import { type SkillsMcpDeps, skillsServer } from "../skills/mcp.ts";
 import type { Store } from "../store/index.ts";

@@ -1,9 +1,9 @@
 import { posix } from "node:path";
 import { parse as parseToml } from "smol-toml";
 import type { CiCommand } from "../ci/jobs.ts";
+import { parseRequirements, pythonName } from "../knowledge/wiki/facts/formats.ts";
+import { resolveInRepo } from "../knowledge/wiki/facts/read.ts";
 import type { RepoFiles } from "../projectcard/files.ts";
-import { parseRequirements, pythonName } from "../wiki/facts/formats.ts";
-import { resolveInRepo } from "../wiki/facts/read.ts";
 import { isDebianPackage, systemFor } from "./system-needs.ts";
 
 /**

@@ -7,7 +7,7 @@ import { z } from "zod";
 import { readCiChecks } from "../ci/checks.ts";
 import { git } from "../git/git.ts";
 import { changeBase } from "../git/since-start.ts";
-import type { Housekeeper } from "../memory/housekeeper.ts";
+import type { Housekeeper } from "../knowledge/memory/housekeeper.ts";
 import type { MrService } from "../mrs/service.ts";
 import { fsRepoFiles } from "../projectcard/files.ts";
 import type { ProjectCards } from "../projectcard/service.ts";

@@ -61,7 +61,7 @@ RUN P=apps/server/node_modules/node-pty; mkdir -p /pty/node-pty/build/Release \
 RUN mkdir /sqlite \
   && cp -rL apps/server/node_modules/better-sqlite3 /sqlite/better-sqlite3 \
   && rm -rf /sqlite/better-sqlite3/deps /sqlite/better-sqlite3/src /sqlite/better-sqlite3/prebuilds/darwin-* /sqlite/better-sqlite3/prebuilds/win32-*
-# The fonts an exported document embeds (apps/server/src/export/fonts.ts): three Latin files, about 60 KB,
+# The fonts an exported document embeds (apps/server/src/knowledge/export/fonts.ts): three Latin files, about 60 KB,
 # and the package.json and LICENSE that resolve them. Not the whole packages, which hold every cut.
 RUN F=apps/server/node_modules/@fontsource; \
   for p in ibm-plex-sans ibm-plex-mono; do mkdir -p /fonts/$p/files && cp -L $F/$p/package.json $F/$p/LICENSE /fonts/$p/; done \
@@ -130,10 +130,10 @@ RUN set -eu; \
   /kubectl version --client
 
 # OWASP Noir for the wiki's facts (docs/design/wiki.md, step 1): finds the HTTP routes of a repo's clean source
-# export, in the sealed reader container, with no network and no model (`apps/server/src/wiki/facts/`). A static
+# export, in the sealed reader container, with no network and no model (`apps/server/src/knowledge/wiki/facts/`). A static
 # binary, pinned by version and by the SHA-256 of each release asset, per CPU. To update, change the version
 # and take the sums from the release page (github.com/owasp-noir/noir/releases); raise `NOIR_VERSION` in
-# `apps/server/src/reader/run.ts` with it.
+# `apps/server/src/knowledge/reader/run.ts` with it.
 FROM fetch AS noir
 ARG TARGETARCH
 RUN set -eu; \
@@ -217,9 +217,9 @@ RUN npm install -g @playwright/mcp@${PLAYWRIGHT_MCP_VERSION} \
 # server of each language on first use, into the account's home, so the first use of a language needs
 # network.
 # graphify: reads a project's code into a graph for `code_graph` and the wiki, with no model and no network, in a
-# throwaway runner container that sees the project's source export read-only (`apps/server/src/reader/`). Installed with uv
+# throwaway runner container that sees the project's source export read-only (`apps/server/src/knowledge/reader/`). Installed with uv
 # into its own venv under /opt/graphify, on the Python that Serena installed. Pinned: raise
-# `graphifyy` here and GRAPHIFY_VERSION in `apps/server/src/reader/run.ts` together. GRAPHIFY_NO_AUTO_REFRESH
+# `graphifyy` here and GRAPHIFY_VERSION in `apps/server/src/knowledge/reader/run.ts` together. GRAPHIFY_NO_AUTO_REFRESH
 # stops its CLI from rewriting the agent skill folders of the home it runs in.
 FROM ${NODE_IMAGE} AS python-tools
 ENV UV_NO_CACHE=1 UV_COMPILE_BYTECODE=1 UV_PYTHON_INSTALL_DIR=/opt/serena/python

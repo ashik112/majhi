@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ConfigSections } from "../config/sections.ts";
+import { wikiExportOf } from "../knowledge/wiki/export.ts";
 import { tempDir } from "../testing/fixtures.ts";
-import { wikiExportOf } from "../wiki/export.ts";
 import { taskFileRoutes } from "./taskFiles.ts";
 import { wikiFileRoutes } from "./wikiFiles.ts";
 

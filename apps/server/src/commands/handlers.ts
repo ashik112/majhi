@@ -47,6 +47,9 @@ import { connectionHandlers } from "../integrations/connections/handlers.ts";
 import { redactSecrets } from "../integrations/connections/redact.ts";
 import { taskSecrets } from "../integrations/connections/run-files.ts";
 import { connectionDir } from "../integrations/connections/service.ts";
+import { gitDrift } from "../knowledge/wiki/drift.ts";
+import { wikiHandlers } from "../knowledge/wiki/handlers.ts";
+import { wikiEnabledFrom } from "../knowledge/wiki/switch.ts";
 import { mcpHandlers } from "../mcp-servers/handlers.ts";
 import { chatHandlers } from "../messaging/chat/handlers.ts";
 import { incidentHandlers } from "../messaging/chat/incident-handlers.ts";
@@ -96,9 +99,6 @@ import type { Provenance } from "../tasks/provenance.ts";
 import { readReport } from "../tasks/report.ts";
 import { typist } from "../tasks/typing.ts";
 import { toolsHandlers } from "../tools/handlers.ts";
-import { gitDrift } from "../wiki/drift.ts";
-import { wikiHandlers } from "../wiki/handlers.ts";
-import { wikiEnabledFrom } from "../wiki/switch.ts";
 
 /** Loading keys and asking the Keychain or keyring can take a few seconds. */
 const SSH_CALL_TIMEOUT_MS = 40_000;
