@@ -86,7 +86,7 @@ export function testEnv(dir: string, overrides: Partial<ServerEnv> = {}): Server
     origin: "http://127.0.0.1:7070",
     runner: {
       mode: "local",
-      sandbox: { hide: [], read: [] },
+      sandbox: { hide: [], read: [], codexGate: join(dir, "codex-gate") },
       image: "majhi-runner:dev",
       browserImage: "majhi-browser:dev",
       testBrowserImage: "majhi-testbrowser:dev",

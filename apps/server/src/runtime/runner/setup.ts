@@ -63,6 +63,8 @@ export function runnerSetup(
       runtime: env.runtime,
       hide: r.sandbox.hide,
       read: r.sandbox.read,
+      codexGate: r.sandbox.codexGate,
+      codexJs: r.sandbox.codexJs,
       ...native,
     });
     return { sessionOptions: { ...env.runtime, spawner }, runner: undefined };

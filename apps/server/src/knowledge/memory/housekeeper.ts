@@ -504,6 +504,8 @@ export interface HousekeeperDeps {
   rooms?: RoomAccess | undefined;
   /** Sessions run in runner containers, where Codex has no sandbox of its own and its hook must be answered. */
   containerRunner?: boolean | undefined;
+  /** Codex starts in full access with majhi's hook (a runner, or a native run), which must be answered. */
+  codexHook?: boolean | undefined;
 }
 
 /** What the agent reads when a session that only answers is asked to use a tool. */
@@ -678,7 +680,7 @@ export class Housekeeper {
     const bound = codex?.attachSession({
       decide: rule,
       ...(mode.kind === "repo" ? { files: { root: mode.root, also: mode.also ?? [] } } : {}),
-      hook: deps.containerRunner === true,
+      hook: deps.codexHook === true,
     });
     let session: AgentSession;
     try {

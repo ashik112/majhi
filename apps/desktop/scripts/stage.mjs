@@ -4,6 +4,7 @@
 //   web/     the web build
 //   bin/adapters/  one command per adapter, first on the server's PATH
 //   bin/node/node  Electron run as Node, last on PATH, for machines with no Node of their own
+//   codex/   Codex's launcher and majhi's hook for it (docker/codex), so Codex asks majhi before each tool call
 // Versions come from the packages: the server's externals and dependencies, the app's Electron and `bundled` list.
 import { execFileSync } from "node:child_process";
 import {
@@ -120,6 +121,15 @@ for (const name of Object.keys(app.bundled)) {
     );
   }
 }
+
+// Codex's launcher and PreToolUse hook (docker/codex): a native Codex session starts through them.
+mkdirSync(join(out, "codex"), { recursive: true });
+for (const file of ["launcher.sh", "hook.mjs"]) {
+  cpSync(join(repo, "docker", "codex", file), join(out, "codex", file));
+}
+chmodSync(join(out, "codex", "launcher.sh"), 0o755);
+const codexJs = join(out, "server", "node_modules", "@openai", "codex", "bin", "codex.js");
+if (!existsSync(codexJs)) throw new Error(`stage: Codex is not where codex-acp finds it (${codexJs}).`);
 
 // The host helper, built as the Dockerfile builds it, for this machine.
 const go = findGo();

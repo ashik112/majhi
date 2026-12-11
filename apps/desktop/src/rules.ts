@@ -44,6 +44,10 @@ export interface Bundle {
   node: string;
   /** The host helper, `majhi-host`: sign-ins, the keychain, folders, alerts, the editor. */
   helper: string;
+  /** Codex's launcher and majhi's hook for it, `codex/` (docker/codex). */
+  codexGate: string;
+  /** The Codex the bundled codex-acp starts: `@openai/codex`'s `bin/codex.js`. */
+  codexJs: string;
   /** Folders agent runs must be able to read inside the sandbox: the app's own files. */
   read: readonly string[];
 }
@@ -82,6 +86,8 @@ export function serverEnv(input: {
     MAJHI_BROWSER_ORIGIN: origin,
     MAJHI_WEB_DIST: input.bundle.webDist,
     MAJHI_SANDBOX_READ: input.bundle.read.join(":"),
+    MAJHI_CODEX_GATE: input.bundle.codexGate,
+    MAJHI_CODEX_JS: input.bundle.codexJs,
     MAJHI_VERSION: input.version,
     MAJHI_INSTALL: "desktop",
     MAJHI_SECRETS_KEY_FILE: `${input.home}/${SECRETS_KEY}`,

@@ -151,6 +151,15 @@ export {
   type TtyLaunch,
 } from "./runner/docker.ts";
 export {
+  CODEX_HOOK_KEY,
+  type CodexBinary,
+  type CodexGateInput,
+  codexGateArgs,
+  codexHookCommand,
+  listCodexHooks,
+  prepareCodexGate,
+} from "./runner/codex-gate.ts";
+export {
   baseConfig,
   PRIVATE_RANGES,
   type RunPolicy,

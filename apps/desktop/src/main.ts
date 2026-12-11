@@ -66,6 +66,8 @@ function bundle(): Bundle {
     adapters: join(root, "bin", "adapters"),
     node: join(root, "bin", "node"),
     helper: join(root, "bin", "majhi-host"),
+    codexGate: join(root, "codex"),
+    codexJs: join(root, "server", "node_modules", "@openai", "codex", "bin", "codex.js"),
     // The bundled `node` runs the app's own binary, so runs must read the whole app, not just its resources.
     read: [app.isPackaged ? dirname(process.resourcesPath) : root],
   };
