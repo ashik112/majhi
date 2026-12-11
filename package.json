@@ -15,7 +15,7 @@
     "format": "biome check --write .",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
-    "test:docker": "MAJHI_DOCKER_TESTS=1 vitest run apps/server/src/containers/network.docker.test.ts",
+    "test:docker": "MAJHI_DOCKER_TESTS=1 vitest run apps/server/src/runtime/containers/network.docker.test.ts",
     "e2e": "playwright test --pass-with-no-tests",
     "e2e:smoke": "playwright test --pass-with-no-tests --grep @smoke",
     "ci": "sh scripts/ci.sh"

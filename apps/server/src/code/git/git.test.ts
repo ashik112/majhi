@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { commitBy, commitCheckpoint } from "../../runs/checkpoint.ts";
+import { commitBy, commitCheckpoint } from "../../runtime/runs/checkpoint.ts";
 import { git, gitEnv, uncommitted } from "./git.ts";
 import { mergeBranch, mergeConflicts } from "./merge.ts";
 

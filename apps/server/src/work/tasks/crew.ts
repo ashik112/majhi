@@ -6,7 +6,7 @@ import {
   type TeamPlan,
   WORKERS_MAX,
 } from "@majhi/shared";
-import { limitClock } from "../../runs/limit.ts";
+import { limitClock } from "../../runtime/runs/limit.ts";
 import type { Limits } from "./team-facts.ts";
 
 /** An account that cannot run, and what fixes it (signed out: sign in; at a limit: it resets at `until`). */

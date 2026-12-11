@@ -45,7 +45,7 @@ import type { ChangeRecord, ConfigService } from "../../config/service.ts";
 import { errorMessage, UserError } from "../../errors.ts";
 import type { DeferredResults } from "../../integrations/connections/deferred.ts";
 import { isIncidentTask } from "../../operations/incident/engine.ts";
-import { SandboxLog } from "../../runs/sandbox-log.ts";
+import { SandboxLog } from "../../runtime/runs/sandbox-log.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { OUTCOMES_TOOL_COMMANDS } from "../../spend/outcomes/handlers.ts";
 import type { Store } from "../../store/index.ts";

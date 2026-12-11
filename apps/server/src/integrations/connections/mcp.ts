@@ -10,7 +10,7 @@ import type { ConfigService } from "../../config/service.ts";
 import { errorMessage, formatIssues } from "../../errors.ts";
 import { commandKey } from "../../operations/cases/record.ts";
 import type { CaseService } from "../../operations/cases/service.ts";
-import type { RunManager } from "../../runs/manager.ts";
+import type { RunManager } from "../../runtime/runs/manager.ts";
 import type { Store } from "../../store/index.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import type { RoomService } from "../../work/room/service.ts";

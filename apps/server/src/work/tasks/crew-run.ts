@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { PLAN_STEPS_MAX, STEP_SEND_BACKS_MAX, type Task, type TaskId, type TeamPlan } from "@majhi/shared";
 import { UserError } from "../../errors.ts";
-import type { RunManager } from "../../runs/manager.ts";
+import type { RunManager } from "../../runtime/runs/manager.ts";
 import type { Store } from "../../store/index.ts";
 import type { RoomService } from "../room/service.ts";
 import {

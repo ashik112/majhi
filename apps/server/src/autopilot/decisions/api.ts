@@ -7,7 +7,7 @@ import type {
   LinkKind,
   ProviderId,
 } from "@majhi/shared";
-import type { Difficulty, TaskBrief } from "../../runs/difficulty.ts";
+import type { Difficulty, TaskBrief } from "../../runtime/runs/difficulty.ts";
 import type { TaskOutcome } from "./labels.ts";
 
 /**

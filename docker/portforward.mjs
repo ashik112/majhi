@@ -5,7 +5,7 @@
 // own network) to the same port of the owner's computer, and does nothing else: no other port is
 // opened, a peer outside the subnet is dropped (on some runtimes another task's runner can reach
 // this container's address), and the only address it ever connects to is host.docker.internal.
-// It runs in a container started by majhi (apps/server/src/containers/service.ts) with no
+// It runs in a container started by majhi (apps/server/src/runtime/containers/service.ts) with no
 // capability but binding low ports and no mount.
 
 import net from "node:net";

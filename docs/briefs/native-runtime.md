@@ -69,7 +69,7 @@ Decisions from the tests:
 - `packages/acp/src/spawn.ts` (`SpawnRequest`, `RunMount`, `Spawner`, `localSpawner`): the seam. A new spawner goes here.
 - `packages/acp/src/runner/docker.ts` (`runMounts`, `dockerRunArgs`, `dockerSpawner`, `dockerTty`): the rules to carry over.
 - `packages/acp/src/env.ts`, `agent-home.ts`, `tools/claude.ts`, `tools/codex.ts`.
-- `apps/server/src/runs/launch.ts`, `tasks/read-mounts.ts`, `runs/attribution.ts`, `rooms/access.ts`.
+- `apps/server/src/runtime/runs/launch.ts`, `tasks/read-mounts.ts`, `runs/attribution.ts`, `rooms/access.ts`.
 - `apps/server/src/env.ts` (`MAJHI_RUNNER` already has `local`; e2e uses it).
 - `apps/host/internal/update`, `internal/service`, `scripts/up.sh`, `install.sh`.
 - SPEC.md 4.2, 4.3, 4.5, 5.15, 6 and phase 2c; DECISIONS rows on runner isolation, netguard, agent homes, Codex full access, the Go helper.

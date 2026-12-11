@@ -17,7 +17,7 @@ export interface Quiet {
 /** Longer than this, a plain line folds its full text behind the expander. */
 const FOLD_OVER = 110;
 
-// What the run manager and the model pick write (apps/server/src/runs/manager.ts and pick.ts).
+// What the run manager and the model pick write (apps/server/src/runtime/runs/manager.ts and pick.ts).
 const START = /^@(\S+) (started|resumed) on (\S+), model (\S+), effort (\S+)$/;
 const PICK = /^@(\S+) \(([^)]+)\)\. /;
 const PLAN_USED = /^(Plan(?: v\d+)? used)(?: \(with subtasks\))?: (.*)$/;

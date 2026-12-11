@@ -210,7 +210,7 @@ RUN npm install -g @playwright/mcp@${PLAYWRIGHT_MCP_VERSION} \
   && test -z "$(find /opt/ms-playwright ! -perm -o+r -print -quit)"
 
 # Serena (SPEC 5.9 item 6): symbol-level code tools, started over stdio by the agent CLI inside its
-# runner, one per task worktree (`apps/server/src/runs/serena.ts`). Installed with uv, which is
+# runner, one per task worktree (`apps/server/src/runtime/runs/serena.ts`). Installed with uv, which is
 # mounted for these steps only and not left in the image, and with no uv cache (it was 270 MB of the layer).
 # Python 3.13 and the package live under /opt/serena, readable by the owner's uid. Pinned: raise
 # `serena-agent` here and SERENA_VERSION in `runs/serena.ts` together. Serena downloads the language
@@ -262,7 +262,7 @@ ENV GRAPHIFY_NO_AUTO_REFRESH=1
 # They are here and not in the server: sign-in, the CLI version, the probe and the usage read run in a runner
 # container too (packages/acp tool-process.ts). Codex ships a voice host (67 MB) for its realtime voice feature,
 # which an ACP session never starts: removed in this layer (a later `rm` would not shrink the image). Its coding
-# CLI and code-mode host stay. When the Codex version moves, read apps/server/src/runs/codex-hook.ts again: its list of
+# CLI and code-mode host stay. When the Codex version moves, read apps/server/src/runtime/runs/codex-hook.ts again: its list of
 # Codex's own tools, and how the hook names an MCP tool, come from this version's source.
 RUN npm install -g @agentclientprotocol/claude-agent-acp@0.84.0 @agentclientprotocol/codex-acp@2.0.0 \
   && find /usr/local/lib/node_modules/@agentclientprotocol -name codex-voice-host -type f -delete \
@@ -327,7 +327,7 @@ RUN find / -xdev -perm /6000 -type f -exec chmod a-s {} +
 # the image has not, that Python. It runs as the owner's uid in a throwaway run, never as root.
 COPY --from=uv /uv /usr/local/bin/uv
 # `docker` for scripts in a run (a repo's hand-off check, tests): a shim that sends the call to majhi,
-# which runs the task's own containers (apps/server/src/containers/task-docker.ts). No Docker, no socket.
+# which runs the task's own containers (apps/server/src/runtime/containers/task-docker.ts). No Docker, no socket.
 COPY --chmod=0755 docker/docker-shim.mjs /usr/local/bin/docker
 # Every run starts through majhi-netguard (SPEC 6): as root with a few capabilities it closes the
 # container's route to services on the owner's own computer (iptables), then drops to the owner's

@@ -1,7 +1,7 @@
 // Codex's PreToolUse hook in a runner, installed as /etc/codex/hooks/majhi-pretool.mjs and listed in
 // /etc/codex/requirements.toml. Codex runs it before every tool call, with the call as JSON on stdin. It sends
 // the JSON to majhi (MAJHI_HOOK_URL, with the session's token in MAJHI_HOOK_TOKEN), which decides the way it does
-// for any agent's permission request (apps/server/src/runs/codex-hook.ts), and prints majhi's answer.
+// for any agent's permission request (apps/server/src/runtime/runs/codex-hook.ts), and prints majhi's answer.
 //
 // Codex lets a call run when its hook crashes, exits with another code than 0 or 2, or runs past its `timeout`.
 // So this script never lets one of those happen: every path ends in one of two outputs, and only an answer of

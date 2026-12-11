@@ -50,7 +50,7 @@ Record each in `docs/DECISIONS.md` in the part that builds it (Part 2 writes the
    - `off`: no agent at all;
    - any other absolute path: the same short-form volume `<path>:/run/ssh-agent.sock` and `SSH_AUTH_SOCK: /run/ssh-agent.sock` as today.
    `make up` sets `MAJHI_SSH_AGENT` per OS (an old `SSH_AGENT_SOCK` still wins on macOS), and the helper sets it in its compose env from `platform.sshAgent.composeSocket` unless its environment already has one. `gen-override` gets it with `-e MAJHI_SSH_AGENT` in both the Makefile and `remount.ts`.
-2. **On Linux and WSL2 the helper serves a fixed socket and forwards it.** `~/.majhi/run/ssh-agent.sock` (folder 0700, socket 0600) pipes each connection to the upstream agent, looked up again when it fails. The container's path never changes when the desktop's agent restarts or appears after login. Runners never see it: they mount nothing of `~/.majhi` but their own account folder. Part 2 adds `~/.majhi/run` to the runner isolation check (`apps/server/src/runner/check.ts`).
+2. **On Linux and WSL2 the helper serves a fixed socket and forwards it.** `~/.majhi/run/ssh-agent.sock` (folder 0700, socket 0600) pipes each connection to the upstream agent, looked up again when it fails. The container's path never changes when the desktop's agent restarts or appears after login. Runners never see it: they mount nothing of `~/.majhi` but their own account folder. Part 2 adds `~/.majhi/run` to the runner isolation check (`apps/server/src/runtime/runner/check.ts`).
 3. **majhi's own agent when the session has none.** `majhi-ssh-agent.service` runs `ssh-agent -D -a ~/.majhi/run/agent.sock`, so keys stay loaded across helper restarts. The desktop's agent wins when there is one, so keys the owner already unlocked work in majhi. The terminal fallback is `SSH_AUTH_SOCK=~/.majhi/run/ssh-agent.sock ssh-add <key>` (`sshUnlockCommand`).
 4. **The keyring is probed without a prompt.** `secret-tool` on a locked collection pops an unlock dialog, which a login service must never cause. So `check()` asks D-Bus first: `busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/aliases/default org.freedesktop.Secret.Collection Locked`. `b false` is `secret-service`; `b true` is `none` ("The keyring is locked."); an error is `none` ("No keyring is running."); no `secret-tool` is `none` ("secret-tool is not installed. Install libsecret-tools (Debian, Ubuntu) or libsecret (Fedora, Arch)."). `read`, `write` and `remove` run only after a `secret-service` answer, with a timeout.
 5. **SSH passphrases on Linux go in the keyring**, as the Keychain holds them on macOS. A kept passphrase that no longer unlocks its key is removed and the key shows as needing one again. With no keyring the unlock still works, until the agent stops.
@@ -90,7 +90,7 @@ Tests (vitest, next to the code), with each OS faked through `run`, `find`, `exi
 
 ## Part 2: install, update, compose and docs (@acme-claude-install)
 
-You own `scripts/`, `Makefile`, `docker-compose.yml`, `docker/laya.Dockerfile`, `apps/server/src/cli/genOverride.ts` and its CLI entry, `apps/host/src/remount.ts` (only the `-e` flags), `apps/server/src/runner/check.ts` (one path), `README.md`, `SPEC.md`, `docs/DECISIONS.md` rows for these.
+You own `scripts/`, `Makefile`, `docker-compose.yml`, `docker/laya.Dockerfile`, `apps/server/src/cli/genOverride.ts` and its CLI entry, `apps/host/src/remount.ts` (only the `-e` flags), `apps/server/src/runtime/runner/check.ts` (one path), `README.md`, `SPEC.md`, `docs/DECISIONS.md` rows for these.
 
 Build:
 

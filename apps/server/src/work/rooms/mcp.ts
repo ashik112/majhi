@@ -24,7 +24,6 @@ import { Hono } from "hono";
 import { z } from "zod";
 import type { ProjectService } from "../../code/projects/service.ts";
 import type { ConfigService } from "../../config/service.ts";
-import { type ContainersMcpDeps, containersServer } from "../../containers/mcp.ts";
 import { errorMessage, formatIssues } from "../../errors.ts";
 import { isLoopbackOrigin } from "../../http/origin.ts";
 import { type ConnectionsMcpDeps, connectionsServer } from "../../integrations/connections/mcp.ts";
@@ -36,8 +35,9 @@ import {
   CodeGraphInputSchema,
   type CodeGraphTools,
 } from "../../knowledge/reader/tools.ts";
-import type { ProcessManager } from "../../processes/manager.ts";
-import { processesServer } from "../../processes/mcp.ts";
+import { type ContainersMcpDeps, containersServer } from "../../runtime/containers/mcp.ts";
+import type { ProcessManager } from "../../runtime/processes/manager.ts";
+import { processesServer } from "../../runtime/processes/mcp.ts";
 import type { Store } from "../../store/index.ts";
 import { redactText } from "../../team/admin/policy.ts";
 import type { AdminService } from "../../team/admin/service.ts";

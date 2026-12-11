@@ -1,7 +1,7 @@
 import type { Fact, Role, TaskKind } from "@majhi/shared";
 import { reviewRequest } from "../../knowledge/memory/curator.ts";
-import { difficultyQuestion } from "../../runs/difficulty.ts";
-import { delegationQuestion } from "../../runs/effort-check.ts";
+import { difficultyQuestion } from "../../runtime/runs/difficulty.ts";
+import { delegationQuestion } from "../../runtime/runs/effort-check.ts";
 import { type Fixture, type SlotDef, SlotRegistry } from "./slots.ts";
 import { LAYA_USE_SLOTS } from "./uses/slots.ts";
 

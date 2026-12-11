@@ -1,7 +1,7 @@
 import type { CodexHookPayload } from "@majhi/shared";
 import { describe, expect, it } from "vitest";
 import { readOnlyDecider } from "../../knowledge/memory/read-only.ts";
-import { CodexHookGate } from "../../runs/codex-hook.ts";
+import { CodexHookGate } from "../../runtime/runs/codex-hook.ts";
 import { FILES_SERVER_NAME, RoomAccess, type ToolCaller } from "./access.ts";
 import { type RoomMcpDeps, roomMcpRoutes } from "./mcp.ts";
 

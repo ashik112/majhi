@@ -1,6 +1,6 @@
 import { type AutonomyMode, type Job, PRIVATE, type RoomItem, type Task } from "@majhi/shared";
 import type { EventHub } from "../../events/hub.ts";
-import type { RunManager } from "../../runs/manager.ts";
+import type { RunManager } from "../../runtime/runs/manager.ts";
 import type { Store } from "../../store/index.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import type { TaskService } from "../../work/tasks/service.ts";

@@ -1,6 +1,6 @@
 # Brief: Phase 2b, wave 2 (the run manager)
 
-You are building the rest of Phase 2b of majhi, inside majhi itself. You own `apps/server/src/runs/` (the run manager) for this work. The decision provider (Laya, `majhi-decide`) is already built: `services.decisions` implements the `Decisions` interface in `apps/server/src/autopilot/decisions/api.ts`; you wire it into the run manager.
+You are building the rest of Phase 2b of majhi, inside majhi itself. You own `apps/server/src/runtime/runs/` (the run manager) for this work. The decision provider (Laya, `majhi-decide`) is already built: `services.decisions` implements the `Decisions` interface in `apps/server/src/autopilot/decisions/api.ts`; you wire it into the run manager.
 
 ## Read first
 
@@ -8,7 +8,7 @@ You are building the rest of Phase 2b of majhi, inside majhi itself. You own `ap
 - `SPEC.md`: 5.1, 5.7, 5.13, 5.15, 5.17, and 7 (Phase 2b, including its "Done when").
 - `docs/DECISIONS.md`: the rows dated 2026-09-30 (checkpoints, offline detection, settings, the boss's MCP tools).
 - The contract: `packages/shared/src/settings.ts` (context, limits, resume), `tasks.ts` (`AgentLive` states `queued`/`paused` with `slot` and `turns`, the `context` room item), `commands.ts` (`room.fresh`), `packages/acp/src/session.ts` (events: `usage`, `commands`, `config`; `prompt`, `cancel`, `close`, `resume`).
-- The current run manager: `apps/server/src/runs/manager.ts`, `items.ts`, `permissions.ts`, `prompt.ts`, and how `tasks/service.ts` and `admin/` use it.
+- The current run manager: `apps/server/src/runtime/runs/manager.ts`, `items.ts`, `permissions.ts`, `prompt.ts`, and how `tasks/service.ts` and `admin/` use it.
 
 ## Build
 

@@ -127,8 +127,13 @@ const TRACKED: Tracked[] = [
     name: "readyAt",
     within: "QueueItemSchema",
   },
-  { label: "AgentRun.paused", file: "apps/server/src/runs/run.ts", name: "paused", within: "AgentRun" },
-  { label: "AgentRun.held", file: "apps/server/src/runs/run.ts", name: "held", within: "AgentRun" },
+  {
+    label: "AgentRun.paused",
+    file: "apps/server/src/runtime/runs/run.ts",
+    name: "paused",
+    within: "AgentRun",
+  },
+  { label: "AgentRun.held", file: "apps/server/src/runtime/runs/run.ts", name: "held", within: "AgentRun" },
   { label: "budget alert resumedAt()", file: "apps/server/src/spend/budgets/repo.ts", name: "resumedAt" },
 ];
 

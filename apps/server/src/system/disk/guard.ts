@@ -1,5 +1,5 @@
 import type { MachineReading } from "@majhi/shared";
-import type { ContainerService } from "../../containers/service.ts";
+import type { ContainerService } from "../../runtime/containers/service.ts";
 import {
   type SweepOptions,
   type SweepReport,

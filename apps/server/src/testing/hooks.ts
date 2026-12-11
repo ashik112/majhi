@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { MAJHI_HOOKS_DIR } from "@majhi/acp";
 import { linkExecutable } from "@majhi/acp/testing";
-import { ensureHooks } from "../runs/attribution.ts";
+import { ensureHooks } from "../runtime/runs/attribution.ts";
 
 const MASTER_HOME = join(tmpdir(), "majhi-fast-bin", "hooks-home");
 

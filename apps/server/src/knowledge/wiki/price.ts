@@ -1,5 +1,5 @@
 import { DEFAULT_PRICES, findPrice, type Price, type PricesConfig, type ToolId } from "@majhi/shared";
-import { modelForTier, normalizeOffered } from "../../runs/model-options.ts";
+import { modelForTier, normalizeOffered } from "../../runtime/runs/model-options.ts";
 
 /** The model-id prefix of each tool's models in the price table. */
 const FAMILY: Readonly<Record<ToolId, string>> = { claude: "claude-", codex: "gpt-" };

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Task, TaskSize } from "@majhi/shared";
 import type Database from "better-sqlite3";
-import type { Difficulty } from "../../runs/difficulty.ts";
+import type { Difficulty } from "../../runtime/runs/difficulty.ts";
 import type { TaskRating } from "../decisions/api.ts";
 
 /**

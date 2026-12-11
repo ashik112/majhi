@@ -1,5 +1,5 @@
 import { errorMessage } from "../../errors.ts";
-import { limitResetHeldLine } from "../../runs/limit.ts";
+import { limitResetHeldLine } from "../../runtime/runs/limit.ts";
 import type { FiredAlert } from "./monitor.ts";
 
 /** What the 100% action and its lift need of the run manager. */

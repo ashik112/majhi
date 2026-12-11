@@ -16,7 +16,12 @@ import {
   type Task,
   type Tier,
 } from "@majhi/shared";
-import { effortForTier, modelForTier, normalizeOffered, rankModels } from "../../runs/model-options.ts";
+import {
+  effortForTier,
+  modelForTier,
+  normalizeOffered,
+  rankModels,
+} from "../../runtime/runs/model-options.ts";
 import { roleIn } from "./agents.ts";
 import type { Footprint, OverlapLevel } from "./planning.ts";
 

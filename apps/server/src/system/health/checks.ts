@@ -26,8 +26,8 @@ import {
 import type { ServerEnv } from "../../env.ts";
 import { errorCode, errorMessage, exitCode } from "../../errors.ts";
 import { isDirectory } from "../../fs.ts";
-import { checkRunnerIsolation, checkSerena } from "../../runner/check.ts";
-import { SERENA_COMMAND } from "../../runs/serena.ts";
+import { checkRunnerIsolation, checkSerena } from "../../runtime/runner/check.ts";
+import { SERENA_COMMAND } from "../../runtime/runs/serena.ts";
 import type { KeyExportRecord } from "../../secrets/backup.ts";
 import type { SecretsKeyState } from "../../secrets/store.ts";
 import type { Services } from "../../services.ts";

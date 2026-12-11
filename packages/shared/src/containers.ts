@@ -6,7 +6,7 @@ import { isOfficialImage } from "./risk-kinds.ts";
  * Containers that majhi runs for agents (PRV-53): a preview of the task's own image and service
  * containers for tests. Agents never get the Docker socket; they ask through the `majhi-containers`
  * MCP tool for this short list of actions. Every value an agent sends is checked here first, then
- * once more by the argument builders (apps/server/src/containers/args.ts) before any docker call.
+ * once more by the argument builders (apps/server/src/runtime/containers/args.ts) before any docker call.
  *
  * This file imports only zod and the leaf risk-kinds.ts: settings.ts and processes.ts import it, and accounts.ts imports settings.ts.
  */
@@ -243,7 +243,7 @@ export const ContainerLogsInputSchema = z.object({
 /**
  * A `docker` call from inside a task's runner, sent by the shim (`docker/docker-shim.mjs`) to
  * `/mcp/docker` with the run's bearer token. `argv` is what the script typed after `docker`; `cwd`
- * is where it ran, for relative paths. majhi checks all of it again (apps/server/src/containers/task-docker.ts).
+ * is where it ran, for relative paths. majhi checks all of it again (apps/server/src/runtime/containers/task-docker.ts).
  */
 export const TaskDockerRequestSchema = z.strictObject({
   argv: z.array(z.string().max(4_000).refine(noNul, "No NUL character")).min(1).max(200),

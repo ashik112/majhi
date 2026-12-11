@@ -1,7 +1,7 @@
 import type { PausedReason, ProcessInfo, RepoMr, TaskStatus, UsageTotals } from "@majhi/shared";
 import type { ActionHost } from "../../../autopilot/automation/actions.ts";
 import { git } from "../../../code/git/git.ts";
-import type { ProcessManager } from "../../../processes/manager.ts";
+import type { ProcessManager } from "../../../runtime/processes/manager.ts";
 import type { UsageService } from "../../../spend/usage/service.ts";
 import type { Store } from "../../../store/index.ts";
 

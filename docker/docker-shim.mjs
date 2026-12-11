@@ -5,7 +5,7 @@
 // call `docker run` (a repo's hand-off check, a test) reach this task's own containers through majhi:
 // the arguments go to MAJHI_DOCKER_URL with the run's token, majhi checks them and runs them, and the
 // exit code and output come back here. A refusal prints `docker: [code] message`, and the reply's `error.code`
-// carries the same code. Source: apps/server/src/containers/task-docker.ts and compose.ts.
+// carries the same code. Source: apps/server/src/runtime/containers/task-docker.ts and compose.ts.
 
 import http from "node:http";
 import https from "node:https";

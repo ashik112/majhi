@@ -19,7 +19,7 @@ import {
 } from "@majhi/shared";
 import type { z } from "zod";
 import { UserError } from "../../errors.ts";
-import { DEFAULT_IDENTITY } from "../../runs/checkpoint.ts";
+import { DEFAULT_IDENTITY } from "../../runtime/runs/checkpoint.ts";
 import { git } from "../git/git.ts";
 import { hostNameOf } from "../mrs/remote.ts";
 import type { ProjectInfo, RegisterInput, UpdateInput } from "../projects/service.ts";

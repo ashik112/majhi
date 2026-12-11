@@ -27,7 +27,7 @@ import {
 import type { z } from "zod";
 import type { ConfigService } from "../../config/service.ts";
 import { UserError } from "../../errors.ts";
-import { difficultyQuestion, isDifficulty } from "../../runs/difficulty.ts";
+import { difficultyQuestion, isDifficulty } from "../../runtime/runs/difficulty.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { secretName } from "../../team/accounts/homes.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
