@@ -36,23 +36,24 @@ describe("what Autonomous may start", () => {
     const t = await on();
     const fix = await t.ownerTask("Fix the typo on the login page");
 
-    // An idea the owner kept for themselves, and one the captain filed for itself: both wait for the owner.
+    // An idea the owner kept for themselves waits for the owner.
     const kept = await t.ownerTask("Rewrite the invoice export", { heldByOwner: true });
     expect(kept.idea).toBe("held-by-owner");
+    const refused = await t.call("majhi_tasks_start", { id: kept.id });
+    expect(refused.isError).toBe(true);
+    expect(refused.text).toContain("is an idea");
+    // The captain files no task of its own: only one the owner asked for.
+    const before = t.h.majhi.services.store.tasks.list(true).length;
     const own = await t.call("majhi_tasks_create", {
       name: "Captain idea",
       text: "Tidy the api folder",
       repos: [{ project: "acme-api" }],
       start: true,
     });
-    const ownId = (JSON.parse(own.text) as { id: string }).id;
-    expect(t.h.majhi.services.store.tasks.get(ownId)?.idea).toBe("captain-made");
-    for (const id of [kept.id, ownId]) {
-      const refused = await t.call("majhi_tasks_start", { id });
-      expect(refused.isError).toBe(true);
-      expect(refused.text).toContain("is an idea");
-    }
-    // The owner starts either one freely.
+    expect(own.isError).toBe(true);
+    expect(own.text).toContain("only when the owner explicitly asks");
+    expect(t.h.majhi.services.store.tasks.list(true)).toHaveLength(before);
+    // The owner starts the kept idea freely.
     expect((await t.h.cmd("tasks.start", { id: kept.id })).status).toBe(200);
     expect(t.h.majhi.services.store.tasks.get(kept.id)?.idea).toBeUndefined();
 
