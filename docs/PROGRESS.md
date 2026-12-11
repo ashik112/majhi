@@ -12,11 +12,15 @@ Tests: the policy as unit tests on every OS; the real sandbox, opt-in with `MAJH
 
 **What works.**
 - Step 1. The policy writes only the run's writable mounts, hides the owner's home, the workspace roots, majhi's folder and the key, and lets back in the run's read-only mounts and the tool folders. A mount that holds one of the other kind (`.git` with read-only `worktrees`, `refs/heads` with the task's writable branch folder) is split into its entries: sandbox-runtime cannot let a deeper path win as Docker does.
-- On Linux (bubblewrap, WSL2), with the real sandbox: a commit on the task branch works; moving `main`, a new branch, `.git/config`, a hook and the repo's own files never change on disk; the owner's home and majhi's files cannot be read; no network.
+- On Linux (bubblewrap, WSL2), with the real sandbox: a commit on the task branch works; moving `main`, a new branch, `.git/config`, a hook and the repo's own files never change on disk; the owner's home and majhi's files cannot be read.
+- The network is the runner container's: public hosts and majhi's one port; no other local port (by address, by `localhost`, or by a public name that resolves to loopback), no private range, no address of this machine. Checked with the real sandbox on Linux.
+- Step 2. `MAJHI_RUNNER=sandbox` (`apps/server/src/runner/sandbox.ts`): every run hides the owner's home, the workspace roots, the tasks folder, the registered projects and the other drives (`/Volumes` on macOS; `/mnt`, `/media`, `/run/media` and WSL's automount root on Linux), read from majhi's settings for each run. The agent adapters and Node stay readable wherever PATH finds them. `MAJHI_SANDBOX_HIDE` and `MAJHI_SANDBOX_READ` add folders. 14 tests pass on Linux with the real sandbox (`MAJHI_SANDBOX_TESTS=1`).
 
 **Known.**
 - Inside a hidden folder the sandbox shows an empty throwaway layer with the run's paths bound back, so a write outside them seems to work in the run and is gone after it. Nothing reaches the disk, but an agent may be confused by it.
-- Not yet wired into the server; no real agent through majhi yet.
+- A run that must have no network (the code map's extraction, PDF export) is refused: every run shares sandbox-runtime's one proxy, which cannot tell runs apart. Those features need the container runner, as with `local`.
+- `127.0.0.1` goes through the proxy so runs reach majhi, so an agent's own dev server inside the sandbox is reached as `localhost`, not `127.0.0.1`. On macOS a run cannot reach its own local server at all (`allowLocalBinding` would open every local port).
+- No real agent through majhi yet (step 3).
 
 ## One client problem, one case, and a captain that heals, 2026-10-22
 
