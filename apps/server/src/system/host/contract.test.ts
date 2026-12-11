@@ -22,7 +22,7 @@ import { hostBinary } from "../../testing/hostBinary.ts";
 import { HostJobError, HostLink, type HostParams, type HostResult } from "./link.ts";
 
 /**
- * The contract between the Go host helper and the shared schemas (packages/shared/src/host.ts),
+ * The contract between the Go host helper and the shared schemas (packages/shared/src/system/host.ts),
  * which stay the single source of truth. The helper runs here as `cmd/contract`: its real client,
  * jobs and handlers over a fake platform (keyring, agent, notifier, editor, browser, clipboard and
  * Docker starter in memory). The server side is the production one: `HostLink` checks every result

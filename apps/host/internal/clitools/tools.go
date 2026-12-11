@@ -15,7 +15,7 @@ import (
 // Tool is a command-line tool a workspace signs in to with the tool's own login (SPEC 5.14).
 // Each check command was run with an empty profile to see its exit code (vercel 1, aws 253, doctl 1,
 // gh 1 or 4 when signed out); the sign-in commands come from each tool's documentation. The table
-// mirrors packages/shared/src/cli-tools.ts, and the contract test compares the two.
+// mirrors packages/shared/src/team/cli-tools.ts, and the contract test compares the two.
 type Tool struct {
 	ID     string
 	Name   string

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { IdSchema } from "../ids.ts";
-import { TaskIdSchema, type TaskKind, type TaskPriority, type TaskStatus } from "../tasks.ts";
+import { IdSchema } from "../common/ids.ts";
+import { TaskIdSchema, type TaskKind, type TaskPriority, type TaskStatus } from "../work/tasks.ts";
 
 /**
  * Why a ready or inbox task is not running yet, as a typed value (docs/design/task-lifecycle.md,

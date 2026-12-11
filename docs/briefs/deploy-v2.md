@@ -20,7 +20,7 @@ Read `docs/briefs/quality-bar.md`. Owner rules that override everything here:
 | Credentials | the workspace git account of the remote's host (`orgs.<id>.git_accounts`) | no connection pickers |
 | Who may deploy | ship rules (`ShipPlanner.plan`), by tier | unchanged authority model |
 
-## Data shape (`packages/shared/src/deploy.ts`)
+## Data shape (`packages/shared/src/operations/deploy.ts`)
 
 ```ts
 export const DeployTierSchema = z.enum(["production", "staging"]);

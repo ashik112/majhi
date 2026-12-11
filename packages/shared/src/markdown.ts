@@ -1,6 +1,6 @@
 import remarkGfm from "remark-gfm";
 
-export { HIGHLIGHT_OPTIONS } from "./markdown-rules.ts";
+export { HIGHLIGHT_OPTIONS } from "./common/markdown-rules.ts";
 
 /**
  * The markdown majhi renders: GitHub flavored (tables, task lists, strikethrough, autolinks), no raw

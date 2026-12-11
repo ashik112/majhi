@@ -1,50 +1,12 @@
 import { z } from "zod";
-import {
-  AccountModelsSchema,
-  AccountUsageSchema,
-  AccountViewSchema,
-  AgentEntrySchema,
-  AgentFrontmatterSchema,
-  AuthModeSchema,
-  BranchTypeSchema,
-  HealthCheckSchema,
-  IdSchema,
-  LEGACY_PERSONAL,
-  MrHostSchema,
-  OrgConfigSchema,
-  OrgViewSchema,
-  PermSchema,
-  PRIVATE,
-  ToolIdSchema,
-  ToolInfoSchema,
-} from "./accounts.ts";
-import { CallerSchema } from "./actor.ts";
-import { AgentToolRefSchema, AttachedToolsSchema } from "./agent-tools.ts";
-import {
-  ConfigStateSchema,
-  RemountSchema,
-  ReposResponseSchema,
-  WorkspacesUpdateResultSchema,
-  WorkspacesUpdateSchema,
-} from "./api.ts";
-import {
-  AppSetupForgetInputSchema,
-  AppSetupInputSchema,
-  AppSetupSaveInputSchema,
-  AppSetupSaveResultSchema,
-  AppSetupStatusSchema,
-  AppSetupViewSchema,
-} from "./app-setup.ts";
-import { ApprovalStatsSchema } from "./approval-stats.ts";
-import { AuditListInputSchema, AuditListSchema } from "./audit.ts";
-import { AuthoritySetInputSchema, AuthoritySetResultSchema } from "./authority.ts";
+import { AuthoritySetInputSchema, AuthoritySetResultSchema } from "./autopilot/authority.ts";
 import {
   AutomationRunSchema,
   ScheduleCreateInputSchema,
   ScheduleIdSchema,
   ScheduleUpdateInputSchema,
   ScheduleViewSchema,
-} from "./automation.ts";
+} from "./autopilot/automation.ts";
 import {
   AutonomyAnswerInputSchema,
   AutonomyAnswerResultSchema,
@@ -57,10 +19,8 @@ import {
   AutonomyStartInputSchema,
   AutonomyStatusInputSchema,
   AutonomyStatusSchema,
-} from "./autonomy.ts";
-import { BACKUP_PASSPHRASE_MAX, BackupListSchema, BackupVerifySchema } from "./backup.ts";
-import { BriefListInputSchema, BriefSchema } from "./brief.ts";
-import { BudgetStatusSchema } from "./budgets.ts";
+} from "./autopilot/autonomy.ts";
+import { BriefListInputSchema, BriefSchema } from "./autopilot/brief.ts";
 import {
   BudgetAnswerInputSchema,
   CaptainAsksSchema,
@@ -75,21 +35,191 @@ import {
   CaptainUndoInputSchema,
   CaptainUndoResultSchema,
   SlotCapacitySchema,
-} from "./captain.ts";
+} from "./autopilot/captain.ts";
 import {
-  CaseAskInputSchema,
-  CaseCloseInputSchema,
-  CaseDeployInputSchema,
-  CaseDeployResultSchema,
-  CaseFollowUpInputSchema,
-  CaseHelpInputSchema,
-  CaseMadeTaskSchema,
-  CaseMakeTaskInputSchema,
-  CaseOkSchema,
-  CaseRollbackInputSchema,
-  CaseStatusInputSchema,
-  CaseStopInputSchema,
-} from "./case.ts";
+  DecisionLabelSchema,
+  EvalInputSchema,
+  EvalReportSchema,
+  LabelInputSchema,
+  SlotStatusSchema,
+} from "./autopilot/decision-learning.ts";
+import {
+  DecideRequestSchema,
+  DecisionCacheStatsSchema,
+  DecisionPatchSchema,
+  DecisionRecordSchema,
+  DecisionResultSchema,
+  DecisionSettingsSchema,
+  LayaStatusSchema,
+  ProviderIdSchema,
+} from "./autopilot/decisions.ts";
+import {
+  FindingDismissInputSchema,
+  FindingReportInputSchema,
+  FindingReportResultSchema,
+  FindingSchema,
+  FindingsListInputSchema,
+  FindingsListSchema,
+  FindingToTaskInputSchema,
+  FindingToTaskResultSchema,
+  FindingUpdateInputSchema,
+} from "./autopilot/findings.ts";
+import {
+  GoalCreateInputSchema,
+  GoalRemoveInputSchema,
+  GoalSchema,
+  GoalsListInputSchema,
+  GoalsListSchema,
+  GoalUpdateInputSchema,
+  OutboundBatchInputSchema,
+  OutboundDecideInputSchema,
+  OutboundDecideResultSchema,
+  OutboundListInputSchema,
+  OutboundListSchema,
+  OutboundSetModeInputSchema,
+  OutboundSubmitInputSchema,
+  OutboundSubmitResultSchema,
+  PlaybookActivityInputSchema,
+  PlaybookActivitySchema,
+  PlaybookCreateInputSchema,
+  PlaybookPlanInputSchema,
+  PlaybookPlanResultSchema,
+  PlaybookRemoveInputSchema,
+  PlaybookReportInputSchema,
+  PlaybookReportResultSchema,
+  PlaybookRunNowInputSchema,
+  PlaybookRunNowResultSchema,
+  PlaybookRunsInputSchema,
+  PlaybookRunsSchema,
+  PlaybooksListInputSchema,
+  PlaybooksListSchema,
+  PlaybookUpdateInputSchema,
+  PlaybookViewSchema,
+} from "./autopilot/playbooks.ts";
+import {
+  TriggerCreateInputSchema,
+  TriggerIdSchema,
+  TriggerUpdateInputSchema,
+  TriggerViewSchema,
+} from "./autopilot/triggers.ts";
+import { GitStatusSchema } from "./code/git-accounts.ts";
+import {
+  GitAppsSetInputSchema,
+  GitAppsViewSchema,
+  SignInRefSchema,
+  SignInStartInputSchema,
+  SignInStartSchema,
+  SignInStatusSchema,
+  SignInTokenInputSchema,
+  SignOutInputSchema,
+  SignOutSchema,
+} from "./code/git-signin.ts";
+import {
+  MarkMergedResultSchema,
+  MergeMrsResultSchema,
+  MergeOrderSchema,
+  OpenMrsResultSchema,
+  RefreshMrsResultSchema,
+  RepoDiffSchema,
+} from "./code/mrs.ts";
+import { ProjectCardSchema } from "./code/project-card.ts";
+import {
+  ConnectRemoteInputSchema,
+  ConnectRemoteSchema,
+  ProjectCreateInputSchema,
+  ProjectCreateSchema,
+  ProjectPublishInputSchema,
+  ProjectPublishSchema,
+} from "./code/project-create.ts";
+import {
+  CloneInputSchema,
+  CloneStartSchema,
+  CloneStatusInputSchema,
+  CloneStatusSchema,
+  RemoteOwnersSchema,
+  RemoteReposInputSchema,
+  RemoteReposSchema,
+} from "./code/remote-repos.ts";
+import { CallerSchema } from "./common/actor.ts";
+import {
+  ConfigStateSchema,
+  RemountSchema,
+  ReposResponseSchema,
+  WorkspacesUpdateResultSchema,
+  WorkspacesUpdateSchema,
+} from "./common/api.ts";
+import { EmojiSchema } from "./common/emoji.ts";
+import { LocalBranchSchema } from "./common/ids.ts";
+import {
+  ConnectCatalogSchema,
+  ConnectConfirmInputSchema,
+  ConnectDisconnectResultSchema,
+  ConnectFlowInputSchema,
+  ConnectFlowViewSchema,
+  ConnectMcpUrlInputSchema,
+  ConnectNeedScopeInputSchema,
+  ConnectStartInputSchema,
+  ConnectStatusSchema,
+  ConnectTokenInputSchema,
+  ConnectTokenResultSchema,
+  ProbeMcpInputSchema,
+  ProbeMcpResultSchema,
+} from "./integrations/connect.ts";
+import {
+  ConnectionCreateInputSchema,
+  ConnectionSetFileInputSchema,
+  ConnectionSetSecretInputSchema,
+  ConnectionTestResultSchema,
+  ConnectionTypeDefSchema,
+  ConnectionUpdateInputSchema,
+  ConnectionViewSchema,
+  VariableNameSchema,
+} from "./integrations/connections.ts";
+import {
+  FactHitSchema,
+  FactSchema,
+  MemoryAddInputSchema,
+  MemoryBriefInputSchema,
+  MemoryBriefOutputSchema,
+  MemoryBulkDecideInputSchema,
+  MemoryBulkDecideOutputSchema,
+  MemoryDecideInputSchema,
+  MemoryEditInputSchema,
+  MemoryEventSchema,
+  MemoryEventsInputSchema,
+  MemoryExtractInputSchema,
+  MemoryExtractOutputSchema,
+  MemoryListInputSchema,
+  MemoryPinInputSchema,
+  MemoryPromoteInputSchema,
+  MemoryPromoteOutputSchema,
+  MemoryRecordInputSchema,
+  MemoryRecordsInputSchema,
+  MemoryRestoreBriefInputSchema,
+  MemorySearchInputSchema,
+  MemoryThreadInputSchema,
+  MemoryThreadsInputSchema,
+  MemoryUndoInputSchema,
+  ProjectBriefSchema,
+  TaskRecordHitSchema,
+  TaskRecordSchema,
+  ThreadSchema,
+} from "./knowledge/memory.ts";
+import {
+  WikiAnswerInputSchema,
+  WikiAskInputSchema,
+  WikiAskOutputSchema,
+  WikiEstimateInputSchema,
+  WikiEstimateSchema,
+  WikiPageInputSchema,
+  WikiPageViewSchema,
+  WikiScopeInputSchema,
+  WikiSetRoleInputSchema,
+  WikiSystemViewSchema,
+  WikiUpdateInputSchema,
+  WikiViewSchema,
+} from "./knowledge/wiki.ts";
+import { BlockerSchema } from "./lifecycle/blocker.ts";
 import {
   ChatChannelIgnoreInputSchema,
   ChatChannelLinkInputSchema,
@@ -130,66 +260,40 @@ import {
   ContactViewSchema,
   SamePersonAnswerInputSchema,
   WhoIsAnswerInputSchema,
-} from "./chat.ts";
-import { CleanupPreviewSchema, CleanupReportSchema, CleanupRunInputSchema } from "./cleanup.ts";
-import {
-  ConnectCatalogSchema,
-  ConnectConfirmInputSchema,
-  ConnectDisconnectResultSchema,
-  ConnectFlowInputSchema,
-  ConnectFlowViewSchema,
-  ConnectMcpUrlInputSchema,
-  ConnectNeedScopeInputSchema,
-  ConnectStartInputSchema,
-  ConnectStatusSchema,
-  ConnectTokenInputSchema,
-  ConnectTokenResultSchema,
-  ProbeMcpInputSchema,
-  ProbeMcpResultSchema,
-} from "./connect.ts";
-import {
-  ConnectionCreateInputSchema,
-  ConnectionSetFileInputSchema,
-  ConnectionSetSecretInputSchema,
-  ConnectionTestResultSchema,
-  ConnectionTypeDefSchema,
-  ConnectionUpdateInputSchema,
-  ConnectionViewSchema,
-  VariableNameSchema,
-} from "./connections.ts";
-import {
-  ContainerImageScopeSchema,
-  ContainerInfoSchema,
-  ContainerNameSchema,
-  ImageRefSchema,
-  PreviewBuildInputSchema,
-  PreviewRunInputSchema,
-  ServiceStartInputSchema,
-} from "./containers.ts";
+} from "./messaging/chat.ts";
 import {
   ConversationArchiveInputSchema,
   ConversationListSchema,
   ConversationMarkReadInputSchema,
   ConversationSearchInputSchema,
   ConversationSearchResultSchema,
-} from "./conversations.ts";
+} from "./messaging/conversations.ts";
 import {
-  DecisionLabelSchema,
-  EvalInputSchema,
-  EvalReportSchema,
-  LabelInputSchema,
-  SlotStatusSchema,
-} from "./decision-learning.ts";
+  BoardCountsSchema,
+  DecisionAnswerInputSchema,
+  DecisionBatchInputSchema,
+  DecisionBatchResultSchema,
+  DecisionDetailSchema,
+  DecisionListSchema,
+  DecisionRecommendInputSchema,
+  OwnerDecisionSchema,
+} from "./messaging/inbox.ts";
+import { NoticeListSchema, NoticesListInputSchema, NoticesMarkReadInputSchema } from "./messaging/notices.ts";
+import { PendingNoticeSchema } from "./messaging/notify.ts";
 import {
-  DecideRequestSchema,
-  DecisionCacheStatsSchema,
-  DecisionPatchSchema,
-  DecisionRecordSchema,
-  DecisionResultSchema,
-  DecisionSettingsSchema,
-  LayaStatusSchema,
-  ProviderIdSchema,
-} from "./decisions.ts";
+  CaseAskInputSchema,
+  CaseCloseInputSchema,
+  CaseDeployInputSchema,
+  CaseDeployResultSchema,
+  CaseFollowUpInputSchema,
+  CaseHelpInputSchema,
+  CaseMadeTaskSchema,
+  CaseMakeTaskInputSchema,
+  CaseOkSchema,
+  CaseRollbackInputSchema,
+  CaseStatusInputSchema,
+  CaseStopInputSchema,
+} from "./operations/case.ts";
 import {
   DeployHoldInputSchema,
   DeployInputSchema,
@@ -202,118 +306,14 @@ import {
   ProjectDeployViewSchema,
   RollbackInputSchema,
   SetEnvironmentsInputSchema,
-} from "./deploy.ts";
-import { EmojiSchema } from "./emoji.ts";
-import {
-  FindingDismissInputSchema,
-  FindingReportInputSchema,
-  FindingReportResultSchema,
-  FindingSchema,
-  FindingsListInputSchema,
-  FindingsListSchema,
-  FindingToTaskInputSchema,
-  FindingToTaskResultSchema,
-  FindingUpdateInputSchema,
-} from "./findings.ts";
-import { GitStatusSchema } from "./git-accounts.ts";
-import {
-  GitAppsSetInputSchema,
-  GitAppsViewSchema,
-  SignInRefSchema,
-  SignInStartInputSchema,
-  SignInStartSchema,
-  SignInStatusSchema,
-  SignInTokenInputSchema,
-  SignOutInputSchema,
-  SignOutSchema,
-} from "./git-signin.ts";
-import {
-  HandoffCheckInputSchema,
-  HandoffGetInputSchema,
-  HandoffRerunInputSchema,
-  HandoffStateSchema,
-} from "./handoff.ts";
-import { HealthRunOutputSchema } from "./health-run.ts";
-import { HomeBackgroundSchema, HomeCheckSchema } from "./home-facts.ts";
-import {
-  DirListingSchema,
-  EDITOR_PATH_MAX,
-  GitLoginsResultSchema,
-  HostResultSchemas,
-  HostStatusSchema,
-  KEY_EXPORT_MAX_LENGTH,
-  KEY_EXPORT_PASSPHRASE_MIN,
-  SSH_PASSPHRASE_MAX,
-  SshStatusSchema,
-  UpdateStatusSchema,
-} from "./host.ts";
-import { LocalBranchSchema } from "./ids.ts";
-import {
-  BoardCountsSchema,
-  DecisionAnswerInputSchema,
-  DecisionBatchInputSchema,
-  DecisionBatchResultSchema,
-  DecisionDetailSchema,
-  DecisionListSchema,
-  DecisionRecommendInputSchema,
-  OwnerDecisionSchema,
-} from "./inbox.ts";
+} from "./operations/deploy.ts";
 import {
   IncidentCauseInputSchema,
   IncidentEditReportInputSchema,
   IncidentSendReportInputSchema,
   IncidentTaskInputSchema,
   IncidentViewSchema,
-} from "./incident.ts";
-import { BlockerSchema } from "./lifecycle/blocker.ts";
-import {
-  McpAgentInputSchema,
-  McpInstallInputSchema,
-  McpInstallResultSchema,
-  McpSearchResultSchema,
-} from "./mcp-servers.ts";
-import {
-  FactHitSchema,
-  FactSchema,
-  MemoryAddInputSchema,
-  MemoryBriefInputSchema,
-  MemoryBriefOutputSchema,
-  MemoryBulkDecideInputSchema,
-  MemoryBulkDecideOutputSchema,
-  MemoryDecideInputSchema,
-  MemoryEditInputSchema,
-  MemoryEventSchema,
-  MemoryEventsInputSchema,
-  MemoryExtractInputSchema,
-  MemoryExtractOutputSchema,
-  MemoryListInputSchema,
-  MemoryPinInputSchema,
-  MemoryPromoteInputSchema,
-  MemoryPromoteOutputSchema,
-  MemoryRecordInputSchema,
-  MemoryRecordsInputSchema,
-  MemoryRestoreBriefInputSchema,
-  MemorySearchInputSchema,
-  MemoryThreadInputSchema,
-  MemoryThreadsInputSchema,
-  MemoryUndoInputSchema,
-  ProjectBriefSchema,
-  TaskRecordHitSchema,
-  TaskRecordSchema,
-  ThreadSchema,
-} from "./memory.ts";
-import { MergeChecksSchema } from "./merge-checks.ts";
-import {
-  MarkMergedResultSchema,
-  MergeMrsResultSchema,
-  MergeOrderSchema,
-  OpenMrsResultSchema,
-  RefreshMrsResultSchema,
-  RepoDiffSchema,
-} from "./mrs.ts";
-import { NoticeListSchema, NoticesListInputSchema, NoticesMarkReadInputSchema } from "./notices.ts";
-import { PendingNoticeSchema } from "./notify.ts";
-import { OnboardingStatusSchema } from "./onboarding.ts";
+} from "./operations/incident.ts";
 import {
   OpsAckInputSchema,
   OpsIncidentSchema,
@@ -331,60 +331,32 @@ import {
   OpsSettingsSchema,
   OpsTelegramSetupInputSchema,
   OpsTelegramStatusSchema,
-} from "./ops.ts";
+} from "./operations/ops.ts";
 import {
-  GoalCreateInputSchema,
-  GoalRemoveInputSchema,
-  GoalSchema,
-  GoalsListInputSchema,
-  GoalsListSchema,
-  GoalUpdateInputSchema,
-  OutboundBatchInputSchema,
-  OutboundDecideInputSchema,
-  OutboundDecideResultSchema,
-  OutboundListInputSchema,
-  OutboundListSchema,
-  OutboundSetModeInputSchema,
-  OutboundSubmitInputSchema,
-  OutboundSubmitResultSchema,
-  PlaybookActivityInputSchema,
-  PlaybookActivitySchema,
-  PlaybookCreateInputSchema,
-  PlaybookPlanInputSchema,
-  PlaybookPlanResultSchema,
-  PlaybookRemoveInputSchema,
-  PlaybookReportInputSchema,
-  PlaybookReportResultSchema,
-  PlaybookRunNowInputSchema,
-  PlaybookRunNowResultSchema,
-  PlaybookRunsInputSchema,
-  PlaybookRunsSchema,
-  PlaybooksListInputSchema,
-  PlaybooksListSchema,
-  PlaybookUpdateInputSchema,
-  PlaybookViewSchema,
-} from "./playbooks.ts";
-import { ProcessIdSchema, ProcessInfoSchema } from "./processes.ts";
-import { ProjectCardSchema } from "./project-card.ts";
+  WatchIdInputSchema,
+  WatchOverviewInputSchema,
+  WatchOverviewSchema,
+  WatchPauseInputSchema,
+  WatchPlanInputSchema,
+  WatchPlanSchema,
+  WatchReportInputSchema,
+  WatchSaveInputSchema,
+  WatchSnoozeInputSchema,
+  WatchTestInputSchema,
+  WatchTestResultSchema,
+  WatchViewSchema,
+} from "./operations/watches.ts";
 import {
-  ConnectRemoteInputSchema,
-  ConnectRemoteSchema,
-  ProjectCreateInputSchema,
-  ProjectCreateSchema,
-  ProjectPublishInputSchema,
-  ProjectPublishSchema,
-} from "./project-create.ts";
-import {
-  CloneInputSchema,
-  CloneStartSchema,
-  CloneStatusInputSchema,
-  CloneStatusSchema,
-  RemoteOwnersSchema,
-  RemoteReposInputSchema,
-  RemoteReposSchema,
-} from "./remote-repos.ts";
-import { AllowRuleSchema } from "./risk-kinds.ts";
-import { CoordinationModeSchema } from "./rooms.ts";
+  ContainerImageScopeSchema,
+  ContainerInfoSchema,
+  ContainerNameSchema,
+  ImageRefSchema,
+  PreviewBuildInputSchema,
+  PreviewRunInputSchema,
+  ServiceStartInputSchema,
+} from "./runtime/containers.ts";
+import { ProcessIdSchema, ProcessInfoSchema } from "./runtime/processes.ts";
+import { BudgetStatusSchema } from "./spend/budgets.ts";
 import {
   MoneySetInputSchema,
   MoneyStatusSchema,
@@ -393,7 +365,46 @@ import {
   ScorecardSetMinutesInputSchema,
   TrustListSchema,
   TrustUnmuteInputSchema,
-} from "./scorecard.ts";
+} from "./spend/scorecard.ts";
+import {
+  AgentReceiptSchema,
+  DaySchema,
+  PriceKeySchema,
+  PriceRowSchema,
+  PriceSchema,
+  TaskReceiptSchema,
+  TimeZoneSchema,
+  TurnRowSchema,
+  UsageBreakdownSchema,
+  UsageDimensionSchema,
+  UsageFiltersSchema,
+  UsageRangeSchema,
+  UsageSummarySchema,
+} from "./spend/usage.ts";
+import {
+  AppSetupForgetInputSchema,
+  AppSetupInputSchema,
+  AppSetupSaveInputSchema,
+  AppSetupSaveResultSchema,
+  AppSetupStatusSchema,
+  AppSetupViewSchema,
+} from "./system/app-setup.ts";
+import { AuditListInputSchema, AuditListSchema } from "./system/audit.ts";
+import { BACKUP_PASSPHRASE_MAX, BackupListSchema, BackupVerifySchema } from "./system/backup.ts";
+import { HealthRunOutputSchema } from "./system/health-run.ts";
+import {
+  DirListingSchema,
+  EDITOR_PATH_MAX,
+  GitLoginsResultSchema,
+  HostResultSchemas,
+  HostStatusSchema,
+  KEY_EXPORT_MAX_LENGTH,
+  KEY_EXPORT_PASSPHRASE_MIN,
+  SSH_PASSPHRASE_MAX,
+  SshStatusSchema,
+  UpdateStatusSchema,
+} from "./system/host.ts";
+import { OnboardingStatusSchema } from "./system/onboarding.ts";
 import {
   AutonomyPatchSchema,
   BudgetsPatchSchema,
@@ -411,7 +422,33 @@ import {
   SettingsSchema,
   TurnsPatchSchema,
   WikiPatchSchema,
-} from "./settings.ts";
+} from "./system/settings.ts";
+import {
+  AccountModelsSchema,
+  AccountUsageSchema,
+  AccountViewSchema,
+  AgentEntrySchema,
+  AgentFrontmatterSchema,
+  AuthModeSchema,
+  BranchTypeSchema,
+  HealthCheckSchema,
+  IdSchema,
+  LEGACY_PERSONAL,
+  MrHostSchema,
+  OrgConfigSchema,
+  OrgViewSchema,
+  PermSchema,
+  PRIVATE,
+  ToolIdSchema,
+  ToolInfoSchema,
+} from "./team/accounts.ts";
+import { AgentToolRefSchema, AttachedToolsSchema } from "./team/agent-tools.ts";
+import {
+  McpAgentInputSchema,
+  McpInstallInputSchema,
+  McpInstallResultSchema,
+  McpSearchResultSchema,
+} from "./team/mcp-servers.ts";
 import {
   SkillAgentInputSchema,
   SkillInstallInputSchema,
@@ -423,10 +460,29 @@ import {
   SkillSearchResultSchema,
   SkillSetManyInputSchema,
   SkillUpdateInputSchema,
-} from "./skills.ts";
-import { TaskNameSchema } from "./task-name.ts";
-import { TaskAreasSchema, TaskDetailSchema } from "./task-trail.ts";
-import { TaskFieldsInputSchema, TaskTypeSchema } from "./task-type.ts";
+} from "./team/skills.ts";
+import {
+  InstalledToolSchema,
+  ToolInstallInputSchema,
+  ToolRemoveInputSchema,
+  ToolsListInputSchema,
+  ToolsListSchema,
+} from "./team/tools.ts";
+import { ApprovalStatsSchema } from "./work/approval-stats.ts";
+import { CleanupPreviewSchema, CleanupReportSchema, CleanupRunInputSchema } from "./work/cleanup.ts";
+import {
+  HandoffCheckInputSchema,
+  HandoffGetInputSchema,
+  HandoffRerunInputSchema,
+  HandoffStateSchema,
+} from "./work/handoff.ts";
+import { HomeBackgroundSchema, HomeCheckSchema } from "./work/home-facts.ts";
+import { MergeChecksSchema } from "./work/merge-checks.ts";
+import { AllowRuleSchema } from "./work/risk-kinds.ts";
+import { CoordinationModeSchema } from "./work/rooms.ts";
+import { TaskNameSchema } from "./work/task-name.ts";
+import { TaskAreasSchema, TaskDetailSchema } from "./work/task-trail.ts";
+import { TaskFieldsInputSchema, TaskTypeSchema } from "./work/task-type.ts";
 import {
   AttachmentSchema,
   CardActionSchema,
@@ -448,63 +504,7 @@ import {
   TaskPrioritySchema,
   TaskSchema,
   TaskSummarySchema,
-} from "./tasks.ts";
-import {
-  InstalledToolSchema,
-  ToolInstallInputSchema,
-  ToolRemoveInputSchema,
-  ToolsListInputSchema,
-  ToolsListSchema,
-} from "./tools.ts";
-import {
-  TriggerCreateInputSchema,
-  TriggerIdSchema,
-  TriggerUpdateInputSchema,
-  TriggerViewSchema,
-} from "./triggers.ts";
-import {
-  AgentReceiptSchema,
-  DaySchema,
-  PriceKeySchema,
-  PriceRowSchema,
-  PriceSchema,
-  TaskReceiptSchema,
-  TimeZoneSchema,
-  TurnRowSchema,
-  UsageBreakdownSchema,
-  UsageDimensionSchema,
-  UsageFiltersSchema,
-  UsageRangeSchema,
-  UsageSummarySchema,
-} from "./usage.ts";
-import {
-  WatchIdInputSchema,
-  WatchOverviewInputSchema,
-  WatchOverviewSchema,
-  WatchPauseInputSchema,
-  WatchPlanInputSchema,
-  WatchPlanSchema,
-  WatchReportInputSchema,
-  WatchSaveInputSchema,
-  WatchSnoozeInputSchema,
-  WatchTestInputSchema,
-  WatchTestResultSchema,
-  WatchViewSchema,
-} from "./watches.ts";
-import {
-  WikiAnswerInputSchema,
-  WikiAskInputSchema,
-  WikiAskOutputSchema,
-  WikiEstimateInputSchema,
-  WikiEstimateSchema,
-  WikiPageInputSchema,
-  WikiPageViewSchema,
-  WikiScopeInputSchema,
-  WikiSetRoleInputSchema,
-  WikiSystemViewSchema,
-  WikiUpdateInputSchema,
-  WikiViewSchema,
-} from "./wiki.ts";
+} from "./work/tasks.ts";
 
 /**
  * Every change in majhi is a command (SPEC 5.16). The UI, the palette, the

@@ -1,7 +1,7 @@
 // Package git is the helper's git: clone, ls-remote, push, saved logins and the majhi checkout.
 //
 // guard.go is what keeps a repo from running commands in the helper's git, as majhi's own git does
-// on the server (apps/server/src/git/git.ts). The helper pushes from the project's checkout, whose
+// on the server (apps/server/src/code/git/git.ts). The helper pushes from the project's checkout, whose
 // `.git/config` and hooks an agent outside a container can edit, and `ls-remote` reads the config
 // of any repo it starts in.
 //   - Every command: no hooks, no fsmonitor, no `ext::` remotes (GuardConfig). GIT_PROXY_COMMAND set
@@ -99,7 +99,7 @@ func isRewriteKey(key string) bool {
 type Setting struct{ Key, Value string }
 
 // FiltersOff are settings that turn off every filter driver the repo's own config names, from what
-// ListFilters printed, as the server does (apps/server/src/git/git.ts `repoCommands`): a filter then
+// ListFilters printed, as the server does (apps/server/src/code/git/git.ts `repoCommands`): a filter then
 // converts nothing and is not required. The owner's global and system drivers (git-lfs, say) stay on.
 func FiltersOff(listed string) []Setting {
 	var out []Setting

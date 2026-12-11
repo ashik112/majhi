@@ -37,7 +37,7 @@ Run in this order. W3, W4 and W6 may run in parallel after W2 lands, each on its
 
 ### W2. Contract, switch, storage
 
-- `packages/shared/src/wiki.ts`: `Role`, `Basis`, `Source`, `Fact` (a union keyed by `kind`), `WikiPage` (kinds overview, component, flow, infra, gaps), `WikiStatus` (per project: built commit, behind count, running, last error), `WIKI_RULES` version, cost cap and estimate types, and the commands `wiki.get`, `wiki.page`, `wiki.update`, `wiki.estimate` in `commands.ts` with zod input and output. Export from `index.ts`.
+- `packages/shared/src/knowledge/wiki.ts`: `Role`, `Basis`, `Source`, `Fact` (a union keyed by `kind`), `WikiPage` (kinds overview, component, flow, infra, gaps), `WikiStatus` (per project: built commit, behind count, running, last error), `WIKI_RULES` version, cost cap and estimate types, and the commands `wiki.get`, `wiki.page`, `wiki.update`, `wiki.estimate` in `commands.ts` with zod input and output. Export from `index.ts`.
 - Switch: `wiki: { enabled }` in `settings.ts` and `MajhiConfigSchema` (default false), `wiki?: { enabled }` in `OrgConfigSchema`, and one `wikiEnabled(org)` that reads the workspace value over the global one, the same way `resume` and `commits` do.
 - Storage: migration 171 for `wiki_pages` (org, project nullable for workspace pages, id, kind, page JSON, built_from JSON, v, updated_at) and `wiki_page_versions` (every saved version kept), plus per-project wiki state (built commit, sources index of page to files). A `WikiRepo` that zod-parses JSON columns on read and treats an unparsable row as absent (the `MapRepo` pattern). Rebuildable caches live in `<tasks_dir>/.wiki/<org>/<project>/`.
 - Event topic `wiki` in `EventTopicSchema` and `queryKeys`.

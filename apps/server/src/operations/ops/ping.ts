@@ -1,5 +1,5 @@
 /**
- * The phone channels of an incident ping. `pingFor` (packages/shared/src/incident.ts) decides whether a ping goes
+ * The phone channels of an incident ping. `pingFor` (packages/shared/src/operations/incident.ts) decides whether a ping goes
  * out; this only delivers the one ping to every channel that is set up and remembers which channel has it, so a retry
  * after one channel was down never sends the other a second copy.
  */

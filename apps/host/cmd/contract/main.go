@@ -1,4 +1,4 @@
-// Command contract is the helper over a fake platform, for the contract test (apps/server/src/host/
+// Command contract is the helper over a fake platform, for the contract test (apps/server/src/system/host/
 // contract.test.ts). It is the real client, jobs and handlers, with an in-memory keyring, a fake SSH
 // agent, a fake notifier and fake editor, browser, clipboard and Docker starter, so no job touches the
 // computer's keyring, desktop or Docker. Programs the helper runs (git, ssh, docker, gh, vercel) are

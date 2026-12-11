@@ -90,7 +90,7 @@ interface DeployTarget {
 
 **Connections.** Telegram: a bot token from @BotFather, polled with `getUpdates` (no public address needed). WhatsApp: the official Cloud API on a business number, 1:1 chats (groups need a verified business account). Its incoming messages need a public webhook; majhi uses the optional tunnel it already has for phone alerts, or WhatsApp waits until one is set up. Credentials live in the workspace's connections, like every other service.
 
-**Data: no new message store.** majhi already keeps every conversation as a room in one store: a task's room and a workspace's captain thread are both rooms, and the chat dock lists them with one row shape and one unread rule (`packages/shared/src/conversations.ts`). A client chat becomes a third kind of the same thing.
+**Data: no new message store.** majhi already keeps every conversation as a room in one store: a task's room and a workspace's captain thread are both rooms, and the chat dock lists them with one row shape and one unread rule (`packages/shared/src/messaging/conversations.ts`). A client chat becomes a third kind of the same thing.
 
 ```ts
 type ConversationKind = "task" | "captain" | "client";      // one new value, same rooms, same dock

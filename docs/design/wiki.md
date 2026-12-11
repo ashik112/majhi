@@ -93,7 +93,7 @@ Each citation is `{repo, commit, path, startLine, endLine, hash}`. The checker c
 | Facts and caches | `<tasks_dir>/.wiki/<org>/<project>/`, same pattern as `.map/` | Rebuildable; the reader container can write there |
 | Search | Wiki chunks in `memory.db` FTS5 plus vectors, through the existing `hybridSearch` and local embedder (`memory/search.ts`) | No second search engine |
 
-## 4. Data model (in `packages/shared/src/wiki.ts`)
+## 4. Data model (in `packages/shared/src/knowledge/wiki.ts`)
 
 ```ts
 type Basis = "declared" | "exact" | "config" | "owner" | "guessed";
@@ -159,7 +159,7 @@ Uses `ListDetail` (left: page list grouped Overview / Components / Flows / Infra
 ## 9. Code layout
 
 ```
-packages/shared/src/wiki.ts            schemas, roles, page kinds, commands
+packages/shared/src/knowledge/wiki.ts            schemas, roles, page kinds, commands
 apps/server/src/knowledge/reader/                sealed container runner (moved from map/graph), code_graph
 apps/server/src/knowledge/wiki/facts/            per-repo extractors (moved Map scanners, catalog, entries)
 apps/server/src/knowledge/wiki/system/           cross-repo links (moved resolver, endpoints, answers)

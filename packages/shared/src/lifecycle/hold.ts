@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { IdSchema } from "../ids.ts";
-import { TaskIdSchema } from "../tasks.ts";
+import { IdSchema } from "../common/ids.ts";
+import { TaskIdSchema } from "../work/tasks.ts";
 
 /**
  * Holds (docs/design/task-lifecycle.md, section 4.2 and 4.3). A hold is a persisted cause that keeps

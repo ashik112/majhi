@@ -47,11 +47,16 @@ const TRACKED: Tracked[] = [
   },
   {
     label: "Task.pausedReason",
-    file: "packages/shared/src/tasks.ts",
+    file: "packages/shared/src/work/tasks.ts",
     name: "pausedReason",
     within: "TaskSchema",
   },
-  { label: "Task.pausedBy", file: "packages/shared/src/tasks.ts", name: "pausedBy", within: "TaskSchema" },
+  {
+    label: "Task.pausedBy",
+    file: "packages/shared/src/work/tasks.ts",
+    name: "pausedBy",
+    within: "TaskSchema",
+  },
   {
     label: "tasks.paused_reason column",
     file: "apps/server/src/platform/store/schema.ts",
@@ -70,7 +75,7 @@ const TRACKED: Tracked[] = [
     name: "startWhenReady",
     within: "tasks",
   },
-  { label: "waitsForOwner()", file: "packages/shared/src/tasks.ts", name: "waitsForOwner" },
+  { label: "waitsForOwner()", file: "packages/shared/src/work/tasks.ts", name: "waitsForOwner" },
   { label: "resumeRefusal()", file: "apps/server/src/autopilot/autonomy/resume.ts", name: "resumeRefusal" },
   { label: "pausedLabel()", file: "apps/server/src/autopilot/autonomy/resume.ts", name: "pausedLabel" },
   {
@@ -117,13 +122,13 @@ const TRACKED: Tracked[] = [
   },
   {
     label: "QueueItem.waitFor",
-    file: "packages/shared/src/autonomy.ts",
+    file: "packages/shared/src/autopilot/autonomy.ts",
     name: "waitFor",
     within: "QueueItemSchema",
   },
   {
     label: "QueueItem.readyAt",
-    file: "packages/shared/src/autonomy.ts",
+    file: "packages/shared/src/autopilot/autonomy.ts",
     name: "readyAt",
     within: "QueueItemSchema",
   },

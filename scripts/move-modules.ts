@@ -28,8 +28,17 @@ const SPEC =
 
 const args = process.argv.slice(2);
 const dry = args.includes("--dry");
+// `@list.txt` reads one `from=to` per line, for more moves than a command line holds.
 const moves = args
   .filter((a) => a !== "--dry")
+  .flatMap((a) =>
+    a.startsWith("@")
+      ? readFileSync(a.slice(1), "utf8")
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter((l) => l !== "")
+      : [a],
+  )
   .map((a) => {
     const [from, to] = a.split("=");
     if (from === undefined || to === undefined) throw new Error(`Not from=to: ${a}`);
@@ -63,7 +72,7 @@ function walk(dir: string, out: string[]): string[] {
 }
 
 /** Files that name source paths as plain text from the repo root: configs, scripts, docs and comments. */
-const TEXT = /\.(ts|tsx|mts|cts|js|mjs|json|sh|md|ya?ml)$|^(Dockerfile|Makefile)$|\.Dockerfile$/;
+const TEXT = /\.(ts|tsx|mts|cts|js|mjs|json|sh|md|ya?ml|go)$|^(Dockerfile|Makefile)$|\.Dockerfile$/;
 const NOT_TEXT = new Set(["pnpm-lock.yaml"]);
 
 /** Repo-relative path prefixes, longest first: `apps/server/src/spend/budgets/` -> `apps/server/src/spend/budgets/`. */

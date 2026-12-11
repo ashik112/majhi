@@ -9,7 +9,7 @@ The host helper (`apps/host`, about 8.4k lines of TypeScript on Node) runs on th
 ## Read first
 
 - `apps/host/src/main.ts`, `client.ts`, `jobs.ts`: the lifecycle, the poll loop and the job dispatch.
-- `packages/shared/src/host.ts`: the protocol (`HostJobSchema`, `HostResultSchemas`, `HostReplySchema`, `HostProgressSchema`, `HostInfo`), plus the other shared schemas the helper uses (`cli-tools.ts`, `remote-repos.ts`, `git-signin.ts`, `machine.ts`, `decisions.ts`, `settings.ts`, `release-package.ts`, `paths.ts`, `UpdateStatusSchema`).
+- `packages/shared/src/system/host.ts`: the protocol (`HostJobSchema`, `HostResultSchemas`, `HostReplySchema`, `HostProgressSchema`, `HostInfo`), plus the other shared schemas the helper uses (`cli-tools.ts`, `remote-repos.ts`, `git-signin.ts`, `machine.ts`, `decisions.ts`, `settings.ts`, `release-package.ts`, `paths.ts`, `UpdateStatusSchema`).
 - `apps/server/src/system/host/` (`routes.ts`, `link.ts`, `token.ts`): the server side, which validates every result with zod.
 - `scripts/host.sh`, `scripts/up.sh`, `scripts/lib.sh`, `install.sh`, `Dockerfile`: how the helper is built, copied out of the image and installed as a LaunchAgent or systemd user unit.
 - The inventory below.
@@ -44,7 +44,7 @@ The host helper (`apps/host`, about 8.4k lines of TypeScript on Node) runs on th
    - One package per area: protocol, client, jobs, git, ssh, keyring, notify, update, laya, platform.
    - Same environment variables, same files, same modes and same log file as the Node helper.
    - `py/layad.py` stays as it is.
-2. **The protocol stays byte-compatible.** Go types mirror the zod schemas of `packages/shared/src/host.ts`.
+2. **The protocol stays byte-compatible.** Go types mirror the zod schemas of `packages/shared/src/system/host.ts`.
    - **One contract test** checks the Go side against the zod schemas themselves, which stay the single source of truth. For example: a vitest test runs the Go binary against a fake server, sends each job method, and parses every reply with `HostResultSchemas[method]` and `HostReplySchema`. It also parses the `x-majhi-host` header with the `HostInfo` schema.
    - Each method uses a fake platform, so the test touches no real keyring, git remote or Docker.
    - Any schema mismatch fails the test.

@@ -192,7 +192,7 @@ Every row, in every pane: **lamp, `project · Name`, the reason or Now line, the
 - The project is in the workspace's colour; with no project the workspace's name stands in.
 - The selected row opens in place: the full question or Next and Done when, then its actions. Unset fields are hidden, never "Not set".
 - The selected row's main action is the one filled button; the others are outlined; a ghost "Later" or "Open" ends the line.
-- A row that merges repeats shows `×N` (5 tasks blocked by one closed task, 4 sign-ins). The groups come from typed fields, not from words (`packages/shared/src/queue.ts`).
+- A row that merges repeats shows `×N` (5 tasks blocked by one closed task, 4 sign-ins). The groups come from typed fields, not from words (`packages/shared/src/work/queue.ts`).
 - Work rows under a project head show the name only; the label `project · Name` is the row's accessible name and the Chat header.
 - A group shows 8 rows, then "Show N more". "Done by the captain" shows 3.
 

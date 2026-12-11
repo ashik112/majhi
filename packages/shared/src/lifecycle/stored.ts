@@ -1,4 +1,4 @@
-import type { PausedBy, PausedReason } from "../tasks.ts";
+import type { PausedBy, PausedReason } from "../work/tasks.ts";
 import type { Hold } from "./hold.ts";
 import type { LifecycleStatus } from "./transition.ts";
 

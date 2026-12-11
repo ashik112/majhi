@@ -11,14 +11,14 @@ import (
 
 // The journal keeps the compose override (`docker-compose.override.yml`) the update replaced, and a
 // rollback writes it back. The override is what `gen-override` makes: bind mounts of the workspace
-// roots, the SSH public keys and the agent socket, and the GPU for Laya (apps/server/src/cli/genOverride.ts).
+// roots, the SSH public keys and the agent socket, and the GPU for Laya (apps/server/src/app/cli/genOverride.ts).
 // A journal that names anything else is refused, so a planted file can never mount the computer's
 // root, the Docker socket or the owner's home into majhi.
 
 // agentTarget is where an agent socket from outside `~/.majhi` is mounted in the server.
 const agentTarget = "/run/ssh-agent.sock"
 
-// systemRoots are folders that hold the operating system, never mounted (as in packages/shared/src/paths.ts).
+// systemRoots are folders that hold the operating system, never mounted (as in packages/shared/src/common/paths.ts).
 var systemRoots = []string{
 	"/bin", "/boot", "/dev", "/etc", "/lib", "/lib64", "/proc", "/sbin", "/sys", "/usr", "/var",
 	"/System", "/Library", "/Applications", "/private",

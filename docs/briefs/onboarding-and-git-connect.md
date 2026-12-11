@@ -13,7 +13,7 @@ Neither changes a schema in `packages/shared` without saying so to the other.
 
 - `CLAUDE.md`: never push without approval, never pass another org's credentials, no secrets in logs, plain copy with no em dashes.
 - The contract:
-  - `packages/shared/src/git-signin.ts`: sign-in flows, the paste-a-token steps (`gitTokenHelp`), the grant secret, the optional device-flow apps
+  - `packages/shared/src/code/git-signin.ts`: sign-in flows, the paste-a-token steps (`gitTokenHelp`), the grant secret, the optional device-flow apps
   - `remote-repos.ts`: remote repos, the clone job
   - `project-create.ts`: create, publish, connect a remote
   - `onboarding.ts`: step ids, `onboarding.status`

@@ -13,10 +13,10 @@ The owner approved the mockups on 2026-10-21. The build starts only after the ow
 
 `CLAUDE.md`, `DESIGN.md`, SPEC 3.1, 3.6, 5.3 and 5.15, and the mockups (their path is in the agent prompt). The code map:
 
-- Top bar: `features/console/top-bar.tsx`, `console.css`. Routes: `router.tsx`, `PAGE_PATH` in `packages/shared/src/screens.ts`.
+- Top bar: `features/console/top-bar.tsx`, `console.css`. Routes: `router.tsx`, `PAGE_PATH` in `packages/shared/src/system/screens.ts`.
 - Settings list: `SETTINGS_GROUPS` in `screens.ts`, rendered by `features/settings/settings-frame.tsx`. Sections: `features/setup/setup-view.tsx`.
 - Task page: `task-screen.tsx`, `task-header.tsx`, `task-facts.tsx`, `room-panel.tsx`, `room-rail.tsx`, `processes-card.tsx`, `room/incident-card.tsx`, `room/timeline.tsx`.
-- Chat: `room/items.tsx` (`MEASURE`, `AgentMessage`), `room/tool-row.tsx`, `room/steps-row.tsx`, `room/ask-card.tsx`. Room items: `packages/shared/src/tasks.ts`. Processes: `packages/shared/src/processes.ts`, `apps/server/src/runtime/processes/notices.ts`.
+- Chat: `room/items.tsx` (`MEASURE`, `AgentMessage`), `room/tool-row.tsx`, `room/steps-row.tsx`, `room/ask-card.tsx`. Room items: `packages/shared/src/work/tasks.ts`. Processes: `packages/shared/src/runtime/processes.ts`, `apps/server/src/runtime/processes/notices.ts`.
 - Setup: `apps/web/src/onboarding/*`, `features/home/app-gate.tsx`.
 - Writing rules: `apps/server/src/work/tasks/brief.ts`, `admin/boss.ts` (`ADMIN_PREAMBLE`, `SCREEN_MAP`), `autonomy/preamble.ts`, `onboarding/model.ts` (`BOSS_INSTRUCTIONS`).
 

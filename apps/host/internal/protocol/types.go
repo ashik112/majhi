@@ -1,4 +1,4 @@
-// Package protocol mirrors the zod schemas of packages/shared/src/host.ts, which stay the single
+// Package protocol mirrors the zod schemas of packages/shared/src/system/host.ts, which stay the single
 // source of truth. A contract test (e2e/host-contract) runs the helper against those schemas.
 //
 // Rules the structs follow, because zod `.optional()` rejects null:

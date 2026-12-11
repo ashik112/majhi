@@ -17,7 +17,7 @@ Then the lead reviews and does the Linux run. A part never edits a file another 
 - The contract, already on the branch:
   - `apps/host/src/platform/os.ts`: `detectOs`, `isWsl`, `toolDirs`.
   - `apps/host/src/platform/types.ts`: `Platform` and its parts (`Keyring`, `SshAgentPlatform`, `Notifier`, `EditorPlatform`, `DockerPlatform`, `FolderRules`), `SECRETS_KEY_ITEM`, `sshPassphraseItem`.
-  - `packages/shared/src/host.ts`: `HostOs`, `KeyringState`, `keyringName`, `rootExample`, `HostInfo.os` and `HostInfo.keyring`, `hostOsOf`, `HOST_SSH_AGENT_SOCKET`, `sshUnlockCommand(key, os)`.
+  - `packages/shared/src/system/host.ts`: `HostOs`, `KeyringState`, `keyringName`, `rootExample`, `HostInfo.os` and `HostInfo.keyring`, `hostOsOf`, `HOST_SSH_AGENT_SOCKET`, `sshUnlockCommand(key, os)`.
 
 Change the contract only when a part cannot be built without it, and say so in the room.
 

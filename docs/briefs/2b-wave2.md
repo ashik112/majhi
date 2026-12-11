@@ -7,7 +7,7 @@ You are building the rest of Phase 2b of majhi, inside majhi itself. You own `ap
 - `CLAUDE.md`: code standards, the rules that must never be broken, owner preferences (plain copy, no em dashes; no manual work outside majhi).
 - `SPEC.md`: 5.1, 5.7, 5.13, 5.15, 5.17, and 7 (Phase 2b, including its "Done when").
 - `docs/DECISIONS.md`: the rows dated 2026-09-30 (checkpoints, offline detection, settings, the boss's MCP tools).
-- The contract: `packages/shared/src/settings.ts` (context, limits, resume), `tasks.ts` (`AgentLive` states `queued`/`paused` with `slot` and `turns`, the `context` room item), `commands.ts` (`room.fresh`), `packages/acp/src/session.ts` (events: `usage`, `commands`, `config`; `prompt`, `cancel`, `close`, `resume`).
+- The contract: `packages/shared/src/system/settings.ts` (context, limits, resume), `tasks.ts` (`AgentLive` states `queued`/`paused` with `slot` and `turns`, the `context` room item), `commands.ts` (`room.fresh`), `packages/acp/src/session.ts` (events: `usage`, `commands`, `config`; `prompt`, `cancel`, `close`, `resume`).
 - The current run manager: `apps/server/src/runtime/runs/manager.ts`, `items.ts`, `permissions.ts`, `prompt.ts`, and how `tasks/service.ts` and `admin/` use it.
 
 ## Build
@@ -28,7 +28,7 @@ You are building the rest of Phase 2b of majhi, inside majhi itself. You own `ap
 3. **Automatic resume (5.7).** `resume.auto` is on by default, and orgs can turn it off.
    - **Restart and crash:** on server start, tasks that were `running` with a turn in flight resume. Load the ACP session when the agent supports it, then send "Continue from where you stopped. The last checkpoint is N." If that fails twice, pause with reason `error` and a clear room item. Also call `services.tasks.statusChanged(taskId)` for done tasks at startup (see the notes below).
    - **Offline:** a probe every 20 s (a HEAD request to the tools' API hosts; for tests, make the probe injectable) plus agent errors that look like network failures. When offline, pause running turns with reason `offline`: the agents show `paused` and the banner says majhi is offline. When the network is back, resume them the same way.
-   - **Wake:** the host helper already detects a wake from sleep (clock-gap detector in `apps/host/src/ssh.ts`). Make the helper tell the server (a new host info field or job reply, whichever fits `packages/shared/src/host.ts`). On wake, check each live session. Resume turns that failed or stalled while the Mac slept.
+   - **Wake:** the host helper already detects a wake from sleep (clock-gap detector in `apps/host/src/ssh.ts`). Make the helper tell the server (a new host info field or job reply, whichever fits `packages/shared/src/system/host.ts`). On wake, check each live session. Resume turns that failed or stalled while the Mac slept.
    - **Updates:** the one-click Update (sidebar "Update ready") restarts majhi. When agents are working, the Update card says how many and offers "Update when they finish" (the server waits until no turn is running, then starts the update) next to "Update now". Either way, interrupted turns resume on their own after the restart, as above.
 4. **Agents on demand and limits (5.17).**
    - Stop an idle agent process after `limits.idle_timeout`. Its next message resumes it (session load, else a fresh session with a handoff note).
