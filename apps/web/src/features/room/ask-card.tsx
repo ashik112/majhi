@@ -1,4 +1,4 @@
-import type { RoomItem } from "@majhi/shared";
+import { type RoomItem, roomDecisionId } from "@majhi/shared";
 import { useMutation } from "@tanstack/react-query";
 import { Check, PencilLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -66,7 +66,7 @@ export function PendingAsk({ item }: { item: Ask }) {
 
   const undo = () => {
     setSending(undefined);
-    void cmd("answers.cancelHeld", { key: `ask:${item.task}:${item.id}` });
+    void cmd("answers.cancelHeld", { key: roomDecisionId(item.task, item.id) });
   };
 
   const status = useRef<HTMLParagraphElement>(null);

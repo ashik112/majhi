@@ -3389,6 +3389,9 @@ export class TaskService {
     if (card?.type !== "ask" || card.state !== "pending") {
       throw new UserError("That is not a pending ask card.", 409);
     }
+    if (this.deps.store.tasks.get(task)?.status === "done") {
+      throw new UserError("This task is done, so no agent is waiting for the answer.", 409);
+    }
     const agent = card.agent;
     const questions = card.questions;
     const validated: Record<string, string> = {};
@@ -3457,17 +3460,28 @@ export class TaskService {
         })()
       );
     }
-    // The captain's answer is no owner message: the card says who answered.
-    if (captain !== undefined)
-      await this.tellAgent({ task, agent, text: said, settled: "The captain answered", by: captain });
-    else
-      await this.send({
-        task,
-        text: said,
-        attachments: [],
-        mode: "queue",
-        agent,
+    // The captain's answer is no owner message: the card says who answered. An answer the agent cannot get
+    // (the task cannot start, it has no agent) leaves the card open, so it never says answered for nothing.
+    try {
+      if (captain !== undefined)
+        await this.tellAgent({ task, agent, text: said, settled: "The captain answered", by: captain });
+      else
+        await this.send({
+          task,
+          text: said,
+          attachments: [],
+          mode: "queue",
+          agent,
+        });
+    } catch (err) {
+      this.deps.room.post(task as TaskId, item, {
+        type: "ask",
+        agent: card.agent,
+        questions: card.questions,
+        state: "pending",
       });
+      throw err;
+    }
     if (captain !== undefined) this.deps.onCaptainAnswer?.(task);
     return (
       this.deps.room.get(task, item) ??

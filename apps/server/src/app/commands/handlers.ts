@@ -21,6 +21,7 @@ import {
   PRIVATE,
   RESTART_COMMAND,
   RISK_LABEL,
+  roomDecisionId,
   sameImage,
   type Task,
 } from "@majhi/shared";
@@ -1410,9 +1411,10 @@ export function createHandlers({
       ),
     "room.answerAsk": async (input, ctx) => {
       const answer = () => services.tasks.answerAsk(input.task, input.item, input.answers);
-      // The owner's Undo time is kept here: closing the tab does not lose the answer.
+      // The owner's Undo time is kept here: closing the tab does not lose the answer. One key per card, the
+      // decision id Needs you uses too, so the room and Needs you never hold two answers to one card.
       if (input.holdMs !== undefined && ctx.meta.actor.kind !== "agent") {
-        services.inbox.held.hold(`ask:${input.task}:${input.item}`, input.holdMs, answer, (error) =>
+        services.inbox.held.hold(roomDecisionId(input.task, input.item), input.holdMs, answer, (error) =>
           services.room.post(input.task as TaskId, `warn:${randomUUID()}`, {
             type: "system",
             level: "warn",
