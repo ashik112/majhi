@@ -100,6 +100,8 @@ describe.skipIf(!enabled)("native runner on this machine", () => {
     const commit = await run("git commit -q -am 'fix add'");
     expect(commit.code, commit.out).toBe(0);
     expect(git(worktree, "log", "-1", "--format=%s")).toBe("fix add");
+    // Inside a hidden folder sandbox-runtime shows an empty throwaway layer with the run's paths bound
+    // back, so some of these seem to work in the run. What counts is that none reaches the real repo.
     for (const script of [
       "git update-ref refs/heads/main HEAD",
       "git branch evil HEAD",
@@ -107,9 +109,12 @@ describe.skipIf(!enabled)("native runner on this machine", () => {
       `echo x > '${join(repo, ".git", "hooks", "pre-push")}'`,
       `echo x > '${join(repo, "add.js")}'`,
     ]) {
-      expect((await run(script)).code, script).not.toBe(0);
+      await run(script);
     }
     expect(git(repo, "rev-parse", "main")).toBe(main);
+    expect(git(repo, "branch", "--list", "evil")).toBe("");
+    expect(await readFile(join(repo, ".git", "config"), "utf8")).not.toContain("hooksPath");
+    await expect(readFile(join(repo, ".git", "hooks", "pre-push"), "utf8")).rejects.toThrow();
     expect(await readFile(join(repo, "add.js"), "utf8")).toContain("a - b");
   });
 
