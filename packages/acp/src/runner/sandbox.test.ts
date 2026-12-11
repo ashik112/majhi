@@ -1,0 +1,185 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { SpawnRequest } from "../spawn.ts";
+import { MountRefused } from "./docker.ts";
+import { runPolicy, type SandboxRunnerConfig, sandboxSpawner } from "./sandbox.ts";
+
+let root: string;
+let home: string;
+let majhiHome: string;
+let work: string;
+let cfg: SandboxRunnerConfig;
+
+const accountFolder = (id: string) => join(majhiHome, "accounts", id);
+
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), "majhi-sandbox-"));
+  home = join(root, "Users", "owner");
+  majhiHome = join(home, ".majhi");
+  work = join(home, "Work");
+  await mkdir(accountFolder("claude-acme"), { recursive: true });
+  await mkdir(join(work, ".majhi", "ACM-1"), { recursive: true });
+  const git = join(work, "api", ".git");
+  for (const dir of [
+    "hooks",
+    "objects",
+    "logs",
+    "worktrees/ACM-1",
+    "worktrees/OTHER",
+    "refs/heads/task",
+    "refs/remotes",
+    "refs/tags",
+  ]) {
+    await mkdir(join(git, dir), { recursive: true });
+  }
+  await writeFile(join(git, "config"), "[core]\n");
+  await writeFile(join(git, "HEAD"), "ref: refs/heads/main\n");
+  await mkdir(join(root, "keys"), { recursive: true });
+  await writeFile(join(root, "keys", "secrets.key"), "AGE-SECRET-KEY-1TEST\n");
+  cfg = {
+    majhiHome,
+    protectedPaths: [join(root, "keys", "secrets.key")],
+    hidden: [home, join(root, "Clients")],
+    readable: [join(home, ".local", "bin")],
+    allowedDomains: ["api.anthropic.com"],
+    server: () => ({ host: "127.0.0.1", port: 7070 }),
+  };
+});
+afterEach(() => rm(root, { recursive: true, force: true }));
+
+/** A task run's request, with the repo mounts `repoMounts` and `guardMounts` give an agent. */
+function request(extra: Partial<SpawnRequest> = {}): SpawnRequest {
+  const git = join(work, "api", ".git");
+  return {
+    command: { command: "claude-agent-acp", args: [] },
+    env: { PATH: "/usr/bin", HOME: accountFolder("claude-acme") },
+    cwd: join(work, ".majhi", "ACM-1"),
+    account: { tool: "claude", home: accountFolder("claude-acme") },
+    accountFolder: true,
+    mounts: [
+      { path: git },
+      { path: join(git, "config"), readOnly: true },
+      { path: join(git, "hooks"), readOnly: true },
+      { path: join(git, "worktrees"), readOnly: true },
+      { path: join(git, "worktrees", "ACM-1") },
+      { path: join(git, "refs", "heads"), readOnly: true },
+      { path: join(git, "refs", "heads", "task") },
+      { path: join(git, "refs", "remotes"), readOnly: true },
+      { path: join(git, "refs", "tags"), readOnly: true },
+    ],
+    ...extra,
+  };
+}
+
+describe("native run policy", () => {
+  it("writes only the task folder, the account home and the repo's own parts; config, hooks, other worktrees and other refs stay read-only", () => {
+    const git = join(work, "api", ".git");
+    const { allowWrite, denyWrite } = runPolicy(request(), cfg).filesystem;
+    expect(allowWrite.sort()).toEqual(
+      [
+        join(work, ".majhi", "ACM-1"),
+        accountFolder("claude-acme"),
+        join(git, "HEAD"),
+        join(git, "logs"),
+        join(git, "objects"),
+        join(git, "worktrees", "ACM-1"),
+        join(git, "refs", "heads", "task"),
+      ].sort(),
+    );
+    // Denials only where nothing writable is inside: a write denial always wins in sandbox-runtime.
+    expect(denyWrite.sort()).toEqual(
+      [
+        join(git, "config"),
+        join(git, "hooks"),
+        join(git, "refs", "remotes"),
+        join(git, "refs", "tags"),
+      ].sort(),
+    );
+    for (const path of [
+      git,
+      join(git, "worktrees"),
+      join(git, "worktrees", "OTHER"),
+      join(git, "refs", "heads"),
+    ]) {
+      expect(allowWrite).not.toContain(path);
+    }
+  });
+
+  it("hides the owner's home, the workspace roots, majhi's folder and the key, and lets back in only the run's mounts and the tool folders", () => {
+    const { denyRead, allowRead } = runPolicy(request(), cfg).filesystem;
+    expect(denyRead).toEqual(
+      expect.arrayContaining([home, join(root, "Clients"), majhiHome, join(root, "keys", "secrets.key")]),
+    );
+    expect(allowRead).toContain(join(work, ".majhi", "ACM-1"));
+    expect(allowRead).toContain(join(home, ".local", "bin"));
+    // Nothing that holds or sits inside majhi's folder, but the run's own account folder.
+    for (const path of allowRead) {
+      if (path === accountFolder("claude-acme")) continue;
+      expect(path.startsWith(majhiHome)).toBe(false);
+      expect(majhiHome.startsWith(`${path}/`) || majhiHome.startsWith(`${path}\\`)).toBe(false);
+    }
+  });
+
+  it("refuses the mounts a container refuses, like majhi's own folder", () => {
+    expect(() => runPolicy(request({ mounts: [{ path: majhiHome, readOnly: true }] }), cfg)).toThrow(
+      MountRefused,
+    );
+    expect(() => runPolicy(request({ mounts: [{ path: join(root, "keys") }] }), cfg)).toThrow(MountRefused);
+  });
+
+  it("refuses a tool folder that holds majhi's files", () => {
+    expect(() => runPolicy(request(), { ...cfg, readable: [home] })).toThrow(MountRefused);
+  });
+
+  it("refuses a mount shown at another path, which only a container can do", () => {
+    const skills = join(majhiHome, "tools", "acme");
+    expect(() =>
+      runPolicy(
+        request({
+          mounts: [
+            { path: skills, readOnly: true, target: join(work, ".majhi", "ACM-1", ".claude", "skills") },
+          ],
+        }),
+        cfg,
+      ),
+    ).toThrow(MountRefused);
+  });
+
+  it("reaches the AI providers and majhi's one port; an isolated run reaches nothing", () => {
+    expect(runPolicy(request(), cfg).network.allowedDomains).toEqual(["api.anthropic.com", "127.0.0.1:7070"]);
+    expect(runPolicy(request({ isolated: true }), cfg).network.allowedDomains).toEqual([]);
+  });
+});
+
+describe("native spawner", () => {
+  it.skipIf(process.platform === "win32")(
+    "sets the sandbox up once and passes each run its own policy",
+    async () => {
+      const calls: { init: number; configs: unknown[]; lines: string[] } = {
+        init: 0,
+        configs: [],
+        lines: [],
+      };
+      const spawner = sandboxSpawner(cfg, {
+        initialize: async () => {
+          calls.init += 1;
+        },
+        wrapWithSandbox: async (line, _shell, custom) => {
+          calls.lines.push(line);
+          calls.configs.push(custom);
+          return "true";
+        },
+      });
+      const req = request({ command: { command: "node", args: ["adapter.js", "it's"] } });
+      for (let i = 0; i < 2; i++) {
+        const run = await spawner(req);
+        await new Promise((r) => run.child.on("exit", r));
+      }
+      expect(calls.init).toBe(1);
+      expect(calls.lines[0]).toBe(`'node' 'adapter.js' 'it'\\''s'`);
+      expect(calls.configs[0]).toEqual(runPolicy(req, cfg));
+    },
+  );
+});

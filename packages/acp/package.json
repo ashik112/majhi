@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@agentclientprotocol/sdk": "1.5.1",
+    "@anthropic-ai/sandbox-runtime": "0.0.83",
     "@majhi/shared": "workspace:*",
     "zod": "4.6.5"
   }

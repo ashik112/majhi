@@ -131,7 +131,10 @@ function realForms(path: string): string[] {
  * account's folder a session gets is its sign-in file, mounted by this function from `account.accountHome`
  * (read-write, because the CLI refreshes tokens in place), never named by a caller's `mounts`.
  */
-export function runMounts(req: SpawnRequest, cfg: RunnerConfig): RunMount[] {
+export function runMounts(
+  req: SpawnRequest,
+  cfg: Pick<RunnerConfig, "majhiHome" | "protectedPaths">,
+): RunMount[] {
   const mounts: RunMount[] = [];
   // The folder itself is mounted writable, unless the run names it in `mounts` (a clean export, read-only).
   const cwdNamed = (req.mounts ?? []).some(

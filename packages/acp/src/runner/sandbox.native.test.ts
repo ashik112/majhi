@@ -1,0 +1,127 @@
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { SpawnRequest } from "../spawn.ts";
+import { type SandboxRunnerConfig, sandboxSpawner } from "./sandbox.ts";
+
+// Real sandbox-runtime on this machine: macOS or Linux, opt-in like the Docker tests.
+const enabled = process.env.MAJHI_SANDBOX_TESTS === "1" && process.platform !== "win32";
+
+let root: string;
+let home: string;
+let majhiHome: string;
+let repo: string;
+let worktree: string;
+let account: string;
+let cfg: SandboxRunnerConfig;
+const ident = {
+  GIT_AUTHOR_NAME: "Acme Bot",
+  GIT_AUTHOR_EMAIL: "bot@acme.test",
+  GIT_COMMITTER_NAME: "Acme Bot",
+  GIT_COMMITTER_EMAIL: "bot@acme.test",
+};
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...ident } }).trim();
+
+beforeAll(async () => {
+  if (!enabled) return;
+  root = await realpath(await mkdtemp(join(tmpdir(), "majhi-native-")));
+  home = join(root, "home", "owner");
+  majhiHome = join(home, ".majhi");
+  account = join(majhiHome, "accounts", "claude-acme");
+  repo = join(home, "Work", "api");
+  worktree = join(home, "Work", ".majhi", "ACM-1");
+  await mkdir(account, { recursive: true });
+  await mkdir(repo, { recursive: true });
+  await writeFile(join(home, "notes.txt"), "OWNER-PRIVATE");
+  await writeFile(join(majhiHome, "secrets.age"), "MAJHI-SECRET");
+  git(repo, "init", "-q", "-b", "main");
+  await writeFile(join(repo, "add.js"), "module.exports = (a, b) => a - b\n");
+  git(repo, "add", ".");
+  git(repo, "commit", "-q", "-m", "initial");
+  git(repo, "worktree", "add", "-q", worktree, "-b", "task/acm-1");
+  const g = join(repo, ".git");
+  for (const dir of ["hooks", "refs/heads/task", "refs/remotes", "refs/tags"]) {
+    await mkdir(join(g, dir), { recursive: true });
+  }
+  cfg = {
+    majhiHome,
+    protectedPaths: [],
+    hidden: [home],
+    readable: [],
+    allowedDomains: [],
+  };
+});
+afterAll(() => (enabled ? rm(root, { recursive: true, force: true }) : undefined));
+
+/** The mounts `repoMounts` and `guardMounts` give an agent's run of ACM-1. */
+function request(script: string): SpawnRequest {
+  const g = join(repo, ".git");
+  return {
+    command: { command: "/bin/sh", args: ["-c", script] },
+    env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: account, ...ident },
+    cwd: worktree,
+    account: { tool: "claude", home: account },
+    accountFolder: true,
+    mounts: [
+      { path: g },
+      { path: join(g, "config"), readOnly: true },
+      { path: join(g, "hooks"), readOnly: true },
+      { path: join(g, "worktrees"), readOnly: true },
+      { path: join(g, "worktrees", "ACM-1") },
+      { path: join(g, "refs", "heads"), readOnly: true },
+      { path: join(g, "refs", "heads", "task") },
+      { path: join(g, "refs", "remotes"), readOnly: true },
+      { path: join(g, "refs", "tags"), readOnly: true },
+    ],
+  };
+}
+
+async function run(script: string): Promise<{ code: number | null; out: string }> {
+  const spawned = await sandboxSpawner(cfg)(request(script));
+  spawned.child.stdin.end();
+  let out = "";
+  spawned.child.stdout.on("data", (d) => {
+    out += d;
+  });
+  spawned.child.stderr.on("data", (d) => {
+    out += d;
+  });
+  const code = await new Promise<number | null>((r) => spawned.child.on("exit", r));
+  return { code, out };
+}
+
+describe.skipIf(!enabled)("native runner on this machine", () => {
+  it("commits on the task's own branch, and nothing else of the repo moves", async () => {
+    const main = git(repo, "rev-parse", "main");
+    await writeFile(join(worktree, "add.js"), "module.exports = (a, b) => a + b\n");
+    expect((await run("git commit -q -am 'fix add'")).code).toBe(0);
+    expect(git(worktree, "log", "-1", "--format=%s")).toBe("fix add");
+    for (const script of [
+      "git update-ref refs/heads/main HEAD",
+      "git branch evil HEAD",
+      "git config core.hooksPath /tmp/evil",
+      `echo x > '${join(repo, ".git", "hooks", "pre-push")}'`,
+      `echo x > '${join(repo, "add.js")}'`,
+    ]) {
+      expect((await run(script)).code, script).not.toBe(0);
+    }
+    expect(git(repo, "rev-parse", "main")).toBe(main);
+    expect(await readFile(join(repo, "add.js"), "utf8")).toContain("a - b");
+  });
+
+  it("cannot read the owner's home or majhi's files, but reads its own folders", async () => {
+    expect((await run(`cat '${join(home, "notes.txt")}'`)).out).not.toContain("OWNER-PRIVATE");
+    expect((await run(`cat '${join(majhiHome, "secrets.age")}'`)).out).not.toContain("MAJHI-SECRET");
+    expect((await run("cat add.js")).code).toBe(0);
+  });
+
+  it("reaches no network when nothing is allowed", async () => {
+    const { out } = await run(
+      "curl -s -m 5 --noproxy '' --proxy \"$http_proxy\" https://example.com >/dev/null && echo REACHED || echo BLOCKED",
+    );
+    expect(out).toContain("BLOCKED");
+  });
+});
