@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { isListeningLine, isMajhiUrl, opensOutside, originOf, parseShellPath, serverEnv } from "./rules.ts";
+import {
+  helperEnv,
+  isListeningLine,
+  isMajhiUrl,
+  opensOutside,
+  originOf,
+  parseShellPath,
+  serverEnv,
+} from "./rules.ts";
 
 const origin = originOf(7070);
 
@@ -29,6 +37,7 @@ describe("the server's environment", () => {
     webDist: "/Applications/majhi.app/Contents/Resources/majhi/web",
     adapters: "/Applications/majhi.app/Contents/Resources/majhi/bin/adapters",
     node: "/Applications/majhi.app/Contents/Resources/majhi/bin/node",
+    helper: "/Applications/majhi.app/Contents/Resources/majhi/bin/majhi-host",
     read: ["/Applications/majhi.app/Contents"],
   };
   const env = serverEnv({
@@ -66,6 +75,21 @@ describe("the server's environment", () => {
 
   it("puts the adapters first and the bundled node last, so a project's own Node wins", () => {
     expect(env.PATH).toBe(`${bundle.adapters}:/opt/homebrew/bin:/usr/bin:/bin:${bundle.node}`);
+  });
+});
+
+describe("the host helper's environment", () => {
+  it("serves the app's server and drops the app's own settings", () => {
+    const env = helperEnv({
+      base: { HOME: "/Users/owner", ELECTRON_RUN_AS_NODE: "1", MAJHI_URL: "http://10.0.0.5:7070" },
+      shellPath: "/opt/homebrew/bin:/usr/bin",
+      origin: "http://127.0.0.1:7071",
+    });
+    expect(env).toEqual({
+      HOME: "/Users/owner",
+      PATH: "/opt/homebrew/bin:/usr/bin",
+      MAJHI_URL: "http://127.0.0.1:7071",
+    });
   });
 });
 

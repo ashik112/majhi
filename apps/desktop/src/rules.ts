@@ -42,6 +42,8 @@ export interface Bundle {
   adapters: string;
   /** The folder with the bundled `node` (Electron run as Node), last on PATH. */
   node: string;
+  /** The host helper, `majhi-host`: sign-ins, the keychain, folders, alerts, the editor. */
+  helper: string;
   /** Folders agent runs must be able to read inside the sandbox: the app's own files. */
   read: readonly string[];
 }
@@ -59,11 +61,7 @@ export function serverEnv(input: {
   bundle: Bundle;
   version: string;
 }): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const [key, value] of Object.entries(input.base)) {
-    if (value === undefined || key.startsWith("ELECTRON_") || key.startsWith("MAJHI_")) continue;
-    env[key] = value;
-  }
+  const env = ownEnv(input.base);
   const origin = originOf(input.port);
   const own = new Set([input.bundle.adapters, input.bundle.node]);
   const shell = [...new Set(input.shellPath.split(":"))].filter((p) => p !== "" && !own.has(p));
@@ -81,6 +79,25 @@ export function serverEnv(input: {
     MAJHI_SANDBOX_READ: input.bundle.read.join(":"),
     MAJHI_VERSION: input.version,
   };
+}
+
+/** The app's environment without Electron's or majhi's own settings, which the app sets itself. */
+function ownEnv(base: Readonly<Record<string, string | undefined>>): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(base)) {
+    if (value === undefined || key.startsWith("ELECTRON_") || key.startsWith("MAJHI_")) continue;
+    env[key] = value;
+  }
+  return env;
+}
+
+/** The host helper's environment: the owner's, the login shell's PATH, and the server it serves. */
+export function helperEnv(input: {
+  base: Readonly<Record<string, string | undefined>>;
+  shellPath: string;
+  origin: string;
+}): Record<string, string> {
+  return { ...ownEnv(input.base), PATH: input.shellPath, MAJHI_URL: input.origin };
 }
 
 /** Markers around the PATH a login shell prints, so whatever its startup files print is ignored. */

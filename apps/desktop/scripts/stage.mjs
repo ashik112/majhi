@@ -110,6 +110,15 @@ for (const name of Object.keys(app.bundled)) {
   }
 }
 
+// The host helper, built as the Dockerfile builds it, for this machine.
+const go = findGo();
+console.log(`stage: building the host helper with ${go}`);
+execFileSync(go, ["build", "-trimpath", "-ldflags=-s -w", "-o", join(out, "bin", "majhi-host"), "."], {
+  cwd: join(repo, "apps", "host"),
+  stdio: "inherit",
+  env: { ...process.env, CGO_ENABLED: "0" },
+});
+
 // Electron run as Node. The app's binary is two folders up from Resources on macOS and Linux alike:
 // majhi.app/Contents/Resources/majhi/bin/node -> Contents/MacOS/majhi; <app>/resources/majhi/bin/node -> <app>/majhi.
 writeScript(
@@ -127,6 +136,20 @@ writeScript(
 );
 
 console.log(`stage: done, ${out}`);
+
+function findGo() {
+  const candidates = [
+    process.env.GOROOT && join(process.env.GOROOT, "bin", "go"),
+    join(process.env.HOME ?? "", ".local", "go", "bin", "go"),
+    "/usr/local/go/bin/go",
+  ];
+  for (const dir of (process.env.PATH ?? "").split(":")) candidates.push(join(dir, "go"));
+  const found = candidates.find((c) => c && existsSync(c));
+  if (found === undefined) {
+    throw new Error("stage: Go is needed to build the host helper (see apps/host/go.mod for the version).");
+  }
+  return found;
+}
 
 function writeScript(path, text) {
   writeFileSync(path, text);

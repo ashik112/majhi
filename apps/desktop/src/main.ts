@@ -8,6 +8,7 @@ import {
   type Bundle,
   COMMON_PATHS,
   DEFAULT_PORT,
+  helperEnv,
   isListeningLine,
   isMajhiHealth,
   isMajhiUrl,
@@ -24,12 +25,17 @@ const START_TIMEOUT_MS = 120_000;
 /** How long the server gets to end its agent runs when the app quits. */
 const STOP_GRACE_MS = 10_000;
 const SHELL_TIMEOUT_MS = 5_000;
+/** How long to wait before starting the host helper again after it stopped on its own. */
+const HELPER_RESTART_MS = 5_000;
 
 const LOG_DIR = join(homedir(), ".majhi", "logs");
 const LOG_FILE = join(LOG_DIR, "desktop.log");
 
 /** The server this app started, if it started one (it reuses a majhi that already runs). */
 let server: ChildProcess | undefined;
+/** The host helper this app started next to its server. */
+let helper: ChildProcess | undefined;
+let pathForRuns: string | undefined;
 let origin: string | undefined;
 let window: BrowserWindow | undefined;
 let stopping = false;
@@ -56,6 +62,7 @@ function bundle(): Bundle {
     webDist: join(root, "web"),
     adapters: join(root, "bin", "adapters"),
     node: join(root, "bin", "node"),
+    helper: join(root, "bin", "majhi-host"),
     // The bundled `node` runs the app's own binary, so runs must read the whole app, not just its resources.
     read: [app.isPackaged ? dirname(process.resourcesPath) : root],
   };
@@ -99,6 +106,37 @@ async function freePort(): Promise<number> {
   throw new Error(`No free port from ${DEFAULT_PORT} to ${DEFAULT_PORT + 19}.`);
 }
 
+/**
+ * Starts the host helper next to the server this app started, and again whenever it stops on its own, as
+ * its login service would. It does the jobs on this computer the server asks for: sign-ins, the keychain,
+ * folders, alerts, the editor.
+ */
+function startHelper(at: string): void {
+  const files = bundle();
+  if (stopping || !existsSync(files.helper)) {
+    if (!existsSync(files.helper))
+      log(`No host helper at ${files.helper}; sign-ins and folder picking will not work.`);
+    return;
+  }
+  const child = spawn(files.helper, [], {
+    env: helperEnv({ base: process.env, shellPath: pathForRuns ?? process.env.PATH ?? "", origin: at }),
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  helper = child;
+  const read = (chunk: Buffer) => {
+    for (const line of chunk.toString().split("\n")) if (line.trim() !== "") log(`host: ${line}`);
+  };
+  child.stdout?.on("data", read);
+  child.stderr?.on("data", read);
+  child.once("error", (err) => log(`host helper could not start: ${err.message}`));
+  child.once("exit", (code, signal) => {
+    if (helper === child) helper = undefined;
+    if (stopping) return;
+    log(`host helper stopped (${signal ?? `exit ${code}`}); starting it again.`);
+    setTimeout(() => startHelper(at), HELPER_RESTART_MS).unref();
+  });
+}
+
 /** Starts the bundled server and resolves once it listens. */
 async function startServer(port: number): Promise<void> {
   const files = bundle();
@@ -106,7 +144,7 @@ async function startServer(port: number): Promise<void> {
     throw new Error(`The app is missing majhi's server (${files.serverMain}).`);
   const env = serverEnv({
     base: process.env,
-    shellPath: await shellPath(),
+    shellPath: (pathForRuns = await shellPath()),
     port,
     bundle: files,
     version: app.getVersion(),
@@ -221,6 +259,7 @@ async function open(): Promise<void> {
         const port = await freePort();
         await startServer(port);
         origin = originOf(port);
+        startHelper(origin);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -232,11 +271,14 @@ async function open(): Promise<void> {
   if (window !== undefined && !window.isDestroyed()) await window.loadURL(origin);
 }
 
-/** Ends the server this app started, giving its agent runs time to stop. */
-function stopServer(): Promise<void> {
-  const child = server;
-  if (child === undefined || child.exitCode !== null) return Promise.resolve();
+/** Ends the helper and the server this app started, giving agent runs time to stop. */
+async function stopServer(): Promise<void> {
   stopping = true;
+  await Promise.all([stopChild(helper), stopChild(server)]);
+}
+
+function stopChild(child: ChildProcess | undefined): Promise<void> {
+  if (child === undefined || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
   return new Promise((resolve) => {
     const force = setTimeout(() => {
       child.kill("SIGKILL");
