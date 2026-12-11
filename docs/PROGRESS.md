@@ -3360,3 +3360,11 @@ Found by screenshots of the sample home (300 tasks, four workspaces).
 - Work cards are tighter (smaller padding, gaps and tag) so about a third more fit.
 
 Left: the room is empty above its card for sample tasks; the chat pane repeats the task name in its tab and header; Usage lists every signed-out account.
+## Simpler screens, part 2, 2026-12-11 (branch fix/screens-2)
+
+- Usage: accounts with the same trouble fold into one row ("8 accounts. Signed out: ...") with one Open accounts button, in place of eight identical rows.
+- Usage: spend without a workspace is listed as Private, not "No workspace".
+- Task room: "Nothing yet" shows when the timeline has nothing to draw, even while a card waits in the Needs you block.
+- Chat header: dropped the agent count; the team is in the room.
+
+Left: the SSH agent check tells the owner to run `make up`; the Electron app (step 5) will start majhi itself and should replace that advice.
