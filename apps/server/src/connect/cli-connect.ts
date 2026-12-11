@@ -1,5 +1,5 @@
 import type { CliCheckResult, CliLoginResult, CliToolId } from "@majhi/shared";
-import type { HostLink } from "../host/link.ts";
+import type { HostLink } from "../system/host/link.ts";
 
 /**
  * The host helper's side of a command-line tool sign-in (SPEC 5.14, "Command-line tools"). The

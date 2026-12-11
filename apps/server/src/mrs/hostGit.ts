@@ -1,6 +1,6 @@
 import type { GitAuth } from "@majhi/shared";
-import { editorPath } from "../editor/allowed.ts";
-import type { HostLink } from "../host/link.ts";
+import { editorPath } from "../system/editor/allowed.ts";
+import type { HostLink } from "../system/host/link.ts";
 
 /** Pushing takes longer than most host jobs. */
 const HOST_PUSH_TIMEOUT_MS = 130_000;

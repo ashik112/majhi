@@ -1,11 +1,11 @@
 import { HostStatusSchema } from "@majhi/shared";
 import { loadConfig } from "../config/load.ts";
 import type { ServerEnv } from "../env.ts";
-import { type Check, collectChecks, type HostSource } from "../health/checks.ts";
 import { createServices, type Services } from "../services.ts";
-import { probeHosts, sshTargets } from "../ssh/hosts.ts";
+import { type Check, collectChecks, type HostSource } from "../system/health/checks.ts";
+import { probeHosts, sshTargets } from "../system/ssh/hosts.ts";
 
-export { type Check, type CheckStatus, checkSshAgent, sshVerdict } from "../health/checks.ts";
+export { type Check, type CheckStatus, checkSshAgent, sshVerdict } from "../system/health/checks.ts";
 
 const HOST_STATUS_TIMEOUT_MS = 3_000;
 

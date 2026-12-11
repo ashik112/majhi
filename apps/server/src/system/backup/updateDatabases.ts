@@ -3,7 +3,7 @@ import { copyFile, lstat, mkdir, mkdtemp, open, readFile, rename, rm, writeFile 
 import { dirname, join } from "node:path";
 import * as sqliteVec from "sqlite-vec";
 import { z } from "zod";
-import { openSqlite } from "../store/sqlite.ts";
+import { openSqlite } from "../../store/sqlite.ts";
 import { applyPendingRestore, readPending, stageSwap } from "./swap.ts";
 
 export const UPDATE_DATABASE_DIR = "update-databases";

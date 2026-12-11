@@ -7,7 +7,7 @@ import {
   HostReplySchema,
 } from "@majhi/shared";
 import { Hono } from "hono";
-import { formatIssues } from "../errors.ts";
+import { formatIssues } from "../../errors.ts";
 import type { HostLink } from "./link.ts";
 import { isHostAuthorized } from "./token.ts";
 

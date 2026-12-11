@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import type { SshHostCheck } from "@majhi/shared";
-import { readGitMeta } from "../scan/gitMeta.ts";
+import { readGitMeta } from "../../scan/gitMeta.ts";
 
 export interface SshRun {
   /** Exit code, or null when ssh could not start or timed out. Output is stdout and stderr together. */

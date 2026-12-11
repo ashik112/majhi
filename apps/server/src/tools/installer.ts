@@ -10,10 +10,10 @@ import {
   type ToolsList,
 } from "@majhi/shared";
 import { z } from "zod";
-import { unpackTo } from "../backup/tar.ts";
 import { UserError } from "../errors.ts";
 import { publicHostProblem } from "../ops/anything/checks.ts";
 import { extractZip } from "../skills/zip.ts";
+import { unpackTo } from "../system/backup/tar.ts";
 
 /**
  * Installs command-line tools into a workspace's tools folder, `<majhi home>/tools/<org>/bin`, the

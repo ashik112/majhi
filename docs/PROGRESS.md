@@ -37,7 +37,7 @@ Branch `feat/host-go`, brief `docs/briefs/host-go.md`. The TypeScript helper (8.
 - `apps/host` is a Go module (`majhi/host`, Go 1.27.3, `filippo.io/age` and `go.yaml.in/yaml/v3` the only dependencies). Every job method of `packages/shared/src/host.ts` is answered, with the same files, modes, variables, log and timeouts. Packages are listed in the DECISIONS row of 2026-10-21.
 - The helper builds for darwin, linux and windows on amd64 and arm64 (`go vet` clean, `gofmt` clean, no `regexp`). Windows only builds; `detectOs` still refuses it.
 - The image holds the six binaries at `/app/host/majhi-host-<os>-<arch>`; `scripts/host.sh` copies the right one out (ad hoc signed on macOS), the LaunchAgent and the systemd unit run it, an update replaces it and exits. Node is no longer needed anywhere: `find_node`, the Node check of `make up` and the Node lines in the README, the site and the distribution README are gone. `scripts/build-host.sh [os/arch]` builds a binary in a container for development and e2e.
-- The contract test (`apps/server/src/host/contract.test.ts`) passes: 13 cases, one per method group and a last one that fails if any method of `HostResultSchemas` was not exercised. A deliberate break (a renamed field of `notify`) made it fail with "The host helper sent an invalid notify result".
+- The contract test (`apps/server/src/system/host/contract.test.ts`) passes: 13 cases, one per method group and a last one that fails if any method of `HostResultSchemas` was not exercised. A deliberate break (a renamed field of `notify`) made it fail with "The host helper sent an invalid notify result".
 
 **Measured.**
 - Binary size (stripped, `-trimpath`): darwin/arm64 7.9 MB, darwin/amd64 8.6 MB, linux/arm64 7.8 MB, linux/amd64 8.4 MB, windows/arm64 7.8 MB, windows/amd64 8.7 MB.
@@ -1808,7 +1808,7 @@ Only the owner can check a real captain account running lanes overnight with rea
 
 ### What works
 
-- **Daily snapshot** (`apps/server/src/backup/service.ts`). Thirty seconds after start, then every hour, majhi takes `backups/daily-<time>.db` in `~/.majhi` unless the newest daily one is under 24 hours old, so a restart or a night asleep catches up on the next check. It uses SQLite's online backup, so majhi keeps working and the copy is consistent with the WAL. The newest 7 of each kind are kept. `*.db` is already in the config history's `.gitignore`, so snapshots never enter it.
+- **Daily snapshot** (`apps/server/src/system/backup/service.ts`). Thirty seconds after start, then every hour, majhi takes `backups/daily-<time>.db` in `~/.majhi` unless the newest daily one is under 24 hours old, so a restart or a night asleep catches up on the next check. It uses SQLite's online backup, so majhi keeps working and the copy is consistent with the WAL. The newest 7 of each kind are kept. `*.db` is already in the config history's `.gitignore`, so snapshots never enter it.
 - **Kinds.** `daily` (automatic), `manual` ("Back up now") and `before-restore` (what a restore replaced). Each kind keeps its own 7, so clicking Back up now cannot push the dailies out.
 - **Restore.** Hub setup, Backups, Restore on a row. majhi checks the snapshot (integrity check, has the migrations table, no migration this build does not know), snapshots the current database as `before-restore`, and stages the file as `majhi.db.restore`. `Store.open` swaps it in, and drops the old WAL, the next time majhi starts. The open database cannot be replaced under the repos holding it, so the section says to run `make up` and offers Cancel the restore. An older snapshot gets the newer migrations on open.
 - **Commands.** `backup.list`, `backup.now`, `backup.restore`, `backup.cancelRestore`. Restore and cancel are in `AGENT_BLOCKED_COMMANDS`: the owner's call only.
@@ -2737,7 +2737,7 @@ Done when: a fake agent pushed past 80% context gets compacted with the event sh
 
 ### No manual work outside majhi (built)
 
-- **Checks in the UI.** `apps/server/src/health/checks.ts` holds every doctor check, shared by `make doctor` and `health.run`. Health and usage has a "Checks" section above Accounts: grouped rows (majhi, This Mac, Git over SSH, Accounts, Disk) with a dot, label, detail and a Fix button. Fixes (`health.fix`, `health/service.ts`): mount an unmounted root (helper remount), create the config or tasks folder, reload SSH keys (also for a git host that took no key), check an account again, open an account's sign-in terminal, restart the helper. Checks with no fix say the exact step. The sidebar "need you" count adds failed checks (not warnings, not account checks).
+- **Checks in the UI.** `apps/server/src/system/health/checks.ts` holds every doctor check, shared by `make doctor` and `health.run`. Health and usage has a "Checks" section above Accounts: grouped rows (majhi, This Mac, Git over SSH, Accounts, Disk) with a dot, label, detail and a Fix button. Fixes (`health.fix`, `health/service.ts`): mount an unmounted root (helper remount), create the config or tasks folder, reload SSH keys (also for a git host that took no key), check an account again, open an account's sign-in terminal, restart the helper. Checks with no fix say the exact step. The sidebar "need you" count adds failed checks (not warnings, not account checks).
 - **Update.** The image bakes `MAJHI_COMMIT` (Dockerfile ARG, `make up`, the helper). `/health` reports it. The helper reports its checkout's HEAD and dirty flag; `system.version` lists commit subjects through the `version.changes` job. The sidebar shows "Update ready" under the logo with the changes and an Update button (or the `make up` command when no helper is connected). `system.update` starts the helper's `update` job; the "Updating majhi" screen lives above the app gate, shows the helper's progress lines from `~/.majhi/update.json`, keeps showing them while the server is down, and reloads when `/health` answers with the new commit. A failed build leaves the old majhi running and says why.
 - **Protected folders.** `protectedFolder(path, home)` (shared) flags Documents, Desktop, Downloads and iCloud Drive. The roots form warns before saving, naming OrbStack or Docker Desktop (the helper reads `docker info`).
 - **Start at login.** The helper, which launchd starts at login, opens Docker if `docker info` fails (waits up to 2 minutes), then runs `docker compose up -d --wait` when majhi's container is not running. It retries twice a minute apart and then posts one macOS notification with the step to take. Decision logic in `apps/host/src/startup.ts`, tested with injected commands.
@@ -3266,7 +3266,7 @@ node_modules/.bin/vitest run \
   apps/server/src/deploy/sync.test.ts \
   apps/server/src/cases/task-deploy.test.ts \
   apps/server/src/store/store.test.ts \
-  apps/server/src/health/checks.test.ts \
+  apps/server/src/system/health/checks.test.ts \
   apps/server/src/runner/setup.test.ts \
   packages/acp/src/runner/docker.test.ts --maxWorkers 2
 ```

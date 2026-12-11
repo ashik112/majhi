@@ -1,8 +1,8 @@
 import type { GitLoginsResult } from "@majhi/shared";
 import { UserError } from "../errors.ts";
-import type { HostLink } from "../host/link.ts";
 import { hostNameOf } from "../mrs/remote.ts";
 import { readGitMeta } from "../scan/gitMeta.ts";
+import type { HostLink } from "../system/host/link.ts";
 import { type KeyOwner, resolveKeys } from "./keyOwners.ts";
 
 const CACHE_MS = 60_000;

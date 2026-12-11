@@ -7,7 +7,7 @@
 #   for example: sh scripts/build-host.sh darwin/arm64 linux/amd64
 #
 # --contract builds the helper over a fake platform instead (cmd/contract, dist/contract-<os>-<arch>),
-# which the contract test runs (apps/server/src/host/contract.test.ts). It is never shipped.
+# which the contract test runs (apps/server/src/system/host/contract.test.ts). It is never shipped.
 #
 # Go runs in a container (the image named by GO_IMAGE in the Dockerfile), so nothing but Docker is
 # needed. A module cache volume (majhi-gocache) keeps repeated builds quick.

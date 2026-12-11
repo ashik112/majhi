@@ -1,6 +1,6 @@
 import { lstat, realpath, rm } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
-import { errorMessage } from "../errors.ts";
+import { errorMessage } from "../../errors.ts";
 
 /**
  * Folders of features majhi no longer has, relative to the majhi home. This list is the only thing

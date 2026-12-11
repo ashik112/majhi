@@ -26,7 +26,7 @@ import { errorCode, errorMessage, UserError } from "../errors.ts";
 import type { GitCheck } from "../gitConnect/check.ts";
 import { sshConfigHosts } from "../scan/sshConfig.ts";
 import type { SecretStore } from "../secrets/store.ts";
-import { classifyProbe, runSsh, type SshRunFn } from "../ssh/hosts.ts";
+import { classifyProbe, runSsh, type SshRunFn } from "../system/ssh/hosts.ts";
 import { type BrowserServer, browserServer } from "./browser.ts";
 import { type PortAnswer, probePort } from "./host-probe.ts";
 import { cutKubeconfig, KubeconfigError } from "./kubeconfig.ts";

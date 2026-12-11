@@ -1,11 +1,11 @@
 import type { MachineReading } from "@majhi/shared";
-import type { ContainerService } from "../containers/service.ts";
+import type { ContainerService } from "../../containers/service.ts";
 import {
   type SweepOptions,
   type SweepReport,
   sizeText,
   type TaskFolderSweep,
-} from "../tasks/folder-sweep.ts";
+} from "../../tasks/folder-sweep.ts";
 
 /**
  * The owner's disk (SPEC 5.18, Tidy). Free space under 15% or under 30 GB is low. Tidy then frees what

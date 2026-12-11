@@ -1,5 +1,5 @@
 import { SKILL_NAME } from "@majhi/shared";
-import type { DiskGuard } from "../disk/guard.ts";
+import type { DiskGuard } from "../system/disk/guard.ts";
 
 /**
  * What the self-upkeep chores (discover, tidy, health, checklist) read and do in majhi. The real ports

@@ -4,7 +4,7 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { BackupKindSchema } from "@majhi/shared";
 import { z } from "zod";
-import { UserError } from "../errors.ts";
+import { UserError } from "../../errors.ts";
 
 export const MANIFEST_FILE = "manifest.json";
 /** Inside the archive: files that land in the majhi home at the same relative path. */

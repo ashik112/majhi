@@ -23,7 +23,7 @@ Neither changes a schema in `packages/shared` without saying so to the other.
   - `apps/server/src/orgs/gitAccount.ts` (`tokenRequest`, `checkToken`, `setGitAccount`) and `gitLogin.ts`
   - `apps/server/src/secrets/`
   - `projects.register` in `apps/server/src/projects/service.ts`
-  - `apps/server/src/host/link.ts`
+  - `apps/server/src/system/host/link.ts`
   - `apps/host/src/jobs.ts` and `gitPush.ts`
 
 ## Commands

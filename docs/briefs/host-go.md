@@ -10,7 +10,7 @@ The host helper (`apps/host`, about 8.4k lines of TypeScript on Node) runs on th
 
 - `apps/host/src/main.ts`, `client.ts`, `jobs.ts`: the lifecycle, the poll loop and the job dispatch.
 - `packages/shared/src/host.ts`: the protocol (`HostJobSchema`, `HostResultSchemas`, `HostReplySchema`, `HostProgressSchema`, `HostInfo`), plus the other shared schemas the helper uses (`cli-tools.ts`, `remote-repos.ts`, `git-signin.ts`, `machine.ts`, `decisions.ts`, `settings.ts`, `release-package.ts`, `paths.ts`, `UpdateStatusSchema`).
-- `apps/server/src/host/` (`routes.ts`, `link.ts`, `token.ts`): the server side, which validates every result with zod.
+- `apps/server/src/system/host/` (`routes.ts`, `link.ts`, `token.ts`): the server side, which validates every result with zod.
 - `scripts/host.sh`, `scripts/up.sh`, `scripts/lib.sh`, `install.sh`, `Dockerfile`: how the helper is built, copied out of the image and installed as a LaunchAgent or systemd user unit.
 - The inventory below.
 

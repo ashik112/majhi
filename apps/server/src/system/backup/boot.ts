@@ -1,11 +1,11 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ConfigHistory } from "../config/history.ts";
-import type { ServerEnv } from "../env.ts";
-import { errorMessage } from "../errors.ts";
-import { MEMORY_MIGRATIONS } from "../memory/migrations.ts";
-import { SecretStore } from "../secrets/store.ts";
-import { MIGRATIONS } from "../store/migrations.ts";
+import { ConfigHistory } from "../../config/history.ts";
+import type { ServerEnv } from "../../env.ts";
+import { errorMessage } from "../../errors.ts";
+import { MEMORY_MIGRATIONS } from "../../memory/migrations.ts";
+import { SecretStore } from "../../secrets/store.ts";
+import { MIGRATIONS } from "../../store/migrations.ts";
 import { newestMigration } from "./archive.ts";
 import { BackupService, fileSources } from "./service.ts";
 import { applyPendingRestore, readPending } from "./swap.ts";

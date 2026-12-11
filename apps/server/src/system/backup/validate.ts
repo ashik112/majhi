@@ -5,10 +5,10 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type Database from "better-sqlite3";
 import * as sqliteVec from "sqlite-vec";
-import { errorMessage, UserError } from "../errors.ts";
-import { MEMORY_MIGRATIONS } from "../memory/migrations.ts";
-import { MIGRATIONS } from "../store/migrations.ts";
-import { openSqlite } from "../store/sqlite.ts";
+import { errorMessage, UserError } from "../../errors.ts";
+import { MEMORY_MIGRATIONS } from "../../memory/migrations.ts";
+import { MIGRATIONS } from "../../store/migrations.ts";
+import { openSqlite } from "../../store/sqlite.ts";
 import { BUNDLE_FILE, DATA_DIR, Damaged, type Manifest } from "./manifest.ts";
 
 const run = promisify(execFile);

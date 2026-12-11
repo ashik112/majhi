@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { type CaptainChore, PRIVATE } from "@majhi/shared";
-import { isDiskLow } from "../disk/guard.ts";
 import { errorMessage } from "../errors.ts";
-import { upperFirst } from "../machine/busy.ts";
+import { isDiskLow } from "../system/disk/guard.ts";
+import { upperFirst } from "../system/machine/busy.ts";
 import { sizeText } from "../tasks/folder-sweep.ts";
 import type { CaptainPorts } from "./ports.ts";
 import type { ChoreRun } from "./runner.ts";

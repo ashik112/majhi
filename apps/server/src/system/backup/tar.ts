@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
-import { errorCode } from "../errors.ts";
+import { errorCode } from "../../errors.ts";
 
 /** Level 3 keeps a database-sized backup quick; SQLite pages compress about as well at 3 as at 9. */
 const GZIP_LEVEL = 3;

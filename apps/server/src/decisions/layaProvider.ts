@@ -1,5 +1,5 @@
 import type { DecideRequest, LayaStatus } from "@majhi/shared";
-import type { HostLink } from "../host/link.ts";
+import type { HostLink } from "../system/host/link.ts";
 import type { LayaDocker } from "./layaDocker.ts";
 import { fromLayaCall, toLayaCall } from "./layaMap.ts";
 import type { DecisionProvider } from "./providers.ts";
