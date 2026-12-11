@@ -13,6 +13,7 @@ import {
   uncommitted,
 } from "./git.ts";
 import { KeyedQueue } from "./keyed-queue.ts";
+import { warmDependencies } from "./warm-deps.ts";
 import { ensureWorktreeExcludes } from "./worktree-excludes.ts";
 
 export interface WorktreeRequest {
@@ -88,13 +89,13 @@ async function create(req: WorktreeRequest): Promise<WorktreeResult> {
   if (await localBranchExists(source, branch)) {
     await add(source, ["worktree", "add", path, branch], branch);
     await lockFor(req);
-    await excludeCaches(path, warnings);
+    await excludeCaches(path, warnings, source);
     return { createdBranch: false, warnings, ...(warningAction === undefined ? {} : { warningAction }) };
   }
   if (remote !== undefined && (await remoteBranchExists(source, remote, branch))) {
     await add(source, ["worktree", "add", "--track", "-b", branch, path, `${remote}/${branch}`], branch);
     await lockFor(req);
-    await excludeCaches(path, warnings);
+    await excludeCaches(path, warnings, source);
     return { createdBranch: false, warnings, ...(warningAction === undefined ? {} : { warningAction }) };
   }
   const chosen = await resolveBase(source, remote, base);
@@ -102,7 +103,7 @@ async function create(req: WorktreeRequest): Promise<WorktreeResult> {
   await lockFor(req);
   const startCommit = (await git(path, ["rev-parse", "HEAD"])).trim();
   if (chosen.diverged !== undefined) warnings.push(divergedNote(base, chosen.ref, chosen.diverged));
-  await excludeCaches(path, warnings);
+  await excludeCaches(path, warnings, source);
   return {
     createdBranch: true,
     startCommit,
@@ -112,15 +113,20 @@ async function create(req: WorktreeRequest): Promise<WorktreeResult> {
   };
 }
 
-/** Not fatal: the checkpoint sets the excludes again, and its file-count limit backs it up. */
-async function excludeCaches(path: string, warnings: string[]): Promise<void> {
+/**
+ * Not fatal: the checkpoint sets the excludes again, and its file-count limit backs it up. Then the worktree
+ * takes the dependencies the owner's checkout already has, when they are the same ones (warm-deps.ts).
+ */
+async function excludeCaches(path: string, warnings: string[], source?: string): Promise<void> {
   try {
     await ensureWorktreeExcludes([path]);
   } catch (err) {
     warnings.push(
       `Could not set up the cache excludes (${err instanceof Error ? err.message : String(err)}).`,
     );
+    return;
   }
+  if (source !== undefined) await warmDependencies(source, path);
 }
 
 async function lockFor(req: WorktreeRequest): Promise<void> {
