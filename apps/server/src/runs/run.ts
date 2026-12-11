@@ -12,7 +12,7 @@ import type {
 } from "@majhi/shared";
 import type { GateWrite } from "../integrations/connections/gate.ts";
 import type { RunConnections } from "../integrations/connections/run-files.ts";
-import type { ToolServer } from "../rooms/access.ts";
+import type { ToolServer } from "../work/rooms/access.ts";
 import type { ContextBudget, ContextOverride, Usage } from "./context.ts";
 import type { ItemMapper } from "./items.ts";
 import { NativeWatch } from "./native.ts";

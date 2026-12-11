@@ -6,7 +6,7 @@ import type { ContainerDocker } from "../containers/service.ts";
 import type { RemoteRunFn } from "../integrations/connections/remote.ts";
 import type { Probe } from "../runs/network.ts";
 import type { HostLink } from "../system/host/link.ts";
-import type { LinkOptions } from "../tasks/links.ts";
+import type { LinkOptions } from "../work/tasks/links.ts";
 import { git, tempDir } from "./fixtures.ts";
 import { type Harness, type HarnessOptions, harness, harnessOver } from "./harness.ts";
 import { QUIET_GIT } from "./quiet-git.ts";

@@ -22,7 +22,7 @@ import {
   type TaskId,
 } from "@majhi/shared";
 import { errorMessage, UserError } from "../../errors.ts";
-import type { RoomService } from "../../room/service.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import type { Store } from "../../store/index.ts";
 import { type CaseDeployer, type DeployQuestion, runLines } from "./deploy.ts";
 import {

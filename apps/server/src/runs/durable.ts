@@ -2,9 +2,9 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Task, TeamPlan } from "@majhi/shared";
 import type { ConfigService } from "../config/service.ts";
-import type { RoomService } from "../room/service.ts";
+import type { RoomService } from "../work/room/service.ts";
 import type { Store } from "../store/index.ts";
-import { progressLines } from "../tasks/crew.ts";
+import { progressLines } from "../work/tasks/crew.ts";
 import { attributionOf } from "./attribution.ts";
 import {
   type CheckpointRepo,

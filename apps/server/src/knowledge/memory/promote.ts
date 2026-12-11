@@ -5,7 +5,7 @@ import { git, gitOk } from "../../code/git/git.ts";
 import type { ProjectService } from "../../code/projects/service.ts";
 import type { ConfigService } from "../../config/service.ts";
 import { UserError } from "../../errors.ts";
-import type { TaskService } from "../../tasks/service.ts";
+import type { TaskService } from "../../work/tasks/service.ts";
 import { addFact } from "./agentsMd.ts";
 import type { MemoryService } from "./service.ts";
 

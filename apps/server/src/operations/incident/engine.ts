@@ -17,7 +17,7 @@ import {
 } from "@majhi/shared";
 import { UserError } from "../../errors.ts";
 import type { FindingsService } from "../../autopilot/findings/service.ts";
-import type { RoomService } from "../../room/service.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import type { Store } from "../../store/index.ts";
 import { dayOf, newCase } from "../cases/record.ts";
 import type { IncidentFacts } from "./facts.ts";

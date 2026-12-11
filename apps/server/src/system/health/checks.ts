@@ -31,7 +31,7 @@ import { SERENA_COMMAND } from "../../runs/serena.ts";
 import type { KeyExportRecord } from "../../secrets/backup.ts";
 import type { SecretsKeyState } from "../../secrets/store.ts";
 import type { Services } from "../../services.ts";
-import { sizeText } from "../../tasks/folder-sweep.ts";
+import { sizeText } from "../../work/tasks/folder-sweep.ts";
 import { machineLine, machineWarnings, upperFirst } from "../machine/busy.ts";
 
 const run = promisify(execFile);

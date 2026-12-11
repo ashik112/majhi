@@ -17,7 +17,7 @@ import { UserError } from "../../errors.ts";
 import type { ConnectionService } from "../../integrations/connections/service.ts";
 import type { ConnectionTester } from "../../integrations/connections/tester.ts";
 import type { AuditRow } from "../../store/runs.ts";
-import { actorName } from "../../tasks/cards.ts";
+import { actorName } from "../../work/tasks/cards.ts";
 import { type Draft, type DraftEntry, fromCommand, fromRegistry, fromSnippet, fromUrl } from "./draft.ts";
 import type { McpRegistry } from "./registry.ts";
 

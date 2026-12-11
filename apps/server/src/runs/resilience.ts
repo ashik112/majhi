@@ -3,7 +3,7 @@ import type { Task, TaskId } from "@majhi/shared";
 import { waitsForOwner } from "@majhi/shared";
 import type { ConfigService } from "../config/service.ts";
 import { errorMessage } from "../errors.ts";
-import type { RoomService } from "../room/service.ts";
+import type { RoomService } from "../work/room/service.ts";
 import type { Store } from "../store/index.ts";
 import { isBossChat } from "../team/admin/boss.ts";
 import type { RunManager } from "./manager.ts";

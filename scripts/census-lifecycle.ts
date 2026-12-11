@@ -25,7 +25,7 @@ import { API, type Project } from "typescript/unstable/sync";
 const ROOT = join(import.meta.dirname, "..");
 const PROJECTS = ["apps/server/tsconfig.json", "apps/web/tsconfig.json"];
 /** Where the new code lives. Sites in here are the model, not debt. */
-const LIFECYCLE_DIRS = ["apps/server/src/tasks/lifecycle/", "packages/shared/src/lifecycle/"];
+const LIFECYCLE_DIRS = ["apps/server/src/work/tasks/lifecycle/", "packages/shared/src/lifecycle/"];
 
 interface Tracked {
   /** What the owner reads in the table. */
@@ -41,7 +41,7 @@ interface Tracked {
 const TRACKED: Tracked[] = [
   {
     label: "status writes: LifecycleRows.commit",
-    file: "apps/server/src/tasks/lifecycle/rows.ts",
+    file: "apps/server/src/work/tasks/lifecycle/rows.ts",
     name: "commit",
     within: "LifecycleRows",
   },

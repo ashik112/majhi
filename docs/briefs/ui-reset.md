@@ -18,7 +18,7 @@ The owner approved the mockups on 2026-10-21. The build starts only after the ow
 - Task page: `task-screen.tsx`, `task-header.tsx`, `task-facts.tsx`, `room-panel.tsx`, `room-rail.tsx`, `processes-card.tsx`, `room/incident-card.tsx`, `room/timeline.tsx`.
 - Chat: `room/items.tsx` (`MEASURE`, `AgentMessage`), `room/tool-row.tsx`, `room/steps-row.tsx`, `room/ask-card.tsx`. Room items: `packages/shared/src/tasks.ts`. Processes: `packages/shared/src/processes.ts`, `apps/server/src/processes/notices.ts`.
 - Setup: `apps/web/src/onboarding/*`, `features/home/app-gate.tsx`.
-- Writing rules: `apps/server/src/tasks/brief.ts`, `admin/boss.ts` (`ADMIN_PREAMBLE`, `SCREEN_MAP`), `autonomy/preamble.ts`, `onboarding/model.ts` (`BOSS_INSTRUCTIONS`).
+- Writing rules: `apps/server/src/work/tasks/brief.ts`, `admin/boss.ts` (`ADMIN_PREAMBLE`, `SCREEN_MAP`), `autonomy/preamble.ts`, `onboarding/model.ts` (`BOSS_INSTRUCTIONS`).
 
 ## 1. Top bar and places
 

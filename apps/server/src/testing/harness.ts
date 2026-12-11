@@ -12,7 +12,7 @@ import type { Majhi } from "../server.ts";
 import { createMajhi } from "../server.ts";
 import type { ServiceOptions } from "../services.ts";
 import type { HostLink } from "../system/host/link.ts";
-import type { LinkOptions } from "../tasks/links.ts";
+import type { LinkOptions } from "../work/tasks/links.ts";
 import { type FakeRuntime, fakeRuntime } from "./fakeRuntime.ts";
 import { git, tempDir, testEnv, writeKeyFile } from "./fixtures.ts";
 

@@ -5,7 +5,7 @@ import type { ServerEnv } from "../../env.ts";
 import { errorMessage } from "../../errors.ts";
 import { isDirectory } from "../../fs.ts";
 import type { Services } from "../../services.ts";
-import { sizeText } from "../../tasks/folder-sweep.ts";
+import { sizeText } from "../../work/tasks/folder-sweep.ts";
 import type { HostLink } from "../host/link.ts";
 import type { SshHostProbe } from "../ssh/hosts.ts";
 import { type Check, collectChecks, type ToolCache } from "./checks.ts";

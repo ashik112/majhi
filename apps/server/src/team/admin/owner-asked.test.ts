@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { agentInput } from "../../rooms/mcp.ts";
+import { agentInput } from "../../work/rooms/mcp.ts";
 import { type BossWorld, bossWorld } from "../../testing/boss.ts";
 import { adminTools } from "./tools.ts";
 

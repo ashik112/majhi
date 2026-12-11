@@ -2,9 +2,9 @@ import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { FILES_SERVER_NAME, RoomAccess } from "../../rooms/access.ts";
-import { type RoomMcpDeps, roomMcpRoutes } from "../../rooms/mcp.ts";
-import { refuseAll } from "../../rooms/session-decision.ts";
+import { FILES_SERVER_NAME, RoomAccess } from "../../work/rooms/access.ts";
+import { type RoomMcpDeps, roomMcpRoutes } from "../../work/rooms/mcp.ts";
+import { refuseAll } from "../../work/rooms/session-decision.ts";
 
 /** A repo export with two lines, a note beside it, and a secret file next to it that a link inside the export points at. */
 async function exportOf() {

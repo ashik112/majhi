@@ -26,7 +26,7 @@ import type { DeferredResult, DeferredResults } from "../integrations/connection
 import type { GateWrite } from "../integrations/connections/gate.ts";
 import { redactSecrets } from "../integrations/connections/redact.ts";
 import { isIncidentTask } from "../operations/incident/engine.ts";
-import type { RoomService } from "../room/service.ts";
+import type { RoomService } from "../work/room/service.ts";
 import type { RoomPayload, Store } from "../store/index.ts";
 import { permissionPayload } from "./items.ts";
 import type { RunLive } from "./live.ts";

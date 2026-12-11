@@ -16,7 +16,7 @@ import {
   type TaskId,
 } from "@majhi/shared";
 import { UserError } from "../../errors.ts";
-import type { RoomService } from "../../room/service.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import type { RoomRow } from "../../store/client.ts";
 import type { Store } from "../../store/index.ts";
 

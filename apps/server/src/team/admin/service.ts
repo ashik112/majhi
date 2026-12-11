@@ -42,17 +42,17 @@ import type { Dispatch } from "../../commands/dispatch.ts";
 import type { ChangeRecord, ConfigService } from "../../config/service.ts";
 import { errorMessage, UserError } from "../../errors.ts";
 import { FINDINGS_TOOL_COMMANDS } from "../../autopilot/findings/handlers.ts";
-import { HANDOFF_TOOL_COMMANDS } from "../../handoff/handlers.ts";
+import { HANDOFF_TOOL_COMMANDS } from "../../work/handoff/handlers.ts";
 import type { DeferredResults } from "../../integrations/connections/deferred.ts";
 import { isIncidentTask } from "../../operations/incident/engine.ts";
 import { PLAYBOOK_TOOL_COMMANDS, playbookLimitRefusal } from "../../autopilot/playbooks/handlers.ts";
-import type { RoomService } from "../../room/service.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import { SandboxLog } from "../../runs/sandbox-log.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { OUTCOMES_TOOL_COMMANDS } from "../../spend/outcomes/handlers.ts";
 import type { Store } from "../../store/index.ts";
-import { startingBranches } from "../../tasks/brief.ts";
-import type { TaskService } from "../../tasks/service.ts";
+import { startingBranches } from "../../work/tasks/brief.ts";
+import type { TaskService } from "../../work/tasks/service.ts";
 import {
   CLIPBOARD_COPY_TOOL,
   type ClipboardCopier,

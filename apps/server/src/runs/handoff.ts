@@ -1,7 +1,7 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { RoomItem } from "@majhi/shared";
-import { sectionOf } from "../tasks/brief.ts";
+import { sectionOf } from "../work/tasks/brief.ts";
 
 /**
  * Handoff notes (SPEC 5.13): what carries a task from a full session to a fresh one. The agent

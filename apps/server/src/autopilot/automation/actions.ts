@@ -10,7 +10,7 @@ import {
   type TaskStatus,
 } from "@majhi/shared";
 import { errorMessage, UserError } from "../../errors.ts";
-import type { Provenance } from "../../tasks/provenance.ts";
+import type { Provenance } from "../../work/tasks/provenance.ts";
 import type { RunHistory } from "./history.ts";
 
 /** The part of majhi an action touches, so tests can stand in for it. */

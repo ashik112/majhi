@@ -8,7 +8,7 @@ import {
   type RoomItem,
 } from "@majhi/shared";
 import { OutboundGate } from "../../../autopilot/playbooks/outbound.ts";
-import { RoomService } from "../../../room/service.ts";
+import { RoomService } from "../../../work/room/service.ts";
 import { Store } from "../../../store/index.ts";
 import type { ChatConnection, ChatMessage } from "../adapter.ts";
 import { Contacts } from "../contacts.ts";

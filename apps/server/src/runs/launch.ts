@@ -32,12 +32,12 @@ import {
   removeRunFiles,
 } from "../integrations/connections/run-files.ts";
 import type { ProcessLaunch } from "../processes/manager.ts";
-import { CONTAINERS_SERVER_NAME, type RoomAccess, type ToolServer } from "../rooms/access.ts";
-import { type GatedTool, gateTools, SERENA_SERVER_NAME, turnedOff } from "../rooms/gating.ts";
+import { CONTAINERS_SERVER_NAME, type RoomAccess, type ToolServer } from "../work/rooms/access.ts";
+import { type GatedTool, gateTools, SERENA_SERVER_NAME, turnedOff } from "../work/rooms/gating.ts";
 import type { AcpRuntime } from "../runtime.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import type { Store } from "../store/index.ts";
-import { blockedPaths, checkReadMount, projectsFor, type ReadPolicy } from "../tasks/read-mounts.ts";
+import { blockedPaths, checkReadMount, projectsFor, type ReadPolicy } from "../work/tasks/read-mounts.ts";
 import { secretName, sessionRuntime, taskHomeOrg } from "../team/accounts/homes.ts";
 import { ADMIN_SERVER_NAME, type AdminAccess } from "../team/admin/access.ts";
 import { isBossChat } from "../team/admin/boss.ts";

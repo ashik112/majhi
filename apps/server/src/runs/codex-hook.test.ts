@@ -1,6 +1,6 @@
 import type { CodexHookPayload } from "@majhi/shared";
 import { describe, expect, it } from "vitest";
-import type { HookBinding } from "../rooms/access.ts";
+import type { HookBinding } from "../work/rooms/access.ts";
 import { CodexHookGate } from "./codex-hook.ts";
 import { flow } from "./permission-flow.fixture.ts";
 import type { AgentRun } from "./run.ts";

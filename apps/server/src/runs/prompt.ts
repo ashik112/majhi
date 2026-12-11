@@ -2,8 +2,8 @@ import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { PromptBlock } from "@majhi/acp";
 import type { Attachment } from "@majhi/shared";
-import { BRIEF_PROMPT, CONTEXT_PROMPT } from "../tasks/brief.ts";
-import { DEPS_DROPPED_FILE } from "../tasks/folder-sweep.ts";
+import { BRIEF_PROMPT, CONTEXT_PROMPT } from "../work/tasks/brief.ts";
+import { DEPS_DROPPED_FILE } from "../work/tasks/folder-sweep.ts";
 
 /** Images bigger than this are left out of the prompt. They stay in the task's attachments. */
 export const IMAGE_MAX_BYTES = 8 * 1024 * 1024;

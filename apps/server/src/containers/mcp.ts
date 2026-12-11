@@ -14,7 +14,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import { z } from "zod";
 import { errorMessage, formatIssues } from "../errors.ts";
 import { listLine } from "../processes/text.ts";
-import { CONTAINERS_SERVER_NAME, type ToolCaller } from "../rooms/access.ts";
+import { CONTAINERS_SERVER_NAME, type ToolCaller } from "../work/rooms/access.ts";
 import type { AskImage, ContainerService, ScriptContainer } from "./service.ts";
 
 type Result = { content: { type: "text"; text: string }[]; isError?: boolean };

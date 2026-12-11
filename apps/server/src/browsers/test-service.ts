@@ -4,7 +4,7 @@ import type { Duplex } from "node:stream";
 import { NETGUARD, NETGUARD_CAPS, type RunnerConfig } from "@majhi/acp";
 import { testBrowserNames } from "../containers/names.ts";
 import { errorMessage } from "../errors.ts";
-import type { ToolCaller } from "../rooms/access.ts";
+import type { ToolCaller } from "../work/rooms/access.ts";
 import { dockerOf, waitForLine } from "./docker.ts";
 
 /** Where `docker/testbrowserd.mjs` lives in the test browser image. */

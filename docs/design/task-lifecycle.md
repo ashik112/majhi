@@ -363,7 +363,7 @@ Illegal today, refused in the new core:
 ### 4.5 Pure core and one impure `apply()`
 
 ```ts
-// apps/server/src/tasks/lifecycle/apply.ts, the only module that may write status or hold
+// apps/server/src/work/tasks/lifecycle/apply.ts, the only module that may write status or hold
 async function apply(id: TaskId, event: LifecycleEvent): Promise<Task | Refusal> {
   return lock.run(id, async () => {            // one lock per task
     const state = loadState(id);                // store, live runs, task_links
@@ -569,7 +569,7 @@ Order: deletions first (each a small mergeable step), then the lifecycle, then t
 
 Limit: the compiler sees code only. Raw SQL strings (`db.prepare("UPDATE autonomy_tasks SET held ...")` in `autonomy/repo.ts`) are not references. Step C moves those statements onto the typed drizzle tables first; after that `tsc` catches them. Comparisons with the `"paused"` status literal are not counted yet; once `paused` leaves the enum, `tsc` lists them all.
 
-Baseline refreshed on `main` at acd08080 after D1 to D10 (`Task.pausedReason` 44 to 41, total 208 sites in 31 files; the rest unchanged). `apps/server/src/tasks/census-guard.test.ts` runs `--check` and fails when any count rises; after a drop, refresh with `--write scripts/census-baseline.json`. The original baseline, on `main` at bbbff1a9, 2026-10-05, references outside the lifecycle module (declarations included):
+Baseline refreshed on `main` at acd08080 after D1 to D10 (`Task.pausedReason` 44 to 41, total 208 sites in 31 files; the rest unchanged). `apps/server/src/work/tasks/census-guard.test.ts` runs `--check` and fails when any count rises; after a drop, refresh with `--write scripts/census-baseline.json`. The original baseline, on `main` at bbbff1a9, 2026-10-05, references outside the lifecycle module (declarations included):
 
 ```
 symbol                                sites
@@ -597,7 +597,7 @@ outside the lifecycle module: 211 sites in 33 files
 inside the lifecycle module:  0 sites
 ```
 
-Largest: `runs/manager.ts` (44 plus 20 on `AgentRun.paused / held`), `tasks/service.ts` (13 status writes), `autonomy/service.ts`, `autonomy/driver.ts`, `store/tasks.ts`, `web/features/{shell,board,task}/model.ts`. Target: zero outside `apps/server/src/tasks/lifecycle/` and `packages/shared/src/lifecycle/`, plus the migration and its test.
+Largest: `runs/manager.ts` (44 plus 20 on `AgentRun.paused / held`), `tasks/service.ts` (13 status writes), `autonomy/service.ts`, `autonomy/driver.ts`, `store/tasks.ts`, `web/features/{shell,board,task}/model.ts`. Target: zero outside `apps/server/src/work/tasks/lifecycle/` and `packages/shared/src/lifecycle/`, plus the migration and its test.
 
 ### 9.2 Part 1: deletions (each its own branch)
 
@@ -620,9 +620,9 @@ Largest: `runs/manager.ts` (44 plus 20 on `AgentRun.paused / held`), `tasks/serv
 
 | step | what | verified by | undo cost |
 |---|---|---|---|
-| A | The census and baseline (done, refreshed after D1 to D10). `apps/server/src/tasks/census-guard.test.ts` runs `census-lifecycle.ts --check` and fails when a count rises | The test itself | Trivial |
+| A | The census and baseline (done, refreshed after D1 to D10). `apps/server/src/work/tasks/census-guard.test.ts` runs `census-lifecycle.ts --check` and fails when a count rises | The test itself | Trivial |
 | B | `Hold` schema, `transition()`, `liftersOf`, `autoClears`, `sentenceOf` in `packages/shared/src/lifecycle/`, no callers. First a characterization test for the illegal list (especially `tellAgent` on an `mr` task). Table-driven tests: every event x every status, asserting next state, effects and Refusals; exhaustiveness: every `HoldCause` has lifters, auto-clear and sentence. Also confirm the open structured signals of section 3 | New `lifecycle/transition.test.ts`, `hold.test.ts`; no existing test changes | Trivial |
-| C | `apply()` in `apps/server/src/tasks/lifecycle/` with the per-task lock. Route the 14 `setStatus` sites through it. Dual-write `paused_reason` and `paused_by` from the hold; `paused` stays in the enum and DB. Move raw SQL on `autonomy_tasks` onto drizzle. `setStatus` becomes private | Stay green: `tasks/*.test.ts`, `mrs/flow.test.ts`, `runs/{resume,start-failure,limit,limits,queue,resume-drip,fair-slots,captain-slot}.test.ts`, `budgets/limit.test.ts`, `autonomy/{driver,resume,service,pick,slots}.test.ts`, `captain/{desk,tell-ship,sign-in}.test.ts`, `rooms/idle-watch.test.ts`, `processes/tasks.test.ts`, `store/*.test.ts`. Census: status writes 15 to 1 | Medium: old columns still hold the truth, so revert is a code revert |
+| C | `apply()` in `apps/server/src/work/tasks/lifecycle/` with the per-task lock. Route the 14 `setStatus` sites through it. Dual-write `paused_reason` and `paused_by` from the hold; `paused` stays in the enum and DB. Move raw SQL on `autonomy_tasks` onto drizzle. `setStatus` becomes private | Stay green: `tasks/*.test.ts`, `mrs/flow.test.ts`, `runs/{resume,start-failure,limit,limits,queue,resume-drip,fair-slots,captain-slot}.test.ts`, `budgets/limit.test.ts`, `autonomy/{driver,resume,service,pick,slots}.test.ts`, `captain/{desk,tell-ship,sign-in}.test.ts`, `rooms/idle-watch.test.ts`, `processes/tasks.test.ts`, `store/*.test.ts`. Census: status writes 15 to 1 | Medium: old columns still hold the truth, so revert is a code revert |
 | D | Readers: server then web read `hold`. One text table replaces the 5 web and 3 server maps. Remove `paused` from `TaskStatus`; `tsc` lists every compare. `AgentRun.paused` becomes a getter. SPEC edits (section 8) land with this step | Typecheck. Table test: every `HoldCause` has a sentence. Census near zero | Medium: the enum change touches about 100 files |
 | E1 | DB migration, id 151 or higher in `store/migrations.ts` style (comment above, own transaction, `MigrationConflict` on id reuse), mirrored in `store/schema.ts`. Adds `tasks.hold` TEXT (JSON, zod-parsed on read). Backfill from `paused_reason`, `paused_by`, `autonomy_tasks.held / held_scope / resumed_at`: owner with no `paused_by` and no `held` becomes `owner-stop`; `captain` becomes `captain-stop`; owner with `paused_by = autonomy-off`, or `held = owner` with scope `stop-now`, becomes `autonomous-off(now)`; limit with `held = limit` and scope `day` or an org becomes `budget-limit`(scope org or all, period day); limit otherwise becomes `budget-limit` (the tick reclassifies from the account cache on first run); offline, signed-out, error, loop and blocked map straight (blocked on a never-run task becomes `dependency-closed`; from idle-watch, `idle`). Paused rows return to their lane. Test `store/lifecycle-hold-migration.test.ts` in the style of `paused-by-migration.test.ts` | The migration test, `store/store.test.ts`, no-op rerun | Medium |
 | E2 | A later migration, one release after E1: drop `paused_reason`, `paused_by`, `autonomy_tasks.held / held_scope / resumed_at`, `autonomy_state.holds` and `queue`, the `paused` mode value, and the tables of deleted features (trackers, growth, business, outcomes, agenda, economics) | Migration test | High: dropped data cannot come back. Back up first |

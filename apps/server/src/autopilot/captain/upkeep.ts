@@ -3,7 +3,7 @@ import { type CaptainChore, PRIVATE } from "@majhi/shared";
 import { errorMessage } from "../../errors.ts";
 import { isDiskLow } from "../../system/disk/guard.ts";
 import { upperFirst } from "../../system/machine/busy.ts";
-import { sizeText } from "../../tasks/folder-sweep.ts";
+import { sizeText } from "../../work/tasks/folder-sweep.ts";
 import type { CaptainPorts } from "./ports.ts";
 import type { ChoreRun } from "./runner.ts";
 import { type Candidate, MAX_ACCOUNT_SLOTS, type Signal, skillInstallInput } from "./upkeep-ports.ts";

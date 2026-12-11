@@ -26,7 +26,7 @@ import { logShip } from "../../audit.ts";
 import type { ConfigService } from "../../config/service.ts";
 import { errorMessage, UserError } from "../../errors.ts";
 import type { EventHub } from "../../events/hub.ts";
-import type { RoomService } from "../../room/service.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import { DEFAULT_IDENTITY } from "../../runs/checkpoint.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import type { Store } from "../../store/index.ts";
@@ -36,8 +36,8 @@ import {
   taskBranchType,
   titleFor,
   typeOfBranch,
-} from "../../tasks/branch-naming.ts";
-import type { TaskService } from "../../tasks/service.ts";
+} from "../../work/tasks/branch-naming.ts";
+import type { TaskService } from "../../work/tasks/service.ts";
 import {
   HELD,
   heldResult,
@@ -47,7 +47,7 @@ import {
   skippedResult,
   splitChanged,
   targetsFor,
-} from "../../tasks/ship-plan.ts";
+} from "../../work/tasks/ship-plan.ts";
 import { type FastForwardOutcome, fastForwardBranch } from "../git/fast-forward.ts";
 import { FETCH_TIMEOUT_MS, git, gitOk, localBranchExists, refIsThere, uncommitted } from "../git/git.ts";
 import type { GitLoginService } from "../git/logins.ts";

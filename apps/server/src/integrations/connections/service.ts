@@ -37,7 +37,7 @@ import { errorCode, formatIssues, UserError } from "../../errors.ts";
 import type { SecretService } from "../../secrets/service.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import type { AgentStore, StoredAgent } from "../../team/agents/store.ts";
-import { assertConnectionFile, type UploadStore } from "../../uploads/store.ts";
+import { assertConnectionFile, type UploadStore } from "../../work/uploads/store.ts";
 import { toolGateOf } from "./tool-gate.ts";
 
 /** Under the majhi home: one folder of files per connection. Never in the config history. */

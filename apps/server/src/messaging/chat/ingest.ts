@@ -11,7 +11,7 @@ import {
   tokenizeMentions,
 } from "@majhi/shared";
 import { errorMessage } from "../../errors.ts";
-import type { RoomService } from "../../room/service.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import type { RoomRow } from "../../store/client.ts";
 import type { Store } from "../../store/index.ts";
 import { type ChatConnection, FILE_CAP_BYTES } from "./adapter.ts";

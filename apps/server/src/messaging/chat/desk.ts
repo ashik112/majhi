@@ -1,5 +1,5 @@
 import { chatRoomSettings, type Job } from "@majhi/shared";
-import type { RoomService } from "../../room/service.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import type { RoomRow } from "../../store/client.ts";
 import type { Store } from "../../store/index.ts";
 import { markWorking, writeOutcome } from "./outcome.ts";

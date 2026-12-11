@@ -1,6 +1,6 @@
 import { LANE_HEAL_MS, lifecycle, type RoomItem, type Task, type TaskId } from "@majhi/shared";
 import { errorMessage } from "../../errors.ts";
-import type { RoomService } from "../../room/service.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import type { RoomRow } from "../../store/client.ts";
 import type { Store } from "../../store/index.ts";
 import type { Lanes } from "./lanes.ts";

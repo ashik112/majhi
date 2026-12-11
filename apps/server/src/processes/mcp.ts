@@ -10,9 +10,9 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { errorMessage, formatIssues } from "../errors.ts";
-import { stateText } from "../handoff/analysis.ts";
-import type { HandoffService } from "../handoff/service.ts";
-import { PROCESSES_SERVER_NAME, type ToolCaller } from "../rooms/access.ts";
+import { stateText } from "../work/handoff/analysis.ts";
+import type { HandoffService } from "../work/handoff/service.ts";
+import { PROCESSES_SERVER_NAME, type ToolCaller } from "../work/rooms/access.ts";
 import type { ProcessManager } from "./manager.ts";
 import { listLine } from "./text.ts";
 

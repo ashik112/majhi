@@ -7,7 +7,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { formatIssues } from "../../errors.ts";
-import { FILES_SERVER_NAME, type FilesScope } from "../../rooms/access.ts";
+import { FILES_SERVER_NAME, type FilesScope } from "../../work/rooms/access.ts";
 import { containment } from "./read-only.ts";
 
 type Result = { content: { type: "text"; text: string }[]; isError?: boolean };

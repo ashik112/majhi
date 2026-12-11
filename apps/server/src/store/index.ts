@@ -2,7 +2,7 @@ import { join } from "node:path";
 import type Database from "better-sqlite3";
 import { WikiRepo } from "../knowledge/wiki/repo.ts";
 import { UsageEvents } from "../spend/usage/events.ts";
-import { LifecycleRows } from "../tasks/lifecycle/rows.ts";
+import { LifecycleRows } from "../work/tasks/lifecycle/rows.ts";
 import { ChatStateRepo } from "./chat-state.ts";
 import { ClientRepo } from "./client.ts";
 import { ConnectionHealthRepo } from "./connection-health.ts";

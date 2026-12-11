@@ -17,7 +17,7 @@ import type { ShipPlanner } from "../../code/ship/plan.ts";
 import type { ConfigService } from "../../config/service.ts";
 import { type RemoteRunFn, runRemote } from "../../integrations/connections/remote.ts";
 import type { Store } from "../../store/index.ts";
-import type { TaskService } from "../../tasks/service.ts";
+import type { TaskService } from "../../work/tasks/service.ts";
 import { createBitbucketProvider } from "./bitbucket.ts";
 import { type CredentialDeps, createDeployCredentials } from "./credentials.ts";
 import { DeployDiscovery } from "./discovery.ts";

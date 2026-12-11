@@ -5,7 +5,7 @@ Branch `feat/tasks-phase-a`. The approved design is `docs/design/ship-without-me
 ## Read first
 
 - `CLAUDE.md`, `docs/briefs/quality-bar.md`.
-- `docs/design/task-lifecycle.md` (approved and partly built: `packages/shared/src/lifecycle/` holds, the lift table, transitions; `apps/server/src/tasks/lifecycle/`; every status write goes through `apply()`). Build on it. Never add a second notion of "waiting" or "paused": the board's Needs you and Waiting columns come from the hold's lifter (owner or system) in that model. Do not edit the lifecycle module except to read it; if something is missing there, stop and say so.
+- `docs/design/task-lifecycle.md` (approved and partly built: `packages/shared/src/lifecycle/` holds, the lift table, transitions; `apps/server/src/work/tasks/lifecycle/`; every status write goes through `apply()`). Build on it. Never add a second notion of "waiting" or "paused": the board's Needs you and Waiting columns come from the hold's lifter (owner or system) in that model. Do not edit the lifecycle module except to read it; if something is missing there, stop and say so.
 - `docs/design/ship-without-me.md` section 7, "One source of truth": every new stored field has one home, and derived things are derived on read.
 
 ## Rules

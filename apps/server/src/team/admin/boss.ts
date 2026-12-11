@@ -12,7 +12,7 @@ import {
 import type { ConfigService } from "../../config/service.ts";
 import { UserError } from "../../errors.ts";
 import type { Store } from "../../store/index.ts";
-import type { TaskService } from "../../tasks/service.ts";
+import type { TaskService } from "../../work/tasks/service.ts";
 import type { AgentStore } from "../agents/store.ts";
 import { CAPTAIN_TEXT } from "./captain-text.ts";
 

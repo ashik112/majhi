@@ -44,7 +44,7 @@ Other tools that run agents in parallel (Codex app, Cursor 3, Zed, Conductor, Co
 
 ### Gate
 
-`apps/server/src/tasks/gate.ts`, one pure function used by every creator listed above:
+`apps/server/src/work/tasks/gate.ts`, one pure function used by every creator listed above:
 
 ```ts
 type Origin = "owner" | "captain" | "agent" | "incident" | "client-chat" | "schedule" | "finding";

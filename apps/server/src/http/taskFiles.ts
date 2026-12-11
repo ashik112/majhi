@@ -14,7 +14,7 @@ import {
 } from "@majhi/shared";
 import { type Context, Hono } from "hono";
 import { isBelow } from "../fs.ts";
-import { isCheckLog } from "../handoff/logs.ts";
+import { isCheckLog } from "../work/handoff/logs.ts";
 import { ExportRefused, exportMarkdown } from "../knowledge/export/export.ts";
 import { IMAGE_LIMIT, type ImageReader } from "../knowledge/export/images.ts";
 import type { PdfPrinter } from "../knowledge/export/pdf.ts";

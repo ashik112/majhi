@@ -6,7 +6,7 @@ import { DEFAULT_MAJHI_ORIGIN, expandHome } from "@majhi/shared";
 import { z } from "zod";
 import pkg from "../package.json" with { type: "json" };
 import { formatIssues } from "./errors.ts";
-import { defaultHandoffMemory } from "./handoff/limits.ts";
+import { defaultHandoffMemory } from "./work/handoff/limits.ts";
 
 /** `apps/web/dist`, found from `apps/server/src` (tsx) and `apps/server/dist` (bundle) alike. */
 const DEFAULT_WEB_DIST = fileURLToPath(new URL("../../web/dist", import.meta.url));
