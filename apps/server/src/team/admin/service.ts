@@ -243,6 +243,12 @@ export class AdminService {
   private readonly ownerCards = new Set<string>();
   private readonly tools = new Map(adminTools().map((t) => [t.name, t]));
   private autonomy: AutonomyGate | undefined;
+
+  /** The card was closed without the owner's answer: its kept input goes with it. */
+  forget(itemId: string): void {
+    this.pending.delete(itemId);
+    this.ownerCards.delete(itemId);
+  }
   private strays:
     | ((command: CommandName, input: Record<string, unknown>) => Promise<string | undefined>)
     | undefined;

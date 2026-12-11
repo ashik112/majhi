@@ -87,6 +87,51 @@ describe("the captain in a workspace lane never waits on a card", () => {
     expect(executions).toBe(1);
   });
 
+  it("closes an expired card on its own, instead of when the owner clicks it", async () => {
+    w = await bossWorld({ real: false });
+    const { h } = w;
+    const { services } = h.majhi;
+    expect((await h.cmd("authority.set", { org: "acme", level: "routine" })).status).toBe(200);
+    expect((await h.cmd("autonomy.start", { until: null })).status).toBe(200);
+    const lane = await services.autonomy.laneChat("acme");
+    if (lane === undefined) throw new Error("no lane for Acme");
+    let asked = false;
+    h.runtime.onSession = (session) => {
+      session.script = async (turn) => {
+        if (!asked && JSON.stringify(turn.blocks).includes("run the check")) {
+          asked = true;
+          await turn.ask({
+            title: LINE,
+            kind: "execute",
+            command: LINE,
+            toolCallId: "t1",
+            options: [
+              { id: "allow", name: "Allow", kind: "allow_once" },
+              { id: "reject", name: "Deny", kind: "reject_once" },
+            ],
+          });
+        }
+        return "end_turn";
+      };
+    };
+    services.runs.notify(lane, "boss", "run the check");
+    await w.until(
+      async () => (await w?.items(lane))?.some((i) => i.type === "permission") === true,
+      "the captain's card",
+    );
+    const card = (await w.items(lane)).find((i) => i.type === "permission");
+    if (card?.type !== "permission" || card.resume === undefined) throw new Error("no captain card");
+    expect(services.runs.promptOpen(card)).toBe(true);
+
+    // A day later: the card's time is up.
+    const { id: _id, task: _task, seq: _seq, at: _at, ...rest } = card;
+    services.room.post(card.task, card.id, { ...rest, resume: { ...card.resume, expiresAt: 1 } });
+    expect(services.runs.promptOpen(card)).toBe(false);
+    await services.inbox.list();
+    expect((await w.items(lane)).find((i) => i.id === card.id)).toMatchObject({ state: "cancelled" });
+    expect(services.store.room.pendingOfType(lane, "permission")).toEqual([]);
+  });
+
   it("preserves the approval through a server restart and executes the authorized retry once", async () => {
     w = await bossWorld({ real: false });
     const { h } = w;

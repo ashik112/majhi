@@ -236,9 +236,30 @@ export class PermissionFlow {
     return Promise.resolve(no?.id);
   }
 
-  /** Whether the owner's answer on this card is still to come, though no run waits on it. */
+  /**
+   * Whether the owner's answer on this card is still to come, though no run waits on it. An expired card, or one
+   * whose task is done or whose agent left it, is not kept: the stale sweep closes it, not the owner's click.
+   */
   keeps(itemId: string): boolean {
-    return this.captainCards.has(itemId);
+    const held = this.captainCards.get(itemId);
+    if (held === undefined) return false;
+    const item = this.deps.room.get(held.task, itemId);
+    return item?.type === "permission" && this.captainCardLive(held, item);
+  }
+
+  /** The card is gone from the room (answered elsewhere or closed by the sweep): nothing waits on it here. */
+  forget(itemId: string): void {
+    this.captainCards.delete(itemId);
+  }
+
+  private captainCardLive(held: CaptainCard, item: Extract<RoomItem, { type: "permission" }>): boolean {
+    const task = this.deps.store.tasks.get(held.task);
+    return (
+      (item.resume?.expiresAt ?? 0) > this.now().getTime() &&
+      task !== undefined &&
+      task.status !== "done" &&
+      task.team.includes(held.agent)
+    );
   }
 
   /** The command the owner allowed runs once, when the captain asks for it again. */
@@ -261,13 +282,7 @@ export class PermissionFlow {
     const { store, room } = this.deps;
     const item = room.get(held.task, itemId);
     if (item === undefined || item.type !== "permission") throw new UserError("That card is gone.", 404);
-    const task = store.tasks.get(held.task);
-    if (
-      (item.resume?.expiresAt ?? 0) <= this.now().getTime() ||
-      task === undefined ||
-      task.status === "done" ||
-      !task.team.includes(held.agent)
-    ) {
+    if (!this.captainCardLive(held, item)) {
       this.captainCards.delete(itemId);
       room.post(item.task, itemId, permissionPayload(item, { state: "cancelled" }));
       throw new UserError("This approval expired or its task changed. Request the operation again.", 409);

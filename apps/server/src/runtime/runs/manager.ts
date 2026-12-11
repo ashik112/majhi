@@ -906,6 +906,11 @@ export class RunManager {
     );
   }
 
+  /** The card was closed without an answer: nothing here waits on it any more. */
+  forgetPermission(itemId: string): void {
+    this.permissions.forget(itemId);
+  }
+
   /** Answers a pending permission prompt with one of its options, for the owner or the `captain`. */
   answerPermission(task: string, itemId: string, option: string, captain = false): RoomItem {
     const run = [...this.runs.values()].find((r) => r.task === task && r.pending.has(itemId));

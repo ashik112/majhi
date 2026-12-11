@@ -101,6 +101,11 @@ export interface StaleCardsDeps {
   promptOpen?: StaleFacts["promptOpen"];
   /** Something was closed: screens and counts read again. */
   changed?: (() => void) | undefined;
+  /**
+   * This card was closed: whatever is kept in memory for it (a waiting answer, a held click, a command's input)
+   * goes too, so the room and memory never disagree about it.
+   */
+  closedCard?: ((item: RoomItem) => void) | undefined;
 }
 
 /** Closes the cards that wait for nobody. Safe to run any time and as often as wanted. */
@@ -122,6 +127,7 @@ export class StaleCards {
       if (payload === undefined) continue;
       try {
         room.post(item.task as TaskId, item.id, payload);
+        this.deps.closedCard?.(item);
         // The room line is only for a room that still exists.
         if (facts.status(item.task) !== undefined) {
           room.post(item.task as TaskId, `stale:${randomUUID()}`, {

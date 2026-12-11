@@ -28,7 +28,9 @@ const push = (task: string, about: string, command = "tasks.push"): Approval => 
 
 function world(statuses: Record<string, string>, items: RoomItem[]) {
   const posted: { task: string; id: string; payload: Record<string, unknown> }[] = [];
+  const forgotten: string[] = [];
   const stale = new StaleCards({
+    closedCard: (item) => forgotten.push(item.id),
     store: {
       room: { waitingDecisions: () => items.filter((i) => "state" in i && i.state === "pending") },
       tasks: {
@@ -61,7 +63,7 @@ function world(statuses: Record<string, string>, items: RoomItem[]) {
     actions: {} as never,
     closeStale: () => stale.sweep(),
   });
-  return { inbox, posted };
+  return { inbox, posted, forgotten };
 }
 
 function db(): Database.Database {
@@ -78,7 +80,7 @@ describe("a card that waits for nobody", () => {
       push("ACM-LANE", "ACM-8", "tasks.reopen"),
       push("ACM-LANE", "ACM-9"),
     ];
-    const { inbox, posted } = world(
+    const { inbox, posted, forgotten } = world(
       { "ACM-LANE": "running", "ACM-6": "done", "ACM-7": "review", "ACM-8": "done" },
       items,
     );
@@ -93,5 +95,7 @@ describe("a card that waits for nobody", () => {
       "Closed a request that waited for nobody: ACM-6 is done, so this has nothing left to decide.",
       "Closed a request that waited for nobody: ACM-9 was removed, so this has nothing left to decide.",
     ]);
+    // What memory kept for the closed cards goes with them, so a held click or a waiter never outlives its card.
+    expect(forgotten).toEqual(["ap-ACM-6", "ap-ACM-9"]);
   });
 });
