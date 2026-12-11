@@ -219,6 +219,14 @@ describe("the Go host helper against the shared schemas", { timeout: 120_000 }, 
     // Editors the helper would otherwise find on this computer and open for real.
     await script(bin, "code", "#!/bin/sh\nexit 0\n");
     await script(bin, "cursor", "#!/bin/sh\nexit 0\n");
+    // The helper here says it runs on macOS and reads memory with `sysctl`. A Mac answers itself;
+    // anywhere else a stand-in gives the Mac's answer: 16 GB.
+    if (process.platform !== "darwin")
+      await script(
+        bin,
+        "sysctl",
+        '#!/bin/sh\n[ "$1 $2" = "-n hw.memsize" ] && { echo 17179869184; exit 0; }\nexit 1\n',
+      );
 
     link = new HostLink({ pollTimeoutMs: 5_000 });
     const app = createMajhiApp(env, { hostLink: link });
