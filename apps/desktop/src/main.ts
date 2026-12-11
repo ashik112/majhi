@@ -113,6 +113,7 @@ async function startServer(port: number): Promise<void> {
   });
   const child = spawn(process.execPath, [files.serverMain], { env, stdio: ["ignore", "pipe", "pipe"] });
   server = child;
+  let ready = false;
   await new Promise<void>((resolve, reject) => {
     const timer = setTimeout(
       () => reject(new Error("majhi did not start within two minutes.")),
@@ -123,6 +124,7 @@ async function startServer(port: number): Promise<void> {
         if (line.trim() === "") continue;
         log(line);
         if (isListeningLine(line)) {
+          ready = true;
           clearTimeout(timer);
           resolve();
         }
@@ -139,9 +141,11 @@ async function startServer(port: number): Promise<void> {
       server = undefined;
       if (!stopping) {
         const why = `majhi stopped (${signal ?? `exit ${code}`}).`;
-        log(why);
-        reject(new Error(why));
-        if (window !== undefined && !window.isDestroyed()) void showProblem(why);
+        // Before it was ready, the start's own error page says so; after, the window says it stopped.
+        if (ready) {
+          log(why);
+          void showProblem(why);
+        } else reject(new Error(why));
       }
     });
   });
