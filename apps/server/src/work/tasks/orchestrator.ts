@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import type { Task, TaskId } from "@majhi/shared";
 import { errorMessage } from "../../platform/errors.ts";
-import type { RunManager } from "../../runtime/runs/manager.ts";
 import type { Store } from "../../platform/store/index.ts";
+import type { RunManager } from "../../runtime/runs/manager.ts";
 import type { RoomService } from "../room/service.ts";
 import type { TaskPlanner } from "./planner.ts";
 import { humanWait } from "./planning.ts";

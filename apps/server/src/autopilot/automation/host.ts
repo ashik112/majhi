@@ -1,7 +1,7 @@
 import type { ProjectService } from "../../code/projects/service.ts";
 import { UserError } from "../../platform/errors.ts";
-import type { ProcessManager } from "../../runtime/processes/manager.ts";
 import type { Store } from "../../platform/store/index.ts";
+import type { ProcessManager } from "../../runtime/processes/manager.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import { gateOf } from "../../work/tasks/provenance.ts";
 import type { TaskService } from "../../work/tasks/service.ts";

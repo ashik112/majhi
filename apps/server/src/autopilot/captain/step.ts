@@ -1,6 +1,6 @@
 import { type CommandName, PRIVATE } from "@majhi/shared";
-import type { ConfigService } from "../../platform/config/service.ts";
 import { mentionsName } from "../../messaging/chat/rails.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 import type { Store } from "../../platform/store/index.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import { inputWorkspaces, scopeWorldOf } from "./lane-scope.ts";

@@ -26,9 +26,9 @@ import { logShip } from "../../platform/audit.ts";
 import type { ConfigService } from "../../platform/config/service.ts";
 import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { EventHub } from "../../platform/events/hub.ts";
-import { DEFAULT_IDENTITY } from "../../runtime/runs/checkpoint.ts";
 import type { SecretStore } from "../../platform/secrets/store.ts";
 import type { Store } from "../../platform/store/index.ts";
+import { DEFAULT_IDENTITY } from "../../runtime/runs/checkpoint.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import {
   mergeSubject,

@@ -19,8 +19,8 @@ import {
 import type { ConfigService } from "../../platform/config/service.ts";
 import { UserError } from "../../platform/errors.ts";
 import type { EventHub } from "../../platform/events/hub.ts";
-import { localDay } from "../../spend/usage/ranges.ts";
 import type { Store } from "../../platform/store/index.ts";
+import { localDay } from "../../spend/usage/ranges.ts";
 import { zoneOr } from "../autonomy/service.ts";
 import { type ChorePlaybooks, DefaultChorePlays } from "../playbooks/chore-plays.ts";
 import { createChores, memoryKey } from "./chores.ts";

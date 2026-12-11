@@ -1,7 +1,7 @@
 import type { PermissionAsk } from "@majhi/acp";
 import { CAPTAIN_LANE_BRIEF, CHAT_BRIEF, type RoomItem } from "@majhi/shared";
-import type { ConfigService } from "../../platform/config/service.ts";
 import { DeferredResults } from "../../integrations/connections/deferred.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 import type { Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import type { RunLive } from "./live.ts";

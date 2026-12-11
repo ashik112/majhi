@@ -12,10 +12,10 @@ import {
   suggestConnectionId,
   TOOL_CATALOG,
 } from "@majhi/shared";
-import { auditActor, auditDetail } from "../../platform/audit.ts";
-import { UserError } from "../../platform/errors.ts";
 import type { ConnectionService } from "../../integrations/connections/service.ts";
 import type { ConnectionTester } from "../../integrations/connections/tester.ts";
+import { auditActor, auditDetail } from "../../platform/audit.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { AuditRow } from "../../platform/store/runs.ts";
 import { actorName } from "../../work/tasks/cards.ts";
 import { type Draft, type DraftEntry, fromCommand, fromRegistry, fromSnippet, fromUrl } from "./draft.ts";

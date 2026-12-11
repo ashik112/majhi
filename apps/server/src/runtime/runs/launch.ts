@@ -20,10 +20,6 @@ import type { Decisions } from "../../autopilot/decisions/api.ts";
 import { DECIDE_SERVER_NAME } from "../../autopilot/decisions/service.ts";
 import { lockWorktree, type RepairResult, repairWorktree, samePath } from "../../code/git/worktrees.ts";
 import { combineFacts, type ProjectEnvs } from "../../code/project-env/service.ts";
-import { resolvePath } from "../../platform/config/load.ts";
-import type { ConfigService } from "../../platform/config/service.ts";
-import { UserError } from "../../platform/errors.ts";
-import { isDirectory } from "../../platform/fs.ts";
 import {
   type PreparedRun,
   prepareRunConnections,
@@ -31,6 +27,10 @@ import {
   type RunFilesDeps,
   removeRunFiles,
 } from "../../integrations/connections/run-files.ts";
+import { resolvePath } from "../../platform/config/load.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { UserError } from "../../platform/errors.ts";
+import { isDirectory } from "../../platform/fs.ts";
 import type { AcpRuntime } from "../../platform/runtime.ts";
 import type { SecretStore } from "../../platform/secrets/store.ts";
 import type { Store } from "../../platform/store/index.ts";

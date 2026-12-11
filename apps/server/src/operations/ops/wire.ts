@@ -10,10 +10,10 @@ import type {
 import { OWNER } from "@majhi/shared";
 import type Database from "better-sqlite3";
 import type { FindingsService } from "../../autopilot/findings/service.ts";
-import { errorMessage } from "../../platform/errors.ts";
 import type { ConnectionTester } from "../../integrations/connections/tester.ts";
 import { inQuietHours } from "../../messaging/notify/attention.ts";
 import type { Notifier } from "../../messaging/notify/service.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { type ConnInfo, Unavailable, type WatchPorts } from "./anything/checks.ts";
 import { WatchEngine } from "./anything/engine.ts";
 import type { WatchHost } from "./anything/host.ts";

@@ -72,7 +72,6 @@ import {
   taskNameOf,
   WORKERS_MAX,
 } from "@majhi/shared";
-import { auditActor, auditDetail, logShip } from "../../platform/audit.ts";
 import { accountsOf } from "../../autopilot/autonomy/spend.ts";
 import type { Decisions } from "../../autopilot/decisions/api.ts";
 import { repoDiff } from "../../code/git/diff.ts";
@@ -98,16 +97,18 @@ import {
 import { mrRemoteName } from "../../code/mrs/remote.ts";
 import { orgKeys } from "../../code/orgs/keys.ts";
 import type { ProjectInfo, ProjectService } from "../../code/projects/service.ts";
-import { connectionScopes } from "../../platform/config/sections.ts";
-import type { ConfigService } from "../../platform/config/service.ts";
-import { errorMessage, UserError } from "../../platform/errors.ts";
-import type { EventHub } from "../../platform/events/hub.ts";
-import { isBelow, isDirectory, writeFileAtomic } from "../../platform/fs.ts";
 import { runConnections } from "../../integrations/connections/access.ts";
 import { useLine } from "../../integrations/connections/plan.ts";
 import type { MemoryService } from "../../knowledge/memory/service.ts";
 import type { TaskScopes } from "../../knowledge/memory/wiring.ts";
 import { pendingNotices, type Subject } from "../../messaging/notify/attention.ts";
+import { auditActor, auditDetail, logShip } from "../../platform/audit.ts";
+import { connectionScopes } from "../../platform/config/sections.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
+import type { EventHub } from "../../platform/events/hub.ts";
+import { isBelow, isDirectory, writeFileAtomic } from "../../platform/fs.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { ProcessManager } from "../../runtime/processes/manager.ts";
 import { endItemId, supersededBy } from "../../runtime/processes/notices.ts";
 import { attributionOf } from "../../runtime/runs/attribution.ts";
@@ -116,7 +117,6 @@ import type { RunManager } from "../../runtime/runs/manager.ts";
 import type { TerminalManager } from "../../runtime/terminal/manager.ts";
 import { taskTerminalKey } from "../../runtime/terminal/task-terminal.ts";
 import type { UsageRepo } from "../../spend/usage/repo.ts";
-import type { Store } from "../../platform/store/index.ts";
 import type { AccountService } from "../../team/accounts/service.ts";
 import { isBossChat } from "../../team/admin/boss.ts";
 import type { AgentStore } from "../../team/agents/store.ts";

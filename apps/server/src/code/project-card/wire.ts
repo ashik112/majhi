@@ -1,7 +1,6 @@
 import type { ReadinessItem } from "@majhi/shared";
 import { BRIEF_SECTIONS, type ProjectCard } from "@majhi/shared";
 import { z } from "zod";
-import { UserError } from "../../platform/errors.ts";
 import { parseBrief } from "../../knowledge/memory/brief-doc.ts";
 import {
   type Housekeeper,
@@ -10,6 +9,7 @@ import {
   parseJson,
 } from "../../knowledge/memory/housekeeper.ts";
 import type { MemoryService } from "../../knowledge/memory/service.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { Store } from "../../platform/store/index.ts";
 import { git } from "../git/git.ts";
 import type { ProjectService } from "../projects/service.ts";

@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { ConfigHistory } from "../../platform/config/history.ts";
 import type { ServerEnv } from "../../env.ts";
-import { errorMessage } from "../../platform/errors.ts";
 import { MEMORY_MIGRATIONS } from "../../knowledge/memory/migrations.ts";
+import { ConfigHistory } from "../../platform/config/history.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { SecretStore } from "../../platform/secrets/store.ts";
 import { MIGRATIONS } from "../../platform/store/migrations.ts";
 import { newestMigration } from "./archive.ts";

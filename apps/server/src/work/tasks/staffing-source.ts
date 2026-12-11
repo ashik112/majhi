@@ -10,8 +10,8 @@ import {
 } from "@majhi/shared";
 import { readDecisionSettings } from "../../autopilot/decisions/settings.ts";
 import type { ConfigService } from "../../platform/config/service.ts";
-import { readPrices } from "../../spend/usage/prices.ts";
 import type { Store } from "../../platform/store/index.ts";
+import { readPrices } from "../../spend/usage/prices.ts";
 import type { AccountService } from "../../team/accounts/service.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import type { SkillStore } from "../../team/skills/store.ts";
