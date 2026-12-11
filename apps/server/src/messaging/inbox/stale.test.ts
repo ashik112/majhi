@@ -76,17 +76,17 @@ function db(): Database.Database {
 describe("a card that waits for nobody", () => {
   it("leaves Needs you when the task it is about is done or removed, and its item is closed with a line", async () => {
     const items: RoomItem[] = [
-      push("ACM-LANE", "ACM-6"),
-      push("ACM-LANE", "ACM-7"),
-      push("ACM-LANE", "ACM-8", "tasks.reopen"),
-      push("ACM-LANE", "ACM-9"),
+      push("ACM-100", "ACM-6"),
+      push("ACM-100", "ACM-7"),
+      push("ACM-100", "ACM-8", "tasks.reopen"),
+      push("ACM-100", "ACM-9"),
     ];
     const { inbox, posted, forgotten } = world(
-      { "ACM-LANE": "running", "ACM-6": "done", "ACM-7": "review", "ACM-8": "done" },
+      { "ACM-100": "running", "ACM-6": "done", "ACM-7": "review", "ACM-8": "done" },
       items,
     );
     const shown = (await inbox.list()).map((d) => d.id);
-    expect(shown).toEqual(["room:ACM-LANE:ap-ACM-7", "room:ACM-LANE:ap-ACM-8"]);
+    expect(shown).toEqual(["room:ACM-100:ap-ACM-7", "room:ACM-100:ap-ACM-8"]);
     const closed = posted.filter((p) => p.payload.state !== undefined);
     expect(closed.map((p) => [p.id, p.payload.state, p.payload.result])).toEqual([
       ["ap-ACM-6", "rejected", "ACM-6 is done, so this has nothing left to decide."],
@@ -101,13 +101,13 @@ describe("a card that waits for nobody", () => {
   });
 
   it("closes an approval whose secret a restart lost, instead of failing on every click", async () => {
-    const items: RoomItem[] = [push("ACM-LANE", "ACM-6"), push("ACM-LANE", "ACM-7")];
+    const items: RoomItem[] = [push("ACM-100", "ACM-6"), push("ACM-100", "ACM-7")];
     const { inbox, posted, forgotten } = world(
-      { "ACM-LANE": "running", "ACM-6": "review", "ACM-7": "review" },
+      { "ACM-100": "running", "ACM-6": "review", "ACM-7": "review" },
       items,
       ["ap-ACM-6"],
     );
-    expect((await inbox.list()).map((d) => d.id)).toEqual(["room:ACM-LANE:ap-ACM-7"]);
+    expect((await inbox.list()).map((d) => d.id)).toEqual(["room:ACM-100:ap-ACM-7"]);
     expect(posted.find((p) => p.id === "ap-ACM-6")?.payload).toMatchObject({ state: "rejected" });
     expect(forgotten).toEqual(["ap-ACM-6"]);
   });

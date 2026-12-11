@@ -14,6 +14,7 @@ import {
   type Draft as OutboundDraft,
   type OwnerDecision,
   type OwnerDecisionKind,
+  OwnerDecisionSchema,
   permissionOptionLabel,
   plainAuthorityText,
   publishDecisionId,
@@ -657,5 +658,31 @@ export function buildDecisions(src: DecisionSources): OwnerDecision[] {
   }
 
   out.push(...(src.extras ?? []));
-  return out.sort(compareDecisions);
+  return out.flatMap(fitDecision).sort(compareDecisions);
+}
+
+/** Cuts text to `max` characters, with "..." when it was longer. */
+function clip(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 3).trimEnd()}...`;
+}
+
+/**
+ * A decision as the list may send it. Its text comes from agents and builders and can be any length, but the list
+ * is checked as a whole: one sentence too long once failed the whole list, and Needs you showed nothing while
+ * dozens of cards waited. So every text is fitted to its limit here, and a decision that still does not fit is
+ * left out and logged, never the list.
+ */
+export function fitDecision(decision: OwnerDecision): OwnerDecision[] {
+  const fitted: OwnerDecision = {
+    ...decision,
+    title: clip(decision.title.trim() === "" ? "Needs your answer" : decision.title, 300),
+    ...(decision.sentence === undefined ? {} : { sentence: clip(decision.sentence, 500) }),
+    ...(decision.blocked === undefined ? {} : { blocked: clip(decision.blocked, 300) }),
+  };
+  const checked = OwnerDecisionSchema.safeParse(fitted);
+  if (checked.success) return [fitted];
+  console.error(
+    `Left decision ${decision.id} out of Needs you: ${checked.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`,
+  );
+  return [];
 }

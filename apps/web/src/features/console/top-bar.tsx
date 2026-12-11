@@ -127,7 +127,7 @@ function Places() {
 
 /** The bar above every screen: places, workspace filter, what needs the owner, search, Settings. */
 export function TopBar({ onSearch }: { onSearch: () => void }) {
-  const { counts } = useConsole();
+  const { counts, needsError } = useConsole();
   const lost = useFeedLost();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const inSettings = isSettingsPath(path);
@@ -158,10 +158,10 @@ export function TopBar({ onSearch }: { onSearch: () => void }) {
         <Link
           to="/"
           search={{ pane: "needs" }}
-          className={counts.needYou > 0 ? "cs-on" : undefined}
-          title="Open Needs you"
+          className={counts.needYou > 0 || needsError !== undefined ? "cs-on" : undefined}
+          title={needsError === undefined ? "Open Needs you" : `Could not read what needs you: ${needsError}`}
         >
-          <b>{counts.needYou}</b>need you
+          <b>{needsError === undefined ? counts.needYou : "?"}</b>need you
         </Link>
       </div>
       <AutonomousSwitch />

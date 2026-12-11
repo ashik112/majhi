@@ -323,6 +323,8 @@ export function NeedsPane(props: {
   focus: boolean;
   total: number;
   loading: boolean;
+  /** Why the list could not be read: shown instead of "All clear". */
+  error: string | undefined;
   now: number;
   hues: ReadonlyMap<string, number>;
   offline: boolean;
@@ -371,7 +373,17 @@ export function NeedsPane(props: {
         </div>
       </div>
       <div className="cs-rule" />
-      {items.length === 0 ? (
+      {props.error !== undefined ? (
+        <div className="cs-scroll">
+          <div className="cs-empty" role="alert">
+            <b>
+              <ConsoleLamp state="needs" />
+              Could not read what needs you
+            </b>
+            {props.error} majhi tries again every minute.
+          </div>
+        </div>
+      ) : items.length === 0 ? (
         <div className="cs-scroll" aria-busy={props.loading}>
           {!props.loading && (
             <div className="cs-empty">
