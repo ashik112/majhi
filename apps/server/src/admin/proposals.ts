@@ -11,7 +11,7 @@ import {
   SetEnvironmentsInputSchema,
 } from "@majhi/shared";
 import { mergePatch } from "../autonomy/configure.ts";
-import { environmentsProblem } from "../deploy/rails.ts";
+import { environmentsProblem } from "../operations/deploy/rails.ts";
 
 /**
  * What the captain proposes instead of doing (it may never widen its own power): the plain diff the owner

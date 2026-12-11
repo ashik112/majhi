@@ -9,7 +9,7 @@ import { UserError } from "./errors.ts";
 import { topicsFor } from "./events/hub.ts";
 import { createApp } from "./http/app.ts";
 import { readBuildId } from "./http/build-id.ts";
-import { eventLoopLag, LIMITS, SelfChecks, startSelfWatch } from "./ops/self.ts";
+import { eventLoopLag, LIMITS, SelfChecks, startSelfWatch } from "./operations/ops/self.ts";
 import { RepoScanner } from "./scan/scanner.ts";
 import { createServices, type ServiceOptions, type Services } from "./services.ts";
 import { attachSockets, type UpgradeSource } from "./sockets.ts";

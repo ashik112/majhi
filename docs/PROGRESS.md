@@ -3192,7 +3192,7 @@ What works:
 - Registration: when a project's card is written and when `case_deploy` finds no environment; saved through `setEnvironments`; said once with file:line; an environment the owner removed is not saved again (`deploy_dismissed`); the captain cannot write a recipe.
 - Case: `majhi_case_deploy { case, branch, env?, answers? }` picks the environment (named, named in the case, or one card), the parts a change touches from its files, one card for what it cannot fill, a line per run with its link and result, and the rollback's link.
 
-How to try it: `pnpm exec vitest run apps/server/src/deploy/discover.test.ts apps/server/src/cases/deploy.test.ts apps/server/src/cases/replay.test.ts`. The fake GitHub (`deploy/testing/fake-hosts.ts`) and the sample `acme-shop` CI files (`deploy/testing/acme-shop.ts`) stand in for a real host. No walk was done and no real workflow was dispatched.
+How to try it: `pnpm exec vitest run apps/server/src/operations/deploy/discover.test.ts apps/server/src/operations/cases/deploy.test.ts apps/server/src/operations/cases/replay.test.ts`. The fake GitHub (`deploy/testing/fake-hosts.ts`) and the sample `acme-shop` CI files (`deploy/testing/acme-shop.ts`) stand in for a real host. No walk was done and no real workflow was dispatched.
 
 Added after the owner checked the real repo: a build with a version input has its version picked by majhi (next patch, once more on a failed build), and what an environment runs is read from the image of its running containers over its ssh connection when the CI cannot say (an ambiguous host asks once and the answer is kept on the recipe). Known, decided in DECISIONS: GitHub does not return the inputs of a dispatched run, so the version an environment runs now is read from the record, then from the run's title when the release workflow's `run-name` holds its inputs, then asked once. A deploy that a ship rule starts (not a case) on a recipe environment whose live version cannot be read starts nothing, fails with a deploy incident and tells the owner, rather than asking with a card. Only the owner can check on the real repo that the release workflow's `run-name` carries the target and the version, and that a real dispatch of build, release and rollback goes through.
 
@@ -3259,12 +3259,12 @@ node_modules/.bin/vitest run \
   apps/server/src/runs/permission-recovery.test.ts \
   apps/server/src/runs/captain-card.test.ts \
   apps/server/src/runs/resume.test.ts \
-  apps/server/src/deploy/stability.test.ts \
-  apps/server/src/deploy/service.test.ts \
-  apps/server/src/deploy/blocked.test.ts \
-  apps/server/src/deploy/discover.test.ts \
-  apps/server/src/deploy/sync.test.ts \
-  apps/server/src/cases/task-deploy.test.ts \
+  apps/server/src/operations/deploy/stability.test.ts \
+  apps/server/src/operations/deploy/service.test.ts \
+  apps/server/src/operations/deploy/blocked.test.ts \
+  apps/server/src/operations/deploy/discover.test.ts \
+  apps/server/src/operations/deploy/sync.test.ts \
+  apps/server/src/operations/cases/task-deploy.test.ts \
   apps/server/src/store/store.test.ts \
   apps/server/src/system/health/checks.test.ts \
   apps/server/src/runner/setup.test.ts \

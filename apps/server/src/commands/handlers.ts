@@ -34,11 +34,8 @@ import { briefHandlers } from "../brief/handlers.ts";
 import { captainHandlers } from "../captain/handlers.ts";
 import { answerOnce } from "../captain/keys.ts";
 import { isRootChat } from "../captain/tell.ts";
-import { caseHandlers } from "../cases/handlers.ts";
 import { resolvePath } from "../config/load.ts";
 import type { ConfigService } from "../config/service.ts";
-import { stepLine } from "../deploy/blocked.ts";
-import { environmentsProblem } from "../deploy/rails.ts";
 import { errorMessage, UserError } from "../errors.ts";
 import { findingsHandlers } from "../findings/handlers.ts";
 import { isDirectory } from "../fs.ts";
@@ -57,8 +54,11 @@ import { conversationsHandlers } from "../messaging/conversations/handlers.ts";
 import { inboxHandlers } from "../messaging/inbox/handlers.ts";
 import { noticesHandlers } from "../messaging/notices/handlers.ts";
 import { hostNameOf, repoSlug, rewriteRemoteUrl } from "../mrs/remote.ts";
-import { TriggerAlias, triggerHandlers } from "../ops/anything/triggers.ts";
-import { opsHandlers } from "../ops/handlers.ts";
+import { caseHandlers } from "../operations/cases/handlers.ts";
+import { stepLine } from "../operations/deploy/blocked.ts";
+import { environmentsProblem } from "../operations/deploy/rails.ts";
+import { TriggerAlias, triggerHandlers } from "../operations/ops/anything/triggers.ts";
+import { opsHandlers } from "../operations/ops/handlers.ts";
 import {
   checkSavedLogin,
   checkToken,

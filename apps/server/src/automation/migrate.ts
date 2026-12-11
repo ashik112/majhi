@@ -9,7 +9,7 @@ import {
   WatchSpecSchema,
 } from "@majhi/shared";
 import type Database from "better-sqlite3";
-import { type WatchState, WatchStateSchema } from "../ops/anything/repo.ts";
+import { type WatchState, WatchStateSchema } from "../operations/ops/anything/repo.ts";
 
 /**
  * Automations were folded into Playbooks and Watch. This copies what was there, once:

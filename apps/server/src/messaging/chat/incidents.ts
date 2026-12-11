@@ -19,8 +19,8 @@ import {
 import { z } from "zod";
 import { UserError } from "../../errors.ts";
 import type { FindingsService } from "../../findings/service.ts";
-import type { IncidentEngine } from "../../incident/engine.ts";
-import { earliest, type IncidentFacts, type IncidentRead as Read } from "../../incident/facts.ts";
+import type { IncidentEngine } from "../../operations/incident/engine.ts";
+import { earliest, type IncidentFacts, type IncidentRead as Read } from "../../operations/incident/facts.ts";
 import type { OutboundGate } from "../../playbooks/outbound.ts";
 import type { RoomService } from "../../room/service.ts";
 import type { RoomRow } from "../../store/client.ts";

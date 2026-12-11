@@ -11,7 +11,7 @@ import {
 } from "@majhi/shared";
 import { z } from "zod";
 import { UserError } from "../errors.ts";
-import { publicHostProblem } from "../ops/anything/checks.ts";
+import { publicHostProblem } from "../operations/ops/anything/checks.ts";
 import { extractZip } from "../skills/zip.ts";
 import { unpackTo } from "../system/backup/tar.ts";
 
