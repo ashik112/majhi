@@ -19,7 +19,7 @@ import type { OutboundGate, OutboundTransport } from "../../autopilot/playbooks/
 import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { RoomRow } from "../../platform/store/client.ts";
 import type { Store } from "../../platform/store/index.ts";
-import type { RoomService } from "../../work/room/service.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 import { ChatSendError } from "./adapter.ts";
 import { type People, parseBody, renderPlain } from "./format.ts";
 import type { ChatHistory } from "./history.ts";

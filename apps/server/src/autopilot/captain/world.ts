@@ -25,7 +25,7 @@ import type { AccountService } from "../../team/accounts/service.ts";
 import type { AdminService } from "../../team/admin/service.ts";
 import { shipReadiness } from "../../work/handoff/ready.ts";
 import type { HandoffService } from "../../work/handoff/service.ts";
-import type { RoomService } from "../../work/room/service.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 import type { IdleWatch } from "../../work/rooms/idle-watch.ts";
 import { captainAnsweredLine } from "../../work/tasks/cards.ts";
 import type { CleanupService } from "../../work/tasks/cleanup.ts";

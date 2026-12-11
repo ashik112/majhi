@@ -7,11 +7,11 @@ import {
   textValue,
 } from "@majhi/shared";
 import type { CommandContext, CommandHandlers } from "../../app/commands/handlers.ts";
-import type { GitConnect } from "../../code/git-connect/wire.ts";
+import type { GitConnect } from "../../code/git-hosts/connect/wire.ts";
 import { UserError } from "../../platform/errors.ts";
 import type { SecretService } from "../../platform/secrets/service.ts";
-import type { McpUrlService } from "../connect/mcp-url.ts";
-import type { ConnectService } from "../connect/service.ts";
+import type { McpUrlService } from "./connect/mcp-url.ts";
+import type { ConnectService } from "./connect/service.ts";
 import type { GitLink } from "./git-link.ts";
 import type { ConnectionService } from "./service.ts";
 import type { ConnectionTester } from "./tester.ts";

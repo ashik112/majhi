@@ -10,7 +10,7 @@ import {
 } from "@majhi/shared";
 import { UserError } from "../../platform/errors.ts";
 import type { Store } from "../../platform/store/index.ts";
-import type { RoomService } from "../../work/room/service.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 
 export interface ContactsDeps {
   store: Store;

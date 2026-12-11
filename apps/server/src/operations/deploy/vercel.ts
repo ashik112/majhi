@@ -1,5 +1,5 @@
 import type { DeployRunStep } from "@majhi/shared";
-import { call, HostUnreachable, str } from "../../code/git-connect/http.ts";
+import { call, HostUnreachable, str } from "../../code/git-hosts/connect/http.ts";
 import {
   type DeployContext,
   DeployProblem,

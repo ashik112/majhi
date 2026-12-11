@@ -19,7 +19,7 @@ import {
   sshTargetArgs,
   textValue,
 } from "@majhi/shared";
-import type { GitCheck } from "../../code/git-connect/check.ts";
+import type { GitCheck } from "../../code/git-hosts/connect/check.ts";
 import { sshConfigHosts } from "../../code/scan/sshConfig.ts";
 import { type ChatProbe, ChatSendError } from "../../messaging/chat/adapter.ts";
 import { SlackError } from "../../messaging/chat/slack/api.ts";

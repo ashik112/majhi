@@ -7,7 +7,7 @@ import {
 } from "@majhi/shared";
 import type { DeployHeld, DeployNext, DeployPorts } from "../../autopilot/captain/ports.ts";
 import { git } from "../../code/git/git.ts";
-import type { Fetch } from "../../code/git-connect/http.ts";
+import type { Fetch } from "../../code/git-hosts/connect/http.ts";
 import { remoteUrl } from "../../code/mrs/push.ts";
 import { mrHostOf, mrRemoteName, realHostOf, repoSlug } from "../../code/mrs/remote.ts";
 import type { ProjectInfo, ProjectService } from "../../code/projects/service.ts";

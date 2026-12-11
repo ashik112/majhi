@@ -29,7 +29,7 @@ import type { EventHub } from "../../platform/events/hub.ts";
 import type { SecretStore } from "../../platform/secrets/store.ts";
 import type { Store } from "../../platform/store/index.ts";
 import { DEFAULT_IDENTITY } from "../../runtime/runs/checkpoint.ts";
-import type { RoomService } from "../../work/room/service.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 import {
   mergeSubject,
   readRepoStyle,

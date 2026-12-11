@@ -9,7 +9,7 @@ import {
 } from "@majhi/shared";
 import { OutboundGate } from "../../../autopilot/playbooks/outbound.ts";
 import { Store } from "../../../platform/store/index.ts";
-import { RoomService } from "../../../work/room/service.ts";
+import { RoomService } from "../../../work/rooms/feed/service.ts";
 import type { ChatConnection, ChatMessage } from "../adapter.ts";
 import { Contacts } from "../contacts.ts";
 import { renderPlain } from "../format.ts";

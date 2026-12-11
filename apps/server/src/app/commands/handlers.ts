@@ -35,8 +35,6 @@ import { isRootChat } from "../../autopilot/captain/tell.ts";
 import { findingsHandlers } from "../../autopilot/findings/handlers.ts";
 import { playbookHandlers } from "../../autopilot/playbooks/handlers.ts";
 import { bitbucketKeyFingerprints, fingerprintOfPublicKey, type KeyOwner } from "../../code/git/keyOwners.ts";
-import { gitConnectHandlers } from "../../code/git-connect/handlers.ts";
-import { hostNameOf, repoSlug, rewriteRemoteUrl } from "../../code/mrs/remote.ts";
 import {
   checkSavedLogin,
   checkToken,
@@ -46,14 +44,16 @@ import {
   setGitAccount,
   tokenRequest,
   useSavedLogin,
-} from "../../code/orgs/gitAccount.ts";
-import { type AdoptDeps, useGitLogin } from "../../code/orgs/gitLogin.ts";
-import { CheckCache, gitStatus } from "../../code/orgs/gitStatus.ts";
+} from "../../code/git-hosts/accounts/gitAccount.ts";
+import { type AdoptDeps, useGitLogin } from "../../code/git-hosts/accounts/gitLogin.ts";
+import { CheckCache, gitStatus } from "../../code/git-hosts/accounts/gitStatus.ts";
+import { gitConnectHandlers } from "../../code/git-hosts/connect/handlers.ts";
+import { hostNameOf, repoSlug, rewriteRemoteUrl } from "../../code/mrs/remote.ts";
 import { readGitMeta } from "../../code/scan/gitMeta.ts";
 import { classifyHost } from "../../code/scan/remote.ts";
 import type { RepoScanner } from "../../code/scan/scanner.ts";
 import { sshConfigHosts } from "../../code/scan/sshConfig.ts";
-import { connectHandlers } from "../../integrations/connect/handlers.ts";
+import { connectHandlers } from "../../integrations/connections/connect/handlers.ts";
 import { connectionHandlers } from "../../integrations/connections/handlers.ts";
 import { redactSecrets } from "../../integrations/connections/redact.ts";
 import { taskSecrets } from "../../integrations/connections/run-files.ts";
@@ -65,7 +65,7 @@ import { chatHandlers } from "../../messaging/chat/handlers.ts";
 import { incidentHandlers } from "../../messaging/chat/incident-handlers.ts";
 import { conversationsHandlers } from "../../messaging/conversations/handlers.ts";
 import { inboxHandlers } from "../../messaging/inbox/handlers.ts";
-import { noticesHandlers } from "../../messaging/notices/handlers.ts";
+import { noticesHandlers } from "../../messaging/notifications/bell/handlers.ts";
 import { caseHandlers } from "../../operations/cases/handlers.ts";
 import { stepLine } from "../../operations/deploy/blocked.ts";
 import { environmentsProblem } from "../../operations/deploy/rails.ts";

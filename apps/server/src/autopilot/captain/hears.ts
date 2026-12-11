@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { PRIVATE, type RoomItem, type Task, type TaskId } from "@majhi/shared";
-import type { RoomService } from "../../work/room/service.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 import type { Lanes } from "./lanes.ts";
 
 export interface HearsDeps {

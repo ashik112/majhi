@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { GitAcceptedKey, GitHostLogins, GitLogin } from "@majhi/shared";
 import { z } from "zod";
-import type { Probe } from "../orgs/gitAccount.ts";
+import type { Probe } from "../git-hosts/accounts/gitAccount.ts";
 
 /**
  * One account of a host and the SHA256 fingerprints of the SSH keys registered on it.

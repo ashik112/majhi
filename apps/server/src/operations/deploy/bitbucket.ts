@@ -1,7 +1,7 @@
 import type { DeployRunStep } from "@majhi/shared";
 import { z } from "zod";
-import { call, HostUnreachable } from "../../code/git-connect/http.ts";
-import { bitbucketAuth } from "../../code/git-connect/oauth.ts";
+import { call, HostUnreachable } from "../../code/git-hosts/connect/http.ts";
+import { bitbucketAuth } from "../../code/git-hosts/connect/oauth.ts";
 import {
   type DeployContext,
   DeployProblem,

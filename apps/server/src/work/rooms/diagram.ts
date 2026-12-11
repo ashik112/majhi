@@ -1,6 +1,6 @@
 import type { DiagramSpec, TaskId } from "@majhi/shared";
-import type { RoomService } from "../room/service.ts";
 import type { ToolCaller } from "./access.ts";
+import type { RoomService } from "./feed/service.ts";
 
 /** What an agent's diagram tools do: post one typed room item. The spec was checked by the tool's schema. */
 

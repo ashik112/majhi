@@ -22,7 +22,7 @@ import {
   taskNameOf,
 } from "@majhi/shared";
 import { errorMessage, UserError } from "../../platform/errors.ts";
-import type { Subject } from "../notify/attention.ts";
+import type { Subject } from "../notifications/alerts/attention.ts";
 import { buildDecisions, type DecisionSources, FIX_CHECKS_TEXT, type Recommendation } from "./build.ts";
 import { HeldAnswers } from "./held.ts";
 

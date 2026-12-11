@@ -3,7 +3,7 @@ import { PLAN_STEPS_MAX, STEP_SEND_BACKS_MAX, type Task, type TaskId, type TeamP
 import { UserError } from "../../platform/errors.ts";
 import type { Store } from "../../platform/store/index.ts";
 import type { RunManager } from "../../runtime/runs/manager.ts";
-import type { RoomService } from "../room/service.ts";
+import type { RoomService } from "../rooms/feed/service.ts";
 import {
   allDown,
   begin,

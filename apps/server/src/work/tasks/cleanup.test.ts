@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventHub } from "../../platform/events/hub.ts";
 import { Store } from "../../platform/store/index.ts";
 import { git, makeRepo, tempDir } from "../../testing/fixtures.ts";
-import { RoomService } from "../room/service.ts";
+import { RoomService } from "../rooms/feed/service.ts";
 import { CleanupService } from "./cleanup.ts";
 
 const NOW = new Date("2026-09-30T12:00:00.000Z");

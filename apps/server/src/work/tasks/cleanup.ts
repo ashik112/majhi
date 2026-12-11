@@ -14,7 +14,7 @@ import { mrRemoteName } from "../../code/mrs/remote.ts";
 import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { EventHub } from "../../platform/events/hub.ts";
 import type { Store } from "../../platform/store/index.ts";
-import type { RoomService } from "../room/service.ts";
+import type { RoomService } from "../rooms/feed/service.ts";
 import { dependencyCaches, removeDependencyCache } from "./dependency-caches.ts";
 
 const DAY_MS = 86_400_000;

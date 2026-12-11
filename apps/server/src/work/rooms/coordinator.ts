@@ -12,10 +12,10 @@ import {
 import { UserError } from "../../platform/errors.ts";
 import type { Store } from "../../platform/store/index.ts";
 import { isBossChat } from "../../team/admin/boss.ts";
-import type { RoomService } from "../room/service.ts";
 import type { Crew } from "../tasks/crew-run.ts";
 import type { TaskService } from "../tasks/service.ts";
 import { readChoices } from "./choices.ts";
+import type { RoomService } from "./feed/service.ts";
 import { asksOwner, ownerQuestion } from "./owner-question.ts";
 
 /** read_recent cuts each message to this, in the middle. */

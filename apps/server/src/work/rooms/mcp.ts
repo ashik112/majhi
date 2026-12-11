@@ -46,7 +46,6 @@ import { OWNER_ONLY_INPUTS, toolName } from "../../team/admin/tools.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import { type SkillsMcpDeps, skillsServer } from "../../team/skills/mcp.ts";
 import type { HandoffService } from "../handoff/service.ts";
-import type { RoomService } from "../room/service.ts";
 import { reachFromChat } from "../tasks/chat-link.ts";
 import type { Crew } from "../tasks/crew-run.ts";
 import type { TaskService } from "../tasks/service.ts";
@@ -76,6 +75,7 @@ import {
 } from "./access.ts";
 import type { RoomCoordinator } from "./coordinator.ts";
 import { drawDiagram } from "./diagram.ts";
+import type { RoomService } from "./feed/service.ts";
 
 type Result = { content: { type: "text"; text: string }[]; isError?: boolean };
 const ok = (text: string): Result => ({ content: [{ type: "text", text }] });

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Task, TeamPlan } from "@majhi/shared";
 import type { ConfigService } from "../../platform/config/service.ts";
 import type { Store } from "../../platform/store/index.ts";
-import type { RoomService } from "../../work/room/service.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 import { progressLines } from "../../work/tasks/crew.ts";
 import { attributionOf } from "./attribution.ts";
 import {

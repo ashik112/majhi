@@ -2,8 +2,8 @@ import { caseOf, type RoomItem, type Task, type TaskStatus } from "@majhi/shared
 import { errorMessage } from "../../platform/errors.ts";
 import type { Store } from "../../platform/store/index.ts";
 import { isBossChat } from "../../team/admin/boss.ts";
-import type { RoomService } from "../room/service.ts";
 import { ancestorsOf } from "../tasks/planner.ts";
+import type { RoomService } from "./feed/service.ts";
 
 /** How long after a turn ends the room is looked at: a handoff about to fire is not woken twice. */
 export const IDLE_CHECK_MS = 5_000;

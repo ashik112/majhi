@@ -4,7 +4,7 @@ Branch `feat/deploy-targets`, from main after phase B merged (Deploy staging and
 
 ## Read first
 
-`CLAUDE.md`, `docs/briefs/quality-bar.md`, `docs/design/task-lifecycle.md`, the phase B rows in `docs/DECISIONS.md`, `apps/server/src/code/ship/`, `apps/server/src/integrations/connections/gate.ts` (today a deploy is only an owner-allowed command string), `apps/server/src/code/project-card/scanner.ts` (deploy hints), the wiki facts (`apps/server/src/knowledge/wiki/facts/`, units, compose, workflows), `apps/server/src/operations/ops/` (watch, health), `apps/server/src/autopilot/captain/undo.ts`, the connections for GitHub, GitLab, Vercel and SSH.
+`CLAUDE.md`, `docs/briefs/quality-bar.md`, `docs/design/task-lifecycle.md`, the phase B rows in `docs/DECISIONS.md`, `apps/server/src/code/ship/`, `apps/server/src/integrations/connections/gate.ts` (today a deploy is only an owner-allowed command string), `apps/server/src/code/projects/card/scanner.ts` (deploy hints), the wiki facts (`apps/server/src/knowledge/wiki/facts/`, units, compose, workflows), `apps/server/src/operations/ops/` (watch, health), `apps/server/src/autopilot/captain/undo.ts`, the connections for GitHub, GitLab, Vercel and SSH.
 
 ## Build
 

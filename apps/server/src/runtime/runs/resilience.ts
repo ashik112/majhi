@@ -5,7 +5,7 @@ import type { ConfigService } from "../../platform/config/service.ts";
 import { errorMessage } from "../../platform/errors.ts";
 import type { Store } from "../../platform/store/index.ts";
 import { isBossChat } from "../../team/admin/boss.ts";
-import type { RoomService } from "../../work/room/service.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 import type { RunManager } from "./manager.ts";
 import { NetworkWatch, type Probe } from "./network.ts";
 import { RESUME_GAP_MS, ResumeDrip } from "./resume-drip.ts";

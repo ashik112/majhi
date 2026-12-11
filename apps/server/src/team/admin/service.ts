@@ -41,7 +41,7 @@ import { isRootChat } from "../../autopilot/captain/tell.ts";
 import { FINDINGS_TOOL_COMMANDS } from "../../autopilot/findings/handlers.ts";
 import { PLAYBOOK_TOOL_COMMANDS, playbookLimitRefusal } from "../../autopilot/playbooks/handlers.ts";
 import type { DeferredResults } from "../../integrations/connections/deferred.ts";
-import { isIncidentTask } from "../../operations/incident/engine.ts";
+import { isIncidentTask } from "../../operations/cases/incident/engine.ts";
 import { auditDetail } from "../../platform/audit.ts";
 import type { ChangeRecord, ConfigService } from "../../platform/config/service.ts";
 import { errorMessage, UserError } from "../../platform/errors.ts";
@@ -50,7 +50,7 @@ import type { Store } from "../../platform/store/index.ts";
 import { SandboxLog } from "../../runtime/runs/sandbox-log.ts";
 import { OUTCOMES_TOOL_COMMANDS } from "../../spend/outcomes/handlers.ts";
 import { HANDOFF_TOOL_COMMANDS } from "../../work/handoff/handlers.ts";
-import type { RoomService } from "../../work/room/service.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 import { startingBranches } from "../../work/tasks/brief.ts";
 import type { TaskService } from "../../work/tasks/service.ts";
 import {

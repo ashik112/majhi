@@ -74,7 +74,7 @@ import { summarize } from "../../team/admin/summary.ts";
 import type { AdminCaller } from "../../team/admin/tokens.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import type { SkillStore } from "../../team/skills/store.ts";
-import type { RoomService } from "../../work/room/service.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 import { captainAnsweredLine } from "../../work/tasks/cards.ts";
 import { ancestorsOf } from "../../work/tasks/planner.ts";
 import { likelyPaths } from "../../work/tasks/planning.ts";

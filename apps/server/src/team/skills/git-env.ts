@@ -1,7 +1,7 @@
 import type { OrgConfig } from "@majhi/shared";
-import type { GitTokens } from "../../code/git-connect/tokens.ts";
-import { pushAuthFor } from "../../code/git-connect/wire.ts";
-import { mrKindOf } from "../../code/orgs/gitAccount.ts";
+import { mrKindOf } from "../../code/git-hosts/accounts/gitAccount.ts";
+import type { GitTokens } from "../../code/git-hosts/connect/tokens.ts";
+import { pushAuthFor } from "../../code/git-hosts/connect/wire.ts";
 import { classifyHost } from "../../code/scan/remote.ts";
 
 /** The host a source is fetched from: the URL's, or GitHub for `owner/repo` shorthand. */

@@ -24,7 +24,7 @@ import {
   type TaskId,
 } from "@majhi/shared";
 import type { ClientDraftInfo } from "../chat/replies.ts";
-import { oneLine, PAUSE_TEXT, type Subject } from "../notify/attention.ts";
+import { oneLine, PAUSE_TEXT, type Subject } from "../notifications/alerts/attention.ts";
 
 /** What "Fix with agent" says to the lead of a task whose checks failed. */
 export const FIX_CHECKS_TEXT =

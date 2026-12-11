@@ -94,14 +94,14 @@ import {
   restack,
   WorktreeProblem,
 } from "../../code/git/worktrees.ts";
+import { orgKeys } from "../../code/git-hosts/accounts/keys.ts";
 import { mrRemoteName } from "../../code/mrs/remote.ts";
-import { orgKeys } from "../../code/orgs/keys.ts";
 import type { ProjectInfo, ProjectService } from "../../code/projects/service.ts";
 import { runConnections } from "../../integrations/connections/access.ts";
 import { useLine } from "../../integrations/connections/plan.ts";
 import type { MemoryService } from "../../knowledge/memory/service.ts";
 import type { TaskScopes } from "../../knowledge/memory/wiring.ts";
-import { pendingNotices, type Subject } from "../../messaging/notify/attention.ts";
+import { pendingNotices, type Subject } from "../../messaging/notifications/alerts/attention.ts";
 import { auditActor, auditDetail, logShip } from "../../platform/audit.ts";
 import { connectionScopes } from "../../platform/config/sections.ts";
 import type { ConfigService } from "../../platform/config/service.ts";
@@ -120,8 +120,8 @@ import type { UsageRepo } from "../../spend/usage/repo.ts";
 import type { AccountService } from "../../team/accounts/service.ts";
 import { isBossChat } from "../../team/admin/boss.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
-import { type FileHit, FileIndex } from "../room/files.ts";
-import type { RoomService } from "../room/service.ts";
+import { type FileHit, FileIndex } from "../rooms/feed/files.ts";
+import type { RoomService } from "../rooms/feed/service.ts";
 import {
   type AttachSource,
   openChecked,

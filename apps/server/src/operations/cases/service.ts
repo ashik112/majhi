@@ -23,7 +23,7 @@ import {
 } from "@majhi/shared";
 import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { Store } from "../../platform/store/index.ts";
-import type { RoomService } from "../../work/room/service.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 import { type CaseDeployer, type DeployQuestion, runLines } from "./deploy.ts";
 import {
   badSummary,

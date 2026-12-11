@@ -15,7 +15,7 @@ import type { MrService } from "../../code/mrs/service.ts";
 import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { EventHub } from "../../platform/events/hub.ts";
 import type { Store } from "../../platform/store/index.ts";
-import type { RoomService } from "../room/service.ts";
+import type { RoomService } from "../rooms/feed/service.ts";
 import { actorName } from "./cards.ts";
 import type { TaskService } from "./service.ts";
 import { planTargets, type ShipTargets } from "./ship-plan.ts";

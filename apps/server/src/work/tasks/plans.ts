@@ -3,7 +3,7 @@ import { UserError } from "../../platform/errors.ts";
 import type { Store } from "../../platform/store/index.ts";
 import type { PlanRow } from "../../platform/store/plans.ts";
 import type { UsageRepo } from "../../spend/usage/repo.ts";
-import type { RoomService } from "../room/service.ts";
+import type { RoomService } from "../rooms/feed/service.ts";
 import { agentsText } from "./team-facts.ts";
 
 export interface PlansDeps {

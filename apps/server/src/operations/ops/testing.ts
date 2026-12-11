@@ -3,7 +3,7 @@ import type Database from "better-sqlite3";
 import { vi } from "vitest";
 import { FindingsRepo } from "../../autopilot/findings/repo.ts";
 import { FindingsService } from "../../autopilot/findings/service.ts";
-import type { Notifier } from "../../messaging/notify/service.ts";
+import type { Notifier } from "../../messaging/notifications/alerts/service.ts";
 import { Store } from "../../platform/store/index.ts";
 import type { ConnInfo } from "./anything/checks.ts";
 import type { SecretsPort } from "./phone.ts";

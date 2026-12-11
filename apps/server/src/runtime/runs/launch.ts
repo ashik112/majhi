@@ -19,7 +19,7 @@ import {
 import type { Decisions } from "../../autopilot/decisions/api.ts";
 import { DECIDE_SERVER_NAME } from "../../autopilot/decisions/service.ts";
 import { lockWorktree, type RepairResult, repairWorktree, samePath } from "../../code/git/worktrees.ts";
-import { combineFacts, type ProjectEnvs } from "../../code/project-env/service.ts";
+import { combineFacts, type ProjectEnvs } from "../../code/projects/env/service.ts";
 import {
   type PreparedRun,
   prepareRunConnections,

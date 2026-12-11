@@ -24,7 +24,7 @@ import type {
 import { type CodexHookPayload, type CodexHookVerdict, durationMs } from "@majhi/shared";
 import type { Decisions } from "../../autopilot/decisions/api.ts";
 import { readDecisionSettings } from "../../autopilot/decisions/settings.ts";
-import { type ProjectEnvs, preparingLine } from "../../code/project-env/service.ts";
+import { type ProjectEnvs, preparingLine } from "../../code/projects/env/service.ts";
 import type { DeferredResults } from "../../integrations/connections/deferred.ts";
 import type { GateWrite } from "../../integrations/connections/gate.ts";
 import { type HeldSecret, redactSecrets } from "../../integrations/connections/redact.ts";
@@ -43,8 +43,8 @@ import type { AdminAccess } from "../../team/admin/access.ts";
 import { ADMIN_PREAMBLE, isBossChat } from "../../team/admin/boss.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import { skillUsed } from "../../team/skills/use.ts";
-import type { RoomService } from "../../work/room/service.ts";
 import type { HookBinding, RoomAccess } from "../../work/rooms/access.ts";
+import type { RoomService } from "../../work/rooms/feed/service.ts";
 import { handoffPrompt } from "../../work/rooms/handoff.ts";
 import { WorktreeLocks } from "../../work/rooms/locks.ts";
 import { sectionOf } from "../../work/tasks/brief.ts";

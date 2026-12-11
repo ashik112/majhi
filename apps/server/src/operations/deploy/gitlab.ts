@@ -1,5 +1,5 @@
 import type { DeployRunStep } from "@majhi/shared";
-import { call, HostUnreachable, num, str } from "../../code/git-connect/http.ts";
+import { call, HostUnreachable, num, str } from "../../code/git-hosts/connect/http.ts";
 import { envKeys } from "./git.ts";
 import {
   apiScheme,
