@@ -1,4 +1,4 @@
-import type { AccountView, OrgView, PagePath, TaskSummary } from "@majhi/shared";
+import { type AccountView, type OrgView, type PagePath, PRIVATE, type TaskSummary } from "@majhi/shared";
 
 // Organisations -------------------------------------------------------------
 
@@ -14,9 +14,9 @@ export function isOpen(task: Pick<TaskSummary, "status">): boolean {
   return task.status !== "done";
 }
 
-/** Whether a task shows under the org filter. Tasks without an org show only under All. */
+/** Whether a task shows under the org filter. A task without an org is Private's. */
 export function inOrg(task: Pick<TaskSummary, "org">, org: string | undefined): boolean {
-  return org === undefined || task.org === org;
+  return org === undefined || (task.org ?? PRIVATE) === org;
 }
 
 // Accounts ------------------------------------------------------------------

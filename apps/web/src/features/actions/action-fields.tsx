@@ -1,4 +1,4 @@
-import { type AutomationAction, canWorkIn } from "@majhi/shared";
+import { type AutomationAction, canWorkIn, PRIVATE } from "@majhi/shared";
 import { useMemo } from "react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -140,7 +140,8 @@ export function ActionFields({
     [agents, org],
   );
   const orgTasks = useMemo(
-    () => (tasks ?? []).filter((t) => t.org === org && (t.status !== "done" || t.id === draft.task)),
+    () =>
+      (tasks ?? []).filter((t) => (t.org ?? PRIVATE) === org && (t.status !== "done" || t.id === draft.task)),
     [tasks, org, draft.task],
   );
   const taskSelect = (
