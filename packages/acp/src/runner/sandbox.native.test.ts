@@ -1,12 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { SpawnRequest } from "../spawn.ts";
-import { type SandboxRunnerConfig, sandboxSpawner } from "./sandbox.ts";
+import type { Spawner, SpawnRequest } from "../spawn.ts";
+import { sandboxSpawner } from "./sandbox.ts";
 
-// Real sandbox-runtime on this machine: macOS or Linux, opt-in like the Docker tests.
+// Real sandbox-runtime on this machine: macOS or Linux, opt-in like the Docker tests. The network checks
+// need the internet.
 const enabled = process.env.MAJHI_SANDBOX_TESTS === "1" && process.platform !== "win32";
 
 let root: string;
@@ -15,7 +18,9 @@ let majhiHome: string;
 let repo: string;
 let worktree: string;
 let account: string;
-let cfg: SandboxRunnerConfig;
+let spawner: Spawner;
+let majhi: Server;
+let other: Server;
 const ident = {
   GIT_AUTHOR_NAME: "Acme Bot",
   GIT_AUTHOR_EMAIL: "bot@acme.test",
@@ -24,6 +29,13 @@ const ident = {
 };
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...ident } }).trim();
+
+async function listen(body: string): Promise<Server> {
+  const server = createServer((_req, res) => res.end(body)).listen(0, "127.0.0.1");
+  await new Promise((r) => server.once("listening", r));
+  return server;
+}
+const portOf = (server: Server) => (server.address() as AddressInfo).port;
 
 beforeAll(async () => {
   if (!enabled) return;
@@ -46,18 +58,25 @@ beforeAll(async () => {
   for (const dir of ["hooks", "refs/heads/task", "refs/remotes", "refs/tags"]) {
     await mkdir(join(g, dir), { recursive: true });
   }
-  cfg = {
+  majhi = await listen("MAJHI-MCP");
+  other = await listen("OTHER-LOCAL-SERVICE");
+  spawner = sandboxSpawner({
     majhiHome,
     protectedPaths: [],
-    hidden: [home],
-    readable: [],
-    allowedDomains: [],
-  };
+    hidden: async () => [home],
+    readable: async () => [],
+    server: () => ({ host: "127.0.0.1", port: portOf(majhi) }),
+  });
 });
-afterAll(() => (enabled ? rm(root, { recursive: true, force: true }) : undefined));
+afterAll(async () => {
+  if (!enabled) return;
+  majhi.close();
+  other.close();
+  await rm(root, { recursive: true, force: true });
+});
 
 /** The mounts `repoMounts` and `guardMounts` give an agent's run of ACM-1. */
-function request(script: string): SpawnRequest {
+function request(script: string, extra: Partial<SpawnRequest> = {}): SpawnRequest {
   const g = join(repo, ".git");
   return {
     command: { command: "/bin/sh", args: ["-c", script] },
@@ -76,11 +95,15 @@ function request(script: string): SpawnRequest {
       { path: join(g, "refs", "remotes"), readOnly: true },
       { path: join(g, "refs", "tags"), readOnly: true },
     ],
+    ...extra,
   };
 }
 
-async function run(script: string): Promise<{ code: number | null; out: string }> {
-  const spawned = await sandboxSpawner(cfg)(request(script));
+async function run(
+  script: string,
+  extra: Partial<SpawnRequest> = {},
+): Promise<{ code: number | null; out: string }> {
+  const spawned = await spawner(request(script, extra));
   spawned.child.stdin.end();
   let out = "";
   spawned.child.stdout.on("data", (d) => {
@@ -92,6 +115,10 @@ async function run(script: string): Promise<{ code: number | null; out: string }
   const code = await new Promise<number | null>((r) => spawned.child.on("exit", r));
   return { code, out };
 }
+
+/** Fetches through the sandbox's proxy, loopback included, and prints the body or BLOCKED. */
+const fetchFrom = (url: string) =>
+  `NO_PROXY= no_proxy= NODE_USE_ENV_PROXY=1 '${process.execPath}' -e "fetch('${url}').then(r=>r.text()).then(t=>console.log('GOT', t.slice(0, 40))).catch(e=>console.log('BLOCKED', e.cause?.code ?? e.message))"`;
 
 describe.skipIf(!enabled)("native runner on this machine", () => {
   it("commits on the task's own branch, and nothing else of the repo moves", async () => {
@@ -124,10 +151,17 @@ describe.skipIf(!enabled)("native runner on this machine", () => {
     expect((await run("cat add.js")).code).toBe(0);
   });
 
-  it("reaches no network when nothing is allowed", async () => {
-    const { out } = await run(
-      "curl -s -m 5 --noproxy '' --proxy \"$http_proxy\" https://example.com >/dev/null && echo REACHED || echo BLOCKED",
-    );
-    expect(out).toContain("BLOCKED");
+  it("reaches public hosts and majhi's one port, never another local port or a private address", async () => {
+    expect((await run(fetchFrom("https://example.com"))).out).toContain("GOT");
+    expect((await run(fetchFrom(`http://127.0.0.1:${portOf(majhi)}/mcp`))).out).toContain("GOT MAJHI-MCP");
+    const local = (await run(fetchFrom(`http://127.0.0.1:${portOf(other)}/`))).out;
+    expect(local).not.toContain("OTHER-LOCAL-SERVICE");
+    expect((await run(fetchFrom("http://192.168.1.1/"))).out).toContain("BLOCKED");
+  });
+
+  it("an isolated run reaches nothing, not even majhi", async () => {
+    expect((await run(fetchFrom("https://example.com"), { isolated: true })).out).toContain("BLOCKED");
+    const own = (await run(fetchFrom(`http://127.0.0.1:${portOf(majhi)}/mcp`), { isolated: true })).out;
+    expect(own).not.toContain("MAJHI-MCP");
   });
 });

@@ -15,6 +15,9 @@ import { MountRefused, runMounts } from "./docker.ts";
  * the policy denies the owner's home, every workspace root, majhi's config folder and the protected
  * paths, then lets the run's own mounts and the folders of the agent tools back in. Writes are denied
  * everywhere but the run's writable mounts.
+ *
+ * The network is the runner container's (netguard): the public internet, majhi's own port, and no private,
+ * LAN, VPN, link-local or loopback address. An isolated run has no network.
  */
 export interface SandboxRunnerConfig {
   /** majhi's config folder. Never readable, but for the mounts `runMounts` allows inside it. */
@@ -25,19 +28,48 @@ export interface SandboxRunnerConfig {
   hidden: string[];
   /** Folders every run may read: where the agent CLIs, their adapters and Node are installed. */
   readable: string[];
-  /** Domains every run that has a network may reach: the AI providers. */
-  allowedDomains: string[];
-  /** Where majhi answers on this machine. A run may reach this one local port, and no other. */
-  server?: (() => { host: string; port: number } | undefined) | undefined;
   /** A folder's entries. Tests pass their own. */
   list?: ((dir: string) => string[]) | undefined;
 }
 
-/** The part of sandbox-runtime's config that differs per run. */
+/** The part of sandbox-runtime's config that differs per run. `network` only for an isolated run: none. */
 export interface RunPolicy {
   filesystem: { allowWrite: string[]; denyWrite: string[]; denyRead: string[]; allowRead: string[] };
-  network: { allowedDomains: string[]; deniedDomains: string[] };
+  network?: { allowedDomains: string[]; deniedDomains: string[] };
 }
+
+/**
+ * The private ranges netguard refuses (docker/netguard.mjs) that sandbox-runtime does not refuse on its own.
+ * It already refuses loopback, `0.0.0.0/8`, link-local, this machine's own addresses and IPv4 carried in IPv6.
+ */
+export const PRIVATE_RANGES = ["10.0.0.0/8", "100.64.0.0/10", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"];
+
+/**
+ * Where nothing is allowed by name. sandbox-runtime turns the network off for an empty list, so without
+ * majhi's port the list holds a name that never resolves.
+ */
+const NOWHERE = "majhi.invalid";
+
+/**
+ * The setup every run shares: majhi's own port, the only local address a run reaches (sandbox-runtime exempts
+ * a loopback address from its checks only when it is listed here), and no private range.
+ */
+export function baseConfig(server: { host: string; port: number } | undefined): SandboxRuntimeConfig {
+  return {
+    network: {
+      allowedDomains: server === undefined ? [NOWHERE] : [`${server.host}:${server.port}`],
+      deniedDomains: [],
+      deniedResolvedAddresses: PRIVATE_RANGES,
+    },
+    filesystem: { denyRead: [], allowWrite: [], denyWrite: [] },
+  };
+}
+
+/**
+ * Asked about every host no list decides: any public host is allowed, as in a runner container.
+ * sandbox-runtime refuses an allow list of `*`, and still refuses the private ranges after this answer.
+ */
+export const allowPublicHost = async (): Promise<boolean> => true;
 
 function inside(child: string, parent: string): boolean {
   const rel = relative(parent, child);
@@ -113,7 +145,6 @@ export function runPolicy(req: SpawnRequest, cfg: SandboxRunnerConfig): RunPolic
     }
   }
   const { allowWrite, readOnly } = fileRules(mounts, cfg.list ?? listDir);
-  const server = req.isolated === true ? undefined : cfg.server?.();
   return {
     filesystem: {
       // Writable paths are readable too: sandbox-runtime binds them back over the hidden folders.
@@ -122,13 +153,7 @@ export function runPolicy(req: SpawnRequest, cfg: SandboxRunnerConfig): RunPolic
       denyRead: unique([...cfg.hidden, ...secret]),
       allowRead: unique([...readOnly, ...cfg.readable]),
     },
-    network: {
-      allowedDomains:
-        req.isolated === true
-          ? []
-          : [...cfg.allowedDomains, ...(server === undefined ? [] : [`${server.host}:${server.port}`])],
-      deniedDomains: [],
-    },
+    ...(req.isolated === true ? { network: { allowedDomains: [], deniedDomains: [] } } : {}),
   };
 }
 
@@ -137,7 +162,7 @@ const shellQuote = (arg: string) => `'${arg.replaceAll("'", `'\\''`)}'`;
 
 /** What the spawner needs of sandbox-runtime. Tests pass a fake. */
 export interface SandboxRuntime {
-  initialize(config: SandboxRuntimeConfig): Promise<void>;
+  initialize(config: SandboxRuntimeConfig, ask?: typeof allowPublicHost): Promise<void>;
   wrapWithSandbox(
     command: string,
     binShell?: string,
@@ -145,21 +170,30 @@ export interface SandboxRuntime {
   ): Promise<string>;
 }
 
+/** The spawner's settings: the folders are read again for each run, so a new workspace root is hidden at once. */
+export interface SandboxSpawnerConfig extends Omit<SandboxRunnerConfig, "hidden" | "readable"> {
+  hidden: () => Promise<string[]>;
+  readable: () => Promise<string[]>;
+  /** Where majhi answers on this machine, read once, when the first run starts. */
+  server: () => { host: string; port: number } | undefined;
+}
+
 /**
- * Starts each run in its own sandbox. The sandbox is set up once, with nothing allowed; each run then
- * passes its own policy. macOS and Linux only: on Windows, sandbox-runtime cannot vary the file rules per
- * command yet.
+ * Starts each run in its own sandbox. The sandbox is set up once (`baseConfig`); each run then passes its own
+ * file rules. macOS and Linux only: on Windows, sandbox-runtime cannot vary the file rules per command yet.
  */
-export function sandboxSpawner(cfg: SandboxRunnerConfig, runtime: SandboxRuntime = SandboxManager): Spawner {
+export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntime = SandboxManager): Spawner {
   let ready: Promise<void> | undefined;
   return async (req): Promise<Spawned> => {
     if (process.platform === "win32") {
       throw new Error("The native runner does not run on Windows yet.");
     }
-    const policy = runPolicy(req, cfg);
-    ready ??= runtime.initialize({
-      network: { allowedDomains: [], deniedDomains: [] },
-      filesystem: { denyRead: [], allowWrite: [], denyWrite: [] },
+    const [hidden, readable] = await Promise.all([cfg.hidden(), cfg.readable()]);
+    const policy = runPolicy(req, { ...cfg, hidden, readable });
+    // A failed setup is tried again by the next run.
+    ready ??= runtime.initialize(baseConfig(cfg.server()), allowPublicHost).catch((err: unknown) => {
+      ready = undefined;
+      throw err;
     });
     await ready;
     const line = [req.command.command, ...req.command.args].map(shellQuote).join(" ");

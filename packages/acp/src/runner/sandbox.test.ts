@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SpawnRequest } from "../spawn.ts";
 import { MountRefused } from "./docker.ts";
-import { runPolicy, type SandboxRunnerConfig, sandboxSpawner } from "./sandbox.ts";
+import { baseConfig, runPolicy, type SandboxRunnerConfig, sandboxSpawner } from "./sandbox.ts";
 
 let root: string;
 let home: string;
@@ -43,8 +43,6 @@ beforeEach(async () => {
     protectedPaths: [join(root, "keys", "secrets.key")],
     hidden: [home, join(root, "Clients")],
     readable: [join(home, ".local", "bin")],
-    allowedDomains: ["api.anthropic.com"],
-    server: () => ({ host: "127.0.0.1", port: 7070 }),
   };
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
@@ -144,9 +142,17 @@ describe("native run policy", () => {
     ).toThrow(MountRefused);
   });
 
-  it("reaches the AI providers and majhi's one port; an isolated run reaches nothing", () => {
-    expect(runPolicy(request(), cfg).network.allowedDomains).toEqual(["api.anthropic.com", "127.0.0.1:7070"]);
-    expect(runPolicy(request({ isolated: true }), cfg).network.allowedDomains).toEqual([]);
+  it("shares one network for every run, majhi's one port and no private range; an isolated run has none", () => {
+    expect(runPolicy(request(), cfg).network).toBeUndefined();
+    expect(runPolicy(request({ isolated: true }), cfg).network).toEqual({
+      allowedDomains: [],
+      deniedDomains: [],
+    });
+    const base = baseConfig({ host: "127.0.0.1", port: 7070 }).network;
+    expect(base.allowedDomains).toEqual(["127.0.0.1:7070"]);
+    expect(base.deniedResolvedAddresses).toEqual(expect.arrayContaining(["10.0.0.0/8", "192.168.0.0/16"]));
+    // An empty list would turn the network off for every run.
+    expect(baseConfig(undefined).network.allowedDomains).toEqual(["majhi.invalid"]);
   });
 });
 
@@ -154,14 +160,22 @@ describe("native spawner", () => {
   it.skipIf(process.platform === "win32")(
     "sets the sandbox up once and passes each run its own policy",
     async () => {
-      const calls: { init: number; configs: unknown[]; lines: string[] } = {
+      const calls: { init: number; configs: unknown[]; lines: string[]; asks: boolean[] } = {
         init: 0,
         configs: [],
         lines: [],
+        asks: [],
       };
-      const spawner = sandboxSpawner(cfg, {
-        initialize: async () => {
+      const spawnerCfg = {
+        ...cfg,
+        hidden: async () => cfg.hidden,
+        readable: async () => cfg.readable,
+        server: () => ({ host: "127.0.0.1", port: 7070 }),
+      };
+      const spawner = sandboxSpawner(spawnerCfg, {
+        initialize: async (_config, ask) => {
           calls.init += 1;
+          calls.asks.push((await ask?.()) === true);
         },
         wrapWithSandbox: async (line, _shell, custom) => {
           calls.lines.push(line);
@@ -175,6 +189,8 @@ describe("native spawner", () => {
         await new Promise((r) => run.child.on("exit", r));
       }
       expect(calls.init).toBe(1);
+      // A public host no list names is allowed, as in a runner container.
+      expect(calls.asks).toEqual([true]);
       expect(calls.lines[0]).toBe(`'node' 'adapter.js' 'it'\\''s'`);
       expect(calls.configs[0]).toEqual(runPolicy(req, cfg));
     },

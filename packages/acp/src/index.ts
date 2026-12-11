@@ -151,6 +151,15 @@ export {
   type TtyLaunch,
 } from "./runner/docker.ts";
 export {
+  baseConfig,
+  PRIVATE_RANGES,
+  type RunPolicy,
+  runPolicy,
+  type SandboxRunnerConfig,
+  type SandboxSpawnerConfig,
+  sandboxSpawner,
+} from "./runner/sandbox.ts";
+export {
   type AgentSession,
   type McpServerSpec,
   type MediaBlock,
