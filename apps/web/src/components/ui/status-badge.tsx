@@ -23,11 +23,12 @@ export function StatusBadge({
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border border-line-control bg-raised py-0.5 pr-2.5 pl-2 text-xs whitespace-nowrap",
-        LAMP_TEXT[info.lamp],
+        // Red is for incidents: a status that waits for the owner is the hollow ring beside plain words.
+        info.lamp === "needs" ? "text-fg" : LAMP_TEXT[info.lamp],
         className,
       )}
     >
-      <Lamp state={info.lamp} size={7} />
+      <Lamp state={info.lamp} size={7} ring={info.lamp === "needs"} />
       {info.label}
     </span>
   );
