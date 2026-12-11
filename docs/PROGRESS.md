@@ -3272,3 +3272,20 @@ node_modules/.bin/vitest run \
 ```
 
 Remaining: activate the rebuilt server and runner images, then observe real account and deployment behavior. Production infrastructure and client conversations were not changed during this pass.
+
+## Lighter tasks, 2026-12-11 (branch feat/light-tasks)
+
+Plan: stop tasks from filling the owner's disk with extra databases and dependency folders.
+
+What works:
+- Every open task of a project shares the project's running services and database. One task starts and stops them; the others join its network, read its containers, run `docker compose ps/logs/exec`, and get an instant answer to `docker compose up` of what already runs. A schema change still gets its own `branch_db` copy inside the same server, dropped when the task closes. The network stays while another task of the project is open.
+- The `service_start` tool tells agents to use the project's running database and never start a second copy.
+- A new task worktree starts with the checkout's `node_modules` or `vendor` cloned copy-on-write (APFS on macOS, reflink on Linux) when the manifest and lock files match and the install finished. Windows and other file systems skip it.
+
+Dropped: per-task compose stacks were never the cause (there is one stack per project). Freeing dependency folders when a task closes already exists: the captain's cleanup chore frees them after `cleanup.caches_after_days` (default 1) and leaves dirty worktrees alone.
+
+Try it: open two tasks of one project with a compose file, run `docker compose up -d` from the first, then from the second: it answers that the services already run.
+
+Tests: `containers/environment.test.ts` (two tasks share one stack), `git/warm-deps.test.ts`.
+
+Known: the second task may not start or stop the shared services; it asks the task that holds them. Copy-on-write needs APFS or a reflink file system (btrfs, XFS); on others the folder is installed as before.
