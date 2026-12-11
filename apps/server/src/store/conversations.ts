@@ -9,7 +9,7 @@ import {
   mentionName,
 } from "@majhi/shared";
 import { sql } from "drizzle-orm";
-import { parseBody, renderPlain } from "../chat/format.ts";
+import { parseBody, renderPlain } from "../messaging/chat/format.ts";
 import type { Db } from "./db.ts";
 import { storedMentions } from "./mentions.ts";
 

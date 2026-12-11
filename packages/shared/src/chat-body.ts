@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * The one neutral body of everything majhi writes to a client chat: paragraphs with bold, italic, code, links and
  * mentions, code blocks and lists. The captain writes a small Markdown subset; it is parsed once into this
- * (`apps/server/src/chat/format.ts`) and each chat app renders it in its own markup. A mention names a contact by
+ * (`apps/server/src/messaging/chat/format.ts`) and each chat app renders it in its own markup. A mention names a contact by
  * id, so each app can show the person the way it knows them.
  */
 

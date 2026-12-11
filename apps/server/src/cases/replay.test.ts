@@ -2,10 +2,10 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { ChatEnvelope, DeployRunStep, OwnerDecision, RoomItem, TaskSummary } from "@majhi/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CONN, envelope } from "../chat/testing/world.ts";
 import type { RemoteRunFn } from "../connections/remote.ts";
 import { discoverEnvironments } from "../deploy/discover.ts";
 import { acmeShopCi } from "../deploy/testing/acme-shop.ts";
+import { CONN, envelope } from "../messaging/chat/testing/world.ts";
 import { type BossWorld, bossWorld } from "../testing/boss.ts";
 import { git } from "../testing/fixtures.ts";
 

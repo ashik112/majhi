@@ -40,7 +40,7 @@ Owner rules that override everything here:
 
 ## Adapters
 
-One interface, in `apps/server/src/chat/`:
+One interface, in `apps/server/src/messaging/chat/`:
 
 ```ts
 interface ChatAdapter {

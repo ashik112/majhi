@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { world } from "../chat/testing/world.ts";
+import { world } from "../messaging/chat/testing/world.ts";
 import { quietWeek, reportFacts, reportTexts, type WeekRows } from "./report.ts";
 import { ReportService } from "./report-service.ts";
 

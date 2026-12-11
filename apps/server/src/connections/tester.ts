@@ -19,11 +19,11 @@ import {
   sshTargetArgs,
   textValue,
 } from "@majhi/shared";
-import { type ChatProbe, ChatSendError } from "../chat/adapter.ts";
-import { SlackError } from "../chat/slack/api.ts";
-import { TelegramError } from "../chat/telegram/api.ts";
 import { errorCode, errorMessage, UserError } from "../errors.ts";
 import type { GitCheck } from "../gitConnect/check.ts";
+import { type ChatProbe, ChatSendError } from "../messaging/chat/adapter.ts";
+import { SlackError } from "../messaging/chat/slack/api.ts";
+import { TelegramError } from "../messaging/chat/telegram/api.ts";
 import { sshConfigHosts } from "../scan/sshConfig.ts";
 import type { SecretStore } from "../secrets/store.ts";
 import { classifyProbe, runSsh, type SshRunFn } from "../system/ssh/hosts.ts";

@@ -1,4 +1,4 @@
-import { failingMinutes } from "../chat/failing.ts";
+import { failingMinutes } from "../messaging/chat/failing.ts";
 import { addDays } from "../spend/usage/ranges.ts";
 
 /**

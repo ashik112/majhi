@@ -107,8 +107,8 @@ import {
 } from "../git/worktrees.ts";
 import type { MemoryService } from "../memory/service.ts";
 import type { TaskScopes } from "../memory/wiring.ts";
+import { pendingNotices, type Subject } from "../messaging/notify/attention.ts";
 import { mrRemoteName } from "../mrs/remote.ts";
-import { pendingNotices, type Subject } from "../notify/attention.ts";
 import { orgKeys } from "../orgs/keys.ts";
 import type { ProcessManager } from "../processes/manager.ts";
 import { endItemId, supersededBy } from "../processes/notices.ts";
