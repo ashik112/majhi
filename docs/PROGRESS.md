@@ -3377,3 +3377,21 @@ Left: the SSH agent check tells the owner to run `make up`; the Electron app (st
 4. Check: launch the real app on Linux under a virtual display, screenshot it, quit, and see the server stop.
 
 Tests: only the rules that guard something: which addresses the window may load, and the server's environment.
+
+**Done.**
+- `apps/desktop` (main process, pure rules in `rules.ts` with 9 tests), `scripts/stage.mjs`, `electron-builder.yml`.
+- The app also starts majhi's host helper (`bin/majhi-host`, built by the stage script with Go 1.27), so folder picking, sign-ins and the Keychain work without `make up`. It restarts the helper 5 s after it stops on its own, and stops it on quit.
+- Fixed a crash on main: the built server declared `createRequire` twice (the build banner and bundled sandbox-runtime), so `dist/main.js` never started. The banner now uses its own name.
+- The stage keeps only this machine's onnxruntime build: the Linux app went from 1.9 GB to 1.6 GB. Most of the rest is the Codex (424 MB) and Claude (232 MB) CLIs inside the adapters.
+
+**Checked** on Linux (WSL, under xvfb, empty home with one sample repo): the window opens majhi's setup; setup suggests `~/code` with "1 git repo inside"; an outside link stays out of the window; quitting stops the server and the helper and leaves no process.
+
+**Try it** (macOS or Linux, Go 1.27 on PATH): `pnpm install`, then `cd apps/desktop && pnpm run pack`. The app is in `apps/desktop/release`. The stage builds for this machine's architecture only.
+
+**Left for the owner (Mac only):** build the dmg, sign and notarize it with the Apple account, and run a real agent task from the app.
+
+**Known gaps.**
+- Codex on the Mac needs the `/etc/codex` hook setup, which only the Docker image does today.
+- The helper's self-update would replace a binary inside a signed app; it must be turned off for the app.
+- A helper started earlier by `make up` (LaunchAgent) could run next to the app's own.
+- The SSH check on Usage still tells the owner to run `make up`.
