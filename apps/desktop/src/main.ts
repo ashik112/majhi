@@ -1,0 +1,289 @@
+import { type ChildProcess, execFile, spawn } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync } from "node:fs";
+import { createServer } from "node:net";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { app, BrowserWindow, dialog, session, shell } from "electron";
+import {
+  type Bundle,
+  COMMON_PATHS,
+  DEFAULT_PORT,
+  isListeningLine,
+  isMajhiHealth,
+  isMajhiUrl,
+  LOOPBACK,
+  opensOutside,
+  originOf,
+  PATH_MARK,
+  parseShellPath,
+  serverEnv,
+} from "./rules.ts";
+
+/** How long the server may take to start before the window says so. A first start migrates the database. */
+const START_TIMEOUT_MS = 120_000;
+/** How long the server gets to end its agent runs when the app quits. */
+const STOP_GRACE_MS = 10_000;
+const SHELL_TIMEOUT_MS = 5_000;
+
+const LOG_DIR = join(homedir(), ".majhi", "logs");
+const LOG_FILE = join(LOG_DIR, "desktop.log");
+
+/** The server this app started, if it started one (it reuses a majhi that already runs). */
+let server: ChildProcess | undefined;
+let origin: string | undefined;
+let window: BrowserWindow | undefined;
+let stopping = false;
+const recent: string[] = [];
+
+function log(line: string): void {
+  recent.push(line);
+  if (recent.length > 40) recent.shift();
+  try {
+    mkdirSync(LOG_DIR, { recursive: true });
+    appendFileSync(LOG_FILE, `${new Date().toISOString()} ${line}\n`);
+  } catch {
+    // Without a log folder the lines still reach the error page.
+  }
+}
+
+/** The bundle: inside the app when packaged, the repo's builds when run from source. */
+function bundle(): Bundle {
+  const root = app.isPackaged
+    ? join(process.resourcesPath, "majhi")
+    : join(app.getAppPath(), "stage", "majhi");
+  return {
+    serverMain: join(root, "server", "dist", "main.js"),
+    webDist: join(root, "web"),
+    adapters: join(root, "bin", "adapters"),
+    node: join(root, "bin", "node"),
+    // The bundled `node` runs the app's own binary, so runs must read the whole app, not just its resources.
+    read: [app.isPackaged ? dirname(process.resourcesPath) : root],
+  };
+}
+
+/** The login shell's PATH: an app opened from the Finder or a launcher gets a bare one. */
+function shellPath(): Promise<string> {
+  const fallback = [...(process.env.PATH ?? "").split(":"), ...COMMON_PATHS].filter(Boolean).join(":");
+  const sh = process.env.SHELL || (process.platform === "darwin" ? "/bin/zsh" : "/bin/sh");
+  return new Promise((resolve) => {
+    execFile(
+      sh,
+      ["-ilc", `printf '${PATH_MARK}%s${PATH_MARK}' "$PATH"`],
+      { timeout: SHELL_TIMEOUT_MS, env: { ...process.env, TERM: "dumb" } },
+      (_err, stdout) => resolve(parseShellPath(String(stdout)) ?? fallback),
+    );
+  });
+}
+
+/** Whether majhi already answers on this port (the Docker one, or another copy started by hand). */
+async function majhiAt(port: number): Promise<boolean> {
+  try {
+    const res = await fetch(`${originOf(port)}/health`, { signal: AbortSignal.timeout(1_500) });
+    return res.ok && isMajhiHealth(await res.json());
+  } catch {
+    return false;
+  }
+}
+
+function portFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = createServer();
+    probe.once("error", () => resolve(false));
+    probe.listen(port, LOOPBACK, () => probe.close(() => resolve(true)));
+  });
+}
+
+/** majhi's usual port, or the next free one when another program holds it. */
+async function freePort(): Promise<number> {
+  for (let port = DEFAULT_PORT; port < DEFAULT_PORT + 20; port++) if (await portFree(port)) return port;
+  throw new Error(`No free port from ${DEFAULT_PORT} to ${DEFAULT_PORT + 19}.`);
+}
+
+/** Starts the bundled server and resolves once it listens. */
+async function startServer(port: number): Promise<void> {
+  const files = bundle();
+  if (!existsSync(files.serverMain))
+    throw new Error(`The app is missing majhi's server (${files.serverMain}).`);
+  const env = serverEnv({
+    base: process.env,
+    shellPath: await shellPath(),
+    port,
+    bundle: files,
+    version: app.getVersion(),
+  });
+  const child = spawn(process.execPath, [files.serverMain], { env, stdio: ["ignore", "pipe", "pipe"] });
+  server = child;
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("majhi did not start within two minutes.")),
+      START_TIMEOUT_MS,
+    );
+    const read = (chunk: Buffer) => {
+      for (const line of chunk.toString().split("\n")) {
+        if (line.trim() === "") continue;
+        log(line);
+        if (isListeningLine(line)) {
+          clearTimeout(timer);
+          resolve();
+        }
+      }
+    };
+    child.stdout?.on("data", read);
+    child.stderr?.on("data", read);
+    child.once("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.once("exit", (code, signal) => {
+      clearTimeout(timer);
+      server = undefined;
+      if (!stopping) {
+        const why = `majhi stopped (${signal ?? `exit ${code}`}).`;
+        log(why);
+        reject(new Error(why));
+        if (window !== undefined && !window.isDestroyed()) void showProblem(why);
+      }
+    });
+  });
+}
+
+function page(title: string, body: string): string {
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>majhi</title>
+<style>body{margin:0;height:100vh;display:grid;place-items:center;background:#161617;color:#d8d8da;font:14px system-ui}
+main{max-width:640px;padding:24px}h1{font-size:16px;font-weight:600}pre{white-space:pre-wrap;color:#9a9aa0;font:12px ui-monospace,monospace;max-height:50vh;overflow:auto}</style>
+</head><body><main><h1>${title}</h1>${body}</main></body></html>`;
+  return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+}
+
+async function showProblem(message: string): Promise<void> {
+  if (window === undefined || window.isDestroyed()) return;
+  const lines = escapeHtml(recent.slice(-20).join("\n"));
+  await window.loadURL(
+    page(
+      escapeHtml(message),
+      `<p>Quit majhi and open it again. If it keeps happening, the log is at ${escapeHtml(LOG_FILE)}.</p><pre>${lines}</pre>`,
+    ),
+  );
+}
+
+function createWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 900,
+    minHeight: 600,
+    backgroundColor: "#161617",
+    title: "majhi",
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true },
+  });
+  // A link that leaves majhi opens in the browser; the window only ever shows majhi.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (origin !== undefined && isMajhiUrl(url, origin)) return { action: "allow" };
+    if (opensOutside(url)) void shell.openExternal(url);
+    return { action: "deny" };
+  });
+  win.webContents.on("will-navigate", (event, url) => {
+    if (url.startsWith("data:") || (origin !== undefined && isMajhiUrl(url, origin))) return;
+    event.preventDefault();
+    if (opensOutside(url)) void shell.openExternal(url);
+  });
+  win.on("closed", () => {
+    if (window === win) window = undefined;
+  });
+  return win;
+}
+
+/** Only majhi's own page may ask for anything, and only for alerts and the clipboard. */
+function limitPermissions(): void {
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
+    const ok = origin !== undefined && isMajhiUrl(contents.getURL(), origin);
+    callback(ok && (permission === "notifications" || permission === "clipboard-sanitized-write"));
+  });
+}
+
+async function open(): Promise<void> {
+  window = createWindow();
+  await window.loadURL(page("Starting majhi", "<p>One moment.</p>"));
+  if (origin === undefined) {
+    try {
+      if (await majhiAt(DEFAULT_PORT)) {
+        log(`majhi already runs on ${DEFAULT_PORT}; opening it.`);
+        origin = originOf(DEFAULT_PORT);
+      } else {
+        const port = await freePort();
+        await startServer(port);
+        origin = originOf(port);
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      log(message);
+      await showProblem(message);
+      return;
+    }
+  }
+  if (window !== undefined && !window.isDestroyed()) await window.loadURL(origin);
+}
+
+/** Ends the server this app started, giving its agent runs time to stop. */
+function stopServer(): Promise<void> {
+  const child = server;
+  if (child === undefined || child.exitCode !== null) return Promise.resolve();
+  stopping = true;
+  return new Promise((resolve) => {
+    const force = setTimeout(() => {
+      child.kill("SIGKILL");
+      resolve();
+    }, STOP_GRACE_MS);
+    child.once("exit", () => {
+      clearTimeout(force);
+      resolve();
+    });
+    child.kill("SIGTERM");
+  });
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on("second-instance", () => {
+    if (window === undefined || window.isDestroyed()) {
+      void open();
+      return;
+    }
+    if (window.isMinimized()) window.restore();
+    window.focus();
+  });
+
+  app.whenReady().then(
+    () => {
+      limitPermissions();
+      void open();
+    },
+    (err: unknown) => {
+      dialog.showErrorBox("majhi could not start", err instanceof Error ? err.message : String(err));
+      app.quit();
+    },
+  );
+
+  // On macOS majhi keeps running with no window, so agents go on working; the Dock icon opens it again.
+  app.on("window-all-closed", () => {
+    if (process.platform !== "darwin") app.quit();
+  });
+  app.on("activate", () => {
+    if (window === undefined || window.isDestroyed()) void open();
+  });
+
+  let stopped = false;
+  app.on("before-quit", (event) => {
+    if (stopped || server === undefined) return;
+    event.preventDefault();
+    void stopServer().finally(() => {
+      stopped = true;
+      app.quit();
+    });
+  });
+}

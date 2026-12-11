@@ -3368,3 +3368,12 @@ Left: the room is empty above its card for sample tasks; the chat pane repeats t
 - Chat header: dropped the agent count; the team is in the room.
 
 Left: the SSH agent check tells the owner to run `make up`; the Electron app (step 5) will start majhi itself and should replace that advice.
+## Desktop app (Electron), 2026-12-11 (branch feat/desktop)
+
+**Plan.**
+1. `apps/desktop`: the Electron main process. One copy at a time. It reads the login shell's PATH (an app opened from the Finder gets a bare one), starts majhi's server with Electron's own Node on loopback with `MAJHI_RUNNER=sandbox`, waits until it answers, and opens it in a window with no Node in the page. Links that leave majhi open in the browser. Quitting stops the server.
+2. Nothing to install by hand: the app carries the server, the web build, both ACP adapters (with their CLIs) and a `node` command that runs Electron as Node, last on PATH so a project's own Node wins.
+3. Packaging: a stage script builds the server and web, installs the server's native modules and the adapters with npm, rebuilds them for Electron, and electron-builder makes a macOS dmg (arm64, x64) and a Linux AppImage. Signing and notarizing need the owner's Apple account.
+4. Check: launch the real app on Linux under a virtual display, screenshot it, quit, and see the server stop.
+
+Tests: only the rules that guard something: which addresses the window may load, and the server's environment.

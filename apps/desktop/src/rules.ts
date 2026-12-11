@@ -1,0 +1,115 @@
+/**
+ * The desktop app's rules, kept free of Electron so they can be tested: which addresses the window may
+ * load, what the server is started with, and how the login shell's PATH and the server's start are read.
+ */
+
+/** The address majhi listens on. Only loopback: the app never opens majhi to the network. */
+export const LOOPBACK = "127.0.0.1";
+
+/** majhi's usual port. The app takes the next free one when another program holds it. */
+export const DEFAULT_PORT = 7070;
+
+export function originOf(port: number): string {
+  return `http://${LOOPBACK}:${port}`;
+}
+
+/** Whether the window may show this address itself: majhi's own origin and nothing else. */
+export function isMajhiUrl(url: string, origin: string): boolean {
+  try {
+    return new URL(url).origin === origin;
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a link that leaves majhi may go to the owner's browser or mail app. Anything else is dropped. */
+export function opensOutside(url: string): boolean {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:" || protocol === "mailto:";
+  } catch {
+    return false;
+  }
+}
+
+/** Where the bundled server, web build and commands are, for one start. */
+export interface Bundle {
+  /** The server's entry, `server/dist/main.js`. */
+  serverMain: string;
+  /** The web build the server serves. */
+  webDist: string;
+  /** The folder with the ACP adapters' commands, first on PATH. */
+  adapters: string;
+  /** The folder with the bundled `node` (Electron run as Node), last on PATH. */
+  node: string;
+  /** Folders agent runs must be able to read inside the sandbox: the app's own files. */
+  read: readonly string[];
+}
+
+/**
+ * The server's environment. It starts from the app's own (the server picks what agents get, never all of
+ * it), drops Electron's variables, runs Electron as Node, and pins majhi to loopback, the sandbox runner and
+ * the bundle. PATH is the login shell's: the bundled adapters first, the bundled `node` last, so a
+ * project's own Node and tools win.
+ */
+export function serverEnv(input: {
+  base: Readonly<Record<string, string | undefined>>;
+  shellPath: string;
+  port: number;
+  bundle: Bundle;
+  version: string;
+}): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(input.base)) {
+    if (value === undefined || key.startsWith("ELECTRON_") || key.startsWith("MAJHI_")) continue;
+    env[key] = value;
+  }
+  const origin = originOf(input.port);
+  const own = new Set([input.bundle.adapters, input.bundle.node]);
+  const shell = [...new Set(input.shellPath.split(":"))].filter((p) => p !== "" && !own.has(p));
+  const path = [input.bundle.adapters, ...shell, input.bundle.node];
+  return {
+    ...env,
+    PATH: path.join(":"),
+    ELECTRON_RUN_AS_NODE: "1",
+    MAJHI_RUNNER: "sandbox",
+    MAJHI_HOST: LOOPBACK,
+    MAJHI_PORT: String(input.port),
+    MAJHI_ORIGIN: origin,
+    MAJHI_BROWSER_ORIGIN: origin,
+    MAJHI_WEB_DIST: input.bundle.webDist,
+    MAJHI_SANDBOX_READ: input.bundle.read.join(":"),
+    MAJHI_VERSION: input.version,
+  };
+}
+
+/** Markers around the PATH a login shell prints, so whatever its startup files print is ignored. */
+export const PATH_MARK = "__MAJHI_PATH__";
+
+/** The PATH between the markers, or undefined when the shell printed none. */
+export function parseShellPath(output: string): string | undefined {
+  const start = output.indexOf(PATH_MARK);
+  if (start === -1) return undefined;
+  const end = output.indexOf(PATH_MARK, start + PATH_MARK.length);
+  if (end === -1) return undefined;
+  const path = output.slice(start + PATH_MARK.length, end).trim();
+  return path === "" ? undefined : path;
+}
+
+/** The folders tools usually live in, added when the login shell could not be read. */
+export const COMMON_PATHS = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"];
+
+/** Whether a server log line says majhi is listening (see `apps/server/src/app/main.ts`). */
+export function isListeningLine(line: string): boolean {
+  return /^majhi \S+ listening on http:\/\//.test(line);
+}
+
+/** Whether a `/health` answer is majhi's. */
+export function isMajhiHealth(body: unknown): boolean {
+  return (
+    typeof body === "object" &&
+    body !== null &&
+    (body as { status?: unknown }).status === "ok" &&
+    typeof (body as { version?: unknown }).version === "string"
+  );
+}
