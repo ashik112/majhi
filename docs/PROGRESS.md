@@ -1,3 +1,23 @@
+## Agents run in an OS sandbox instead of a container (native runtime, phase 1), 2026-12-11
+
+Branch `feat/native-runtime`, brief `docs/briefs/native-runtime.md`. Not merged.
+
+**Plan.**
+1. `runPolicy` and `sandboxSpawner` in `packages/acp/src/runner/sandbox.ts`, beside the Docker runner, reusing `runMounts` for every refusal.
+2. `MAJHI_RUNNER=sandbox` in the server: local mode's homes and processes, started through the sandbox spawner, with majhi's one port on loopback.
+3. A real Claude Code run through majhi on Linux, then macOS.
+4. Windows on srt-win, one workspace's runs at a time (`anthropics/sandbox-runtime` issue 893 blocks MXC).
+
+Tests: the policy as unit tests on every OS; the real sandbox, opt-in with `MAJHI_SANDBOX_TESTS=1`, on macOS and Linux.
+
+**What works.**
+- Step 1. The policy writes only the run's writable mounts, hides the owner's home, the workspace roots, majhi's folder and the key, and lets back in the run's read-only mounts and the tool folders. A mount that holds one of the other kind (`.git` with read-only `worktrees`, `refs/heads` with the task's writable branch folder) is split into its entries: sandbox-runtime cannot let a deeper path win as Docker does.
+- On Linux (bubblewrap, WSL2), with the real sandbox: a commit on the task branch works; moving `main`, a new branch, `.git/config`, a hook and the repo's own files never change on disk; the owner's home and majhi's files cannot be read; no network.
+
+**Known.**
+- Inside a hidden folder the sandbox shows an empty throwaway layer with the run's paths bound back, so a write outside them seems to work in the run and is gone after it. Nothing reaches the disk, but an agent may be confused by it.
+- Not yet wired into the server; no real agent through majhi yet.
+
 ## One client problem, one case, and a captain that heals, 2026-10-22
 
 Branch `feat/case-flow`, brief `docs/briefs/case-flow.md` (design note at the top, "Self-healing" at the end). Not merged.
