@@ -19,7 +19,10 @@ export function DockBar({
   inline = false,
   id,
   below,
+  incident = false,
 }: {
+  /** An incident: its lamp is the filled red dot. Anything else that waits is the hollow ring (red is for incidents). */
+  incident?: boolean;
   /** The section's accessible name. */
   label: string;
   lamp: LampState;
@@ -50,7 +53,7 @@ export function DockBar({
     >
       <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1.5">
         <div className="flex min-w-0 flex-1 basis-[240px] items-start gap-2">
-          <Lamp state={lamp} size={8} className="mt-[7px]" />
+          <Lamp state={lamp} size={8} ring={lamp === "needs" && !incident} className="mt-[7px]" />
           <div
             className={cn(
               "flex min-w-0 flex-1",
