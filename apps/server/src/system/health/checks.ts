@@ -292,7 +292,11 @@ async function checkRoots(
       const shown = collapseHome(root, home);
       const base = { id: `root:${root}`, group: "host", name: `Workspace root ${shown}` } as const;
       if (await isDirectory(root)) {
-        return { ...base, status: "pass", detail: install === "desktop" ? `${shown} is there` : `${shown} is mounted` };
+        return {
+          ...base,
+          status: "pass",
+          detail: install === "desktop" ? `${shown} is there` : `${shown} is mounted`,
+        };
       }
       // The app runs on this computer: nothing to mount, so a missing root is a folder that is not there.
       if (install === "desktop") {

@@ -77,10 +77,7 @@ describe("host helper link over HTTP", () => {
 
   it("with a token from the environment, refuses the one in host.token", async () => {
     const own = "fedcba9876543210".repeat(4);
-    app = createMajhiApp(
-      { ...env, hostToken: own },
-      { hostLink: new HostLink({ pollTimeoutMs: 5_000 }) },
-    );
+    app = createMajhiApp({ ...env, hostToken: own }, { hostLink: new HostLink({ pollTimeoutMs: 5_000 }) });
     expect((await quickPoll()).status).toBe(401);
     const res = await poll(CAN_REMOUNT, { authorization: `Bearer ${own}` }, AbortSignal.abort());
     expect(res.status).toBe(204);

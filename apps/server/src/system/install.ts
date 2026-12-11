@@ -20,7 +20,9 @@ export function helperOffline(install: Install): string {
 
 /** How to get back a CLI majhi carries. The app carries the adapters and their CLIs inside it. */
 export function reinstallStep(install: Install): string {
-  return install === "desktop" ? "Install the majhi app again to put it back." : "Update majhi to reinstall it.";
+  return install === "desktop"
+    ? "Install the majhi app again to put it back."
+    : "Update majhi to reinstall it.";
 }
 
 /** Where majhi's own tools come from, for a check that finds one missing. */
