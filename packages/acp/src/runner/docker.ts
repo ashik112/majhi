@@ -133,7 +133,8 @@ function realForms(path: string): string[] {
  */
 export function runMounts(
   req: SpawnRequest,
-  cfg: Pick<RunnerConfig, "majhiHome" | "protectedPaths">,
+  // Only these two are read; callers may pass a whole runner config.
+  cfg: Pick<RunnerConfig, "majhiHome" | "protectedPaths"> & Partial<RunnerConfig>,
 ): RunMount[] {
   const mounts: RunMount[] = [];
   // The folder itself is mounted writable, unless the run names it in `mounts` (a clean export, read-only).

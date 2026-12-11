@@ -611,6 +611,14 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
         port: Number(new URL(adminTokens.mcpUrl).port) || env.port,
       }),
     },
+    // Sandboxed runs reach majhi on loopback, at the address main.ts sets once it listens.
+    {
+      config,
+      server: () => {
+        const url = URL.parse(adminTokens.mcpUrl);
+        return url === null ? undefined : { host: url.hostname, port: Number(url.port) || env.port };
+      },
+    },
   );
   const sessionOptions = runner.sessionOptions;
   const runnerConfig = runner.runner?.config;

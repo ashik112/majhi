@@ -4,6 +4,7 @@ import { dockerSpawner, type RunnerConfig, type RuntimeOptions, removeStaleRunne
 import type { ServerEnv } from "../env.ts";
 import { errorMessage } from "../errors.ts";
 import { dockerInspect, type Inspect, RunnerNetwork } from "./network.ts";
+import { type NativeRunnerInput, nativeSpawner } from "./sandbox.ts";
 
 const run = promisify(execFile);
 
@@ -49,8 +50,23 @@ export function runnerSetup(
   taskNetworks?: (task: string) => string[],
   /** The task networks' subnets, and where the server answers on the runner network, for netguard. */
   guard: Pick<RunnerConfig, "taskSubnets" | "server"> = {},
+  /** With MAJHI_RUNNER=sandbox: majhi's config, for the folders to hide, and where it answers on loopback. */
+  native?: Pick<NativeRunnerInput, "config" | "server">,
 ): { sessionOptions: RuntimeOptions; runner: Runner | undefined } {
   const r = env.runner;
+  if (r.mode === "sandbox") {
+    if (native === undefined) throw new Error("MAJHI_RUNNER=sandbox needs majhi's config and address.");
+    const spawner = nativeSpawner({
+      majhiHome: env.majhiHome,
+      hostHome: env.hostHome,
+      secretsKeyFile: env.secretsKeyFile,
+      runtime: env.runtime,
+      hide: r.sandbox.hide,
+      read: r.sandbox.read,
+      ...native,
+    });
+    return { sessionOptions: { ...env.runtime, spawner }, runner: undefined };
+  }
   if (r.mode !== "container") return { sessionOptions: env.runtime, runner: undefined };
   const network = new RunnerNetwork(r.network, inspect ?? dockerInspect(r.docker, r.cliEnv));
   const cleaned = removeStaleRunners({ docker: r.docker, cliEnv: r.cliEnv });

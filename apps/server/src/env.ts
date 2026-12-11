@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { resolve } from "node:path";
+import { delimiter, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RuntimeOptions } from "@majhi/acp";
 import { DEFAULT_MAJHI_ORIGIN, expandHome } from "@majhi/shared";
@@ -60,10 +60,15 @@ const EnvSchema = z.object({
   /** Its container, which majhi starts on the first question and stops when idle. */
   MAJHI_LAYA_CONTAINER: z.string().trim().min(1).optional(),
   /**
-   * Where agent sessions run: `container` (a runner container per run, the default) or `local` (next
-   * to majhi, with majhi's own file access: only for tests and development, and only when set).
+   * Where agent sessions run: `container` (a runner container per run, the default), `sandbox` (an OS sandbox
+   * per run, no Docker: macOS and Linux, see docs/briefs/native-runtime.md) or `local` (next to majhi, with
+   * majhi's own file access: only for tests and development, and only when set).
    */
-  MAJHI_RUNNER: z.enum(["local", "container"]).default("container"),
+  MAJHI_RUNNER: z.enum(["local", "container", "sandbox"]).default("container"),
+  /** With MAJHI_RUNNER=sandbox: more folders no run may read, besides the home, roots and drives. PATH-style list. */
+  MAJHI_SANDBOX_HIDE: z.string().optional(),
+  /** With MAJHI_RUNNER=sandbox: more folders every run may read, like a tool installed outside PATH. PATH-style list. */
+  MAJHI_SANDBOX_READ: z.string().optional(),
   MAJHI_RUNNER_IMAGE: z.string().trim().min(1).default("majhi-runner:dev"),
   /** The image of a workspace's browser container (Chromium), started when a run first needs it. */
   MAJHI_BROWSER_IMAGE: z.string().trim().min(1).default("majhi-browser:dev"),
@@ -143,7 +148,9 @@ export interface ServerEnv {
 }
 
 export interface RunnerEnv {
-  mode: "local" | "container";
+  mode: "local" | "container" | "sandbox";
+  /** With `sandbox`: folders to hide from every run, and to let every run read, besides the ones majhi finds. */
+  sandbox: { hide: string[]; read: string[] };
   image: string;
   /** The browser container's image. */
   browserImage: string;
@@ -213,6 +220,7 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
     },
     runner: {
       mode: env.MAJHI_RUNNER,
+      sandbox: { hide: pathList(env.MAJHI_SANDBOX_HIDE), read: pathList(env.MAJHI_SANDBOX_READ) },
       image: env.MAJHI_RUNNER_IMAGE,
       browserImage: env.MAJHI_BROWSER_IMAGE,
       testBrowserImage: env.MAJHI_TEST_BROWSER_IMAGE,
@@ -240,6 +248,11 @@ export function baseEnv(source: NodeJS.ProcessEnv): RuntimeOptions["base"] {
   if (source.LANG) base.LANG = source.LANG;
   if (source.PLAYWRIGHT_BROWSERS_PATH) base.PLAYWRIGHT_BROWSERS_PATH = source.PLAYWRIGHT_BROWSERS_PATH;
   return base;
+}
+
+/** A PATH-style list of absolute folders. A relative entry means nothing safe here, so it is left out. */
+function pathList(value: string | undefined): string[] {
+  return (value ?? "").split(delimiter).filter((p) => p !== "" && isAbsolute(p));
 }
 
 /** Compose passes unset variables from `.env` as empty strings. Treat them as unset. */
