@@ -77,7 +77,13 @@ describe("Codex's hook in a native run", () => {
       const { stdout } = await run("/bin/sh", [LAUNCHER, "app-server", "--listen", "stdio://"], {
         env: { ...env, MAJHI_CODEX_ARGS: args.join("\n") },
       });
-      expect(stdout.trimEnd().split("\n")).toEqual(["/codex.js", "app-server", ...args, "--listen", "stdio://"]);
+      expect(stdout.trimEnd().split("\n")).toEqual([
+        "/codex.js",
+        "app-server",
+        ...args,
+        "--listen",
+        "stdio://",
+      ]);
       // Other commands (a login) pass through untouched.
       const login = await run("/bin/sh", [LAUNCHER, "login", "--device-auth"], { env });
       expect(login.stdout.trimEnd().split("\n")).toEqual(["/codex.js", "login", "--device-auth"]);

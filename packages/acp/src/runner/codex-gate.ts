@@ -48,7 +48,9 @@ export function codexGateArgs(hookCommand: string, trustedHash?: string): string
   ];
   if (trustedHash !== undefined) {
     // One inline table: Codex splits a `-c` key on every dot, even inside quotes. `enabled` wins over the agent's.
-    args.push(`hooks.state={${JSON.stringify(CODEX_HOOK_KEY)}={trusted_hash=${JSON.stringify(trustedHash)},enabled=true}}`);
+    args.push(
+      `hooks.state={${JSON.stringify(CODEX_HOOK_KEY)}={trusted_hash=${JSON.stringify(trustedHash)},enabled=true}}`,
+    );
   }
   for (const arg of args) {
     if (arg.includes("\n")) throw new Error("A Codex override cannot hold a line break.");
@@ -101,7 +103,9 @@ export async function listCodexHooks(codex: CodexBinary, args: string[]): Promis
         stderr = (stderr + chunk.toString()).slice(-2000);
       });
       child.once("error", (err) => finish(err));
-      child.once("exit", (code) => finish(new Error(`Codex stopped (exit ${code}) before it listed its hooks. ${stderr.trim()}`)));
+      child.once("exit", (code) =>
+        finish(new Error(`Codex stopped (exit ${code}) before it listed its hooks. ${stderr.trim()}`)),
+      );
       child.stdout.on("data", (chunk: Buffer) => {
         buffer += chunk.toString();
         for (let at = buffer.indexOf("\n"); at !== -1; at = buffer.indexOf("\n")) {
@@ -118,15 +122,25 @@ export async function listCodexHooks(codex: CodexBinary, args: string[]): Promis
             send({ jsonrpc: "2.0", id: 2, method: "hooks/list", params: { cwds: [work] } });
           } else if (message.id === 2) {
             if (message.error !== undefined) {
-              finish(new Error(`Codex could not list its hooks: ${message.error.message ?? "no reason given"}`));
+              finish(
+                new Error(`Codex could not list its hooks: ${message.error.message ?? "no reason given"}`),
+              );
               return;
             }
             const data = (message.result as { data?: { hooks?: CodexHookView[] }[] } | undefined)?.data ?? [];
-            finish(undefined, data.flatMap((d) => d.hooks ?? []));
+            finish(
+              undefined,
+              data.flatMap((d) => d.hooks ?? []),
+            );
           }
         }
       });
-      send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { clientInfo: { name: "majhi", version: "1" } } });
+      send({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { clientInfo: { name: "majhi", version: "1" } },
+      });
     });
   } finally {
     await rm(home, { recursive: true, force: true }).catch(() => undefined);
