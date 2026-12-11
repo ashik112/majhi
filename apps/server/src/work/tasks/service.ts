@@ -1507,7 +1507,7 @@ export class TaskService {
    */
   async resumeDown(): Promise<string[]> {
     const resumed: string[] = [];
-    for (const task of this.deps.store.tasks.getMany(this.deps.store.tasks.idsPausedFor("down"))) {
+    for (const task of this.deps.store.tasks.getMany(this.deps.store.lifecycle.idsPausedFor("down"))) {
       if (!(await this.crew.recovered(task))) continue;
       try {
         await this.start(task.id, "majhi");

@@ -1,5 +1,5 @@
 import { lifecycle, type PausedBy, type PausedReason, PausedReasonSchema } from "@majhi/shared";
-import { and, desc, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../../../platform/store/db.ts";
 import { autonomyTasks, taskEvents, tasks } from "../../../platform/store/schema.ts";
@@ -229,6 +229,23 @@ export class LifecycleRows {
       out.push({ id: r.id, task: r.task, items: parsed.data as unknown as OutboxItem[] });
     }
     return out;
+  }
+
+  /** Ids of the tasks paused for this reason, oldest first: one indexed read, so an event can ask it often. */
+  idsPausedFor(reason: PausedReason): string[] {
+    return this.db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(and(eq(tasks.status, "paused"), eq(tasks.pausedReason, reason)))
+      .orderBy(asc(tasks.updatedAt))
+      .all()
+      .map((r) => r.id);
+  }
+
+  /** Why a paused task is paused, read from its row, or undefined when it is not paused for a reason. */
+  pausedReason(id: string): PausedReason | undefined {
+    const row = this.db.select({ reason: tasks.pausedReason }).from(tasks).where(eq(tasks.id, id)).get();
+    return reasonOf(row?.reason ?? null);
   }
 
   /** True when the task has an event after this one: what the row would do is out of date. */

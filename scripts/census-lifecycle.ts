@@ -199,10 +199,11 @@ function collect(): Site[] {
           const key = `${t.label}|${ref.path}|${ref.index}`;
           if (seen.has(key)) continue;
           seen.add(key);
-          const file =
-            ref.path.startsWith(ROOT.toLowerCase()) || ref.path.startsWith(ROOT)
-              ? ref.path.slice(ROOT.length + 1)
-              : ref.path;
+          // The checker gives `/`-separated paths, lowercased on Windows: compare against the root in that form.
+          const root = `${ROOT.replaceAll("\\", "/").replace(/\/$/, "")}/`;
+          const file = ref.path.toLowerCase().startsWith(root.toLowerCase())
+            ? ref.path.slice(root.length)
+            : ref.path;
           if (file.includes("node_modules") || isTest(file)) continue;
           sites.push({ label: t.label, file });
         }

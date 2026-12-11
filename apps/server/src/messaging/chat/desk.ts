@@ -268,7 +268,8 @@ export class ChatDesk {
   private pauseReason(chat: string): string {
     const card = this.deps.store.room.pendingOfType(chat, "paused").at(-1);
     if (card?.type === "paused" && card.why !== undefined && card.why !== "") return card.why;
-    const task = this.deps.store.tasks.get(chat);
-    return task?.pausedReason ?? task?.status ?? "it stopped";
+    return (
+      this.deps.store.lifecycle.pausedReason(chat) ?? this.deps.store.tasks.get(chat)?.status ?? "it stopped"
+    );
   }
 }
