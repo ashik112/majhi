@@ -64,6 +64,14 @@ export function PendingAsk({ item }: { item: Ask }) {
     send.mutate({ answers: { [q.id]: sending.id }, holdMs: UNDO_MS });
   }, [sending]);
 
+  // A sent answer closes this card. One that is still open after the hold failed on the server (its reason is a
+  // line in the room): the card frees itself so the owner can answer again, instead of staying locked.
+  useEffect(() => {
+    if (sending === undefined || send.isPending) return;
+    const timer = setTimeout(() => setSending(undefined), UNDO_MS + 5000);
+    return () => clearTimeout(timer);
+  }, [sending, send.isPending]);
+
   const undo = () => {
     setSending(undefined);
     void cmd("answers.cancelHeld", { key: roomDecisionId(item.task, item.id) });
