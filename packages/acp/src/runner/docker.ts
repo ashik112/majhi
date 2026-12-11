@@ -194,10 +194,13 @@ export function runMounts(
         `A run can only show a read-only mount at ${SKILLS_OVERLAY_DIR} of its folder, not ${m.target}.`,
       );
     }
+    // What a refusal names, in plain words: majhi's own folder, or a protected file like its secrets key.
+    const what = (p: string) => (majhiHomes.includes(p) ? "majhi's own folder" : "a file majhi protects");
     for (const path of realForms(m.path)) {
-      if (path === "/") throw new MountRefused("A run cannot mount the whole disk.");
+      if (path === "/") throw new MountRefused("An agent cannot be given the whole disk.");
       for (const p of protectedPaths) {
-        if (inside(p, path)) throw new MountRefused(`A run cannot mount ${path}: it holds ${p}.`);
+        if (inside(p, path))
+          throw new MountRefused(`An agent cannot be given ${path}: it holds ${what(p)} (${p}).`);
         const allowed =
           isOwnHome(path) ||
           isHooks(path, m) ||
@@ -207,7 +210,7 @@ export function runMounts(
           isTools(path, m) ||
           isEnv(path);
         if (inside(path, p) && !(majhiHomes.includes(p) && allowed)) {
-          throw new MountRefused(`A run cannot mount ${path}: it is inside ${p}.`);
+          throw new MountRefused(`An agent cannot be given ${path}: it is inside ${what(p)} (${p}).`);
         }
       }
     }

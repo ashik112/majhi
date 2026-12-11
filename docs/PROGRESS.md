@@ -20,7 +20,11 @@ Tests: the policy as unit tests on every OS; the real sandbox, opt-in with `MAJH
 - Inside a hidden folder the sandbox shows an empty throwaway layer with the run's paths bound back, so a write outside them seems to work in the run and is gone after it. Nothing reaches the disk, but an agent may be confused by it.
 - A run that must have no network (the code map's extraction, PDF export) is refused: every run shares sandbox-runtime's one proxy, which cannot tell runs apart. Those features need the container runner, as with `local`.
 - `127.0.0.1` goes through the proxy so runs reach majhi, so an agent's own dev server inside the sandbox is reached as `localhost`, not `127.0.0.1`. On macOS a run cannot reach its own local server at all (`allowLocalBinding` would open every local port).
-- No real agent through majhi yet (step 3).
+- macOS (step 3, second half) and Windows (step 4) are not tried yet.
+
+**Step 3 on Linux.** A real Claude Code task through majhi with `MAJHI_RUNNER=sandbox` in WSL2: the account's health check passes (CLI, sign-in, ACP), the agent fixes a bug in a sample repo, commits on the task branch, the repo's test passes, `main` does not move, and a note in a hidden folder reaches nothing. Fixes it took: a scratch run gets its own folder (not `/tmp`), each run gets a private `TMPDIR`, every mount is granted itself, and a session's home is its own account folder. A refused folder now says in plain words what it is inside.
+
+Owner only: try it on the Mac with a real account.
 
 ## One client problem, one case, and a captain that heals, 2026-10-22
 
