@@ -299,7 +299,7 @@ RUN apt-get update \
 # apps/server/src/integrations/connections/browser.ts together.
 # Vercel `skills` CLI (SPEC 5.2, Phase 6): majhi installs skills by running `skills add <source> -y --copy
 # --agent claude-code codex` here, in a throwaway folder, and moves the result into its own store.
-# Pinned: raise it here and SKILLS_CLI_VERSION in apps/server/src/skills/cli.ts together.
+# Pinned: raise it here and SKILLS_CLI_VERSION in apps/server/src/team/skills/cli.ts together.
 ARG PNPM_VERSION
 ARG PLAYWRIGHT_MCP_VERSION
 RUN npm install -g pnpm@${PNPM_VERSION} @playwright/mcp@${PLAYWRIGHT_MCP_VERSION} chrome-devtools-mcp@1.10.1 skills@1.7.0 \

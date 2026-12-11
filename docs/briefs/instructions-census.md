@@ -1,6 +1,6 @@
 # Census of the removed instruction lines
 
-The brief: `docs/briefs/instructions.md`. Every line that left the captain's and the task agent's prompts is here, with one outcome: moved to a tool's own description, enforced in code (file and line), or dropped (why). "Kept" rows are lines whose rule stays in the new text; they are listed so no line is missing. Line numbers are those of this branch. The old texts are `ADMIN_PREAMBLE` (`apps/server/src/admin/boss.ts`), `AUTONOMY_PREAMBLE` (`apps/server/src/autonomy/preamble.ts`, deleted) and the `## Rules` of `apps/server/src/tasks/brief.ts`, as on `306d86616`. The file and line of each row are looked up in the files when this document is made, so they match the code.
+The brief: `docs/briefs/instructions.md`. Every line that left the captain's and the task agent's prompts is here, with one outcome: moved to a tool's own description, enforced in code (file and line), or dropped (why). "Kept" rows are lines whose rule stays in the new text; they are listed so no line is missing. Line numbers are those of this branch. The old texts are `ADMIN_PREAMBLE` (`apps/server/src/team/admin/boss.ts`), `AUTONOMY_PREAMBLE` (`apps/server/src/autonomy/preamble.ts`, deleted) and the `## Rules` of `apps/server/src/tasks/brief.ts`, as on `306d86616`. The file and line of each row are looked up in the files when this document is made, so they match the code.
 
 ## Words, before and after
 

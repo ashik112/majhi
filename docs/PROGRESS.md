@@ -88,7 +88,7 @@ Branch `fix/agent-homes`, brief `docs/briefs/agent-homes.md`. Built by a builder
 
 **Disk.** A fresh Claude home is about 200 KB after one session, grows with its transcripts like the shared one did, now split by workspace. A fresh Codex home is 3 MB, and 95 MB when the session also syncs Codex's plugin marketplace into `.tmp/plugins` (seen with an API-key session on a network). That is per workspace and Codex account. Nothing is shared read-only: the plugin cache is behaviour.
 
-**Tests** (the three of the brief, and two the lead asked for: `packages/acp/src/tools/codex.test.ts` (7, a test key and a test key set), `apps/server/src/runs/sign-out-heal.test.ts` (1)): `packages/acp/src/runner/docker.test.ts` (own home and sign-in file allowed; 12 refusals), `packages/acp/src/seed.test.ts` (2), `apps/server/src/accounts/identity.test.ts` (1). Guarantee rows 17, 17a, 17b, 17c and 91a in `docs/briefs/test-guarantees.md`.
+**Tests** (the three of the brief, and two the lead asked for: `packages/acp/src/tools/codex.test.ts` (7, a test key and a test key set), `apps/server/src/runs/sign-out-heal.test.ts` (1)): `packages/acp/src/runner/docker.test.ts` (own home and sign-in file allowed; 12 refusals), `packages/acp/src/seed.test.ts` (2), `apps/server/src/team/accounts/identity.test.ts` (1). Guarantee rows 17, 17a, 17b, 17c and 91a in `docs/briefs/test-guarantees.md`.
 
 **Left, no accepted gaps.**
 - Account folders hold nothing planted: the lead checked the live ones read-only, and none has `settings.json`, `CLAUDE.md`, `AGENTS.md`, `config.toml`, hooks, agents, commands, rules or MCP servers. No quarantine is needed.
@@ -908,7 +908,7 @@ Branch `fix/skills-delivery`.
 - **Fix.** Claude Code in a runner container gets the run's skills at `<task folder>/.claude/skills` (per-run read-only bind mount, new `RunMount.target`, allowed only at that path and read-only), so the CLI lists names and descriptions itself and the prompt adds 0 tokens. Other CLIs get one line (about 60 tokens) and the `majhi-skills` MCP server with `find(query)`. Opt-outs and bulk changes restart the agent's open sessions.
 - **Bulk and workspace switches.** `skills.setMany {skills, target: all | workspace | agents, on}` writes one lock change. A workspace rule is stored, so agents created later in that workspace follow it. Page: tick skills (checkbox, shift-click range, `x`), then On/Off per workspace chip or Every agent; with nothing ticked it applies to the skills shown. Detail panel: a switch per workspace group (on, off, mixed).
 - **What the owner will notice.** The first prompt of a session no longer lists skills. Agents still find and use them. A bar of workspace chips on Skills & MCP.
-- **Verified.** Typecheck 0. Tests: `apps/server/src/skills/skills.test.ts` (started and resumed run get mount and note, an opted-out skill is not mounted, `find` returns an enabled skill and nothing for an opted-out one, workspace off/on and agents/all targets, later agents follow the workspace rule, unknown skill changes nothing), `apps/server/src/runs/skills.test.ts` (overlay mount, note size, ranking), `packages/acp/src/runner/docker.test.ts` (overlay target guard). Browser check on an isolated server at 1440x900 and 1100x800: `scratchpad/fix-skills-delivery/run.mjs`, 22 checks all pass.
+- **Verified.** Typecheck 0. Tests: `apps/server/src/team/skills/skills.test.ts` (started and resumed run get mount and note, an opted-out skill is not mounted, `find` returns an enabled skill and nothing for an opted-out one, workspace off/on and agents/all targets, later agents follow the workspace rule, unknown skill changes nothing), `apps/server/src/runs/skills.test.ts` (overlay mount, note size, ranking), `packages/acp/src/runner/docker.test.ts` (overlay target guard). Browser check on an isolated server at 1440x900 and 1100x800: `scratchpad/fix-skills-delivery/run.mjs`, 22 checks all pass.
 - **Left.** Native listing in Claude Code is proven by the mount path and arguments in tests, not by a real Claude run in a container: after the next deploy check one run.
 
 ## Start runs the agent (fix, not merged)
@@ -1572,7 +1572,7 @@ Built on `task/prv-26-phase-11-trackers`, from `main`. The three adapters came f
 
 ### What works
 
-- **Skills backend** (`apps/server/src/skills/`, `packages/shared/src/skills.ts`).
+- **Skills backend** (`apps/server/src/team/skills/`, `packages/shared/src/skills.ts`).
   - `skills.search|install|list|enable|disable|remove|update`.
   - Installs run the pinned `skills@1.7.0` in a runner with a throwaway home, then move the result into `~/.majhi/skills/<name>/` with `skills-lock.json`.
   - Install and update are a preview and then a confirm of exactly what was previewed (hash checked). Installing never enables.
@@ -1581,7 +1581,7 @@ Built on `task/prv-26-phase-11-trackers`, from `main`. The three adapters came f
 - **Skills in runs** (`apps/server/src/runs/skills.ts`).
   - Each session gets read-only copies of only its agent's enabled skills, and its first prompt names each SKILL.md.
   - Changing an agent's `skills` or `connections` restarts its open sessions at the end of the turn (`RunManager.remountAgent`).
-- **MCP servers** (`apps/server/src/mcp-servers/`).
+- **MCP servers** (`apps/server/src/team/mcp-servers/`).
   - `mcp.search|install|enable|disable` create and switch Phase 10 `mcp` connections. There is no second store.
   - Sources: the MCP Registry (`/v0.1`, then `/v0`), a URL (Streamable HTTP or SSE), a command, or a pasted `mcpServers` snippet.
   - Registry packages are always pinned. Secrets are never taken at install: they come back as `needs` for the write-only secret flow. Required fields block confirm.
@@ -1589,7 +1589,7 @@ Built on `task/prv-26-phase-11-trackers`, from `main`. The three adapters came f
 - **Skills & MCP page** (`/skills`, `apps/web/src/features/skills/`).
   - Skills and MCP servers tabs (`?tab=`), each with Install and a review card, Browse, and the installed list with per-agent toggles.
   - The agent editor has Skills and MCP servers sections.
-- **Install by message** (`apps/server/src/installs/`).
+- **Install by message** (`apps/server/src/team/installs/`).
   - The owner's "@agent install this skill <link>" or "@agent add this MCP server <name, URL, command or snippet>" gets one approval card instead of a turn.
   - Approving installs the item and turns it on for that agent.
   - Secrets come as secret requests bound to the connection, then Test runs.
@@ -2389,7 +2389,7 @@ Works, checked by tests against the fake runtime and the hashed fake embedder (n
 - **When it runs.** When a task becomes done (`TaskService.close`: the merge, the plain close and the rest all pass there) and on `memory.extract(task)`. The close never waits for it or fails because of it. No Housekeeper is silent; any other problem is a warning in the room; a finished run says what was kept, dropped, known and left waiting.
 - **Promotion.** `memory.promote(fact)` for active project facts: a task with no agent, a worktree, the bullet under `## Facts` in `AGENTS.md`, one commit, the task in `review`, `promoted` set.
 
-Try the tests: `npx vitest run apps/server/src/memory apps/server/src/config apps/server/src/agents/rename.test.ts` from the repo root.
+Try the tests: `npx vitest run apps/server/src/memory apps/server/src/config apps/server/src/team/agents/rename.test.ts` from the repo root.
 
 Not checked here: a real Housekeeper session on a real model (the fake runtime answers in tests), Laya's answers on real candidate facts (the tests play the provider; how sure Laya is on these questions is for the owner to watch in the log), and the Docker image (see Part A).
 
@@ -2710,7 +2710,7 @@ Done when: a fake agent pushed past 80% context gets compacted with the event sh
 
 ### The captain (built)
 
-- **majhi-admin MCP server** at `/mcp` (`apps/server/src/admin/`): stateless streamable HTTP, `Authorization: Bearer <token>`, 401 without a valid token, 403 for a browser Origin that is not loopback. One tool per command (`majhi_orgs_create`, ...) with the command's zod input as JSON schema plus `ownerAsked` and `reason`, and `majhi_request_secret`. Tokens map to (task, agent); the run manager issues one when it starts a session for the captain or a root agent with `majhi-admin` in `tools`, and revokes it when the session ends.
+- **majhi-admin MCP server** at `/mcp` (`apps/server/src/team/admin/`): stateless streamable HTTP, `Authorization: Bearer <token>`, 401 without a valid token, 403 for a browser Origin that is not loopback. One tool per command (`majhi_orgs_create`, ...) with the command's zod input as JSON schema plus `ownerAsked` and `reason`, and `majhi_request_secret`. Tokens map to (task, agent); the run manager issues one when it starts a session for the captain or a root agent with `majhi-admin` in `tools`, and revokes it when the session ends.
 - **Approval** (`settings.policy`): `auto` runs, `when-asked` runs when `ownerAsked` is true, `confirm` waits. Every non-read call posts an `approval` card in the agent's task: `applied` (with the config `commit`, so Undo works), `failed`, or `pending` (the agent gets "Waiting for the owner..." at once). `room.approve` runs or rejects it, updates the card and sends the agent a message ("The owner approved: ..."). Commands run through the same dispatcher with the agent as actor and the reason, so history records who did it. Secrets in inputs are redacted on cards, results and errors.
 - **History and undo**: `history.list` reads the config git log (trailers), `history.undo` reverts one commit and refuses on conflict; an applied card shows Undo and becomes `undone`.
 - **Secrets**: `secrets.list|save|remove`; `room.send` and `tasks.create` replace detected secrets with `secret:<name>` (detector in `packages/shared/src/secrets-detect.ts`); `room.secret` answers a request card. Values never reach logs, room items, commits or responses (tests read every file under the majhi home and the config git log).
@@ -3174,7 +3174,7 @@ Left and known: the walk of every place in light and dark was skipped on the own
 Plan: the brief is `docs/briefs/instructions.md`, built in its order: (1) the two texts, (2) helpers in a case, (3) the captain deploys. Tests: the three the brief names, rows 104l to 104n of `docs/briefs/test-guarantees.md`, and the four case replays that were already there.
 
 What works:
-- The captain reads one text (`apps/server/src/admin/captain-text.ts`, 766 words with the writing rule and the screen map, down from 1,603 for the owner's chats and 3,782 for a lane). A task agent's TASK.md Rules are one text (`tasks/agent-text.ts`, 236 words, down from 997). What a rule said about one tool moved into that tool's description; every removed line is in `docs/briefs/instructions-census.md` with where it went.
+- The captain reads one text (`apps/server/src/team/admin/captain-text.ts`, 766 words with the writing rule and the screen map, down from 1,603 for the owner's chats and 3,782 for a lane). A task agent's TASK.md Rules are one text (`tasks/agent-text.ts`, 236 words, down from 997). What a rule said about one tool moved into that tool's description; every removed line is in `docs/briefs/instructions-census.md` with where it went.
 - `majhi_case_help { case, agent?, project?, job }`: one helper per case, in the case's own room and folder, on a branch and worktree of the project for a code fix. It cannot message the client, ask the owner, file a task, merge or close. Its report wakes the captain. Home shows "@agent: job" with a clock while it works. A case with a helper has 60 calls and 90 minutes.
 - `majhi_case_deploy { case, branch }` at Routine and Full: the checks pass, the branch lands, the project's own deploy runs, the version it replaces is noted first. `majhi_case_rollback { case }` puts it back, once. The case summary in Done today says both.
 

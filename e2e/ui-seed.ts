@@ -5,7 +5,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { serializeAgent } from "../apps/server/src/agents/file.ts";
+import { serializeAgent } from "../apps/server/src/team/agents/file.ts";
 import type { Agent } from "../packages/shared/src/index.ts";
 import { HOST_HOME, MAJHI_HOME } from "./paths.ts";
 

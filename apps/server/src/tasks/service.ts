@@ -72,9 +72,6 @@ import {
   taskNameOf,
   WORKERS_MAX,
 } from "@majhi/shared";
-import type { AccountService } from "../accounts/service.ts";
-import { isBossChat } from "../admin/boss.ts";
-import type { AgentStore } from "../agents/store.ts";
 import { auditActor, auditDetail, logShip } from "../audit.ts";
 import { accountsOf } from "../autonomy/spend.ts";
 import { repoDiff } from "../code/git/diff.ts";
@@ -120,6 +117,9 @@ import { commitAll, commitBy, DEFAULT_IDENTITY } from "../runs/checkpoint.ts";
 import type { RunManager } from "../runs/manager.ts";
 import type { UsageRepo } from "../spend/usage/repo.ts";
 import type { Store } from "../store/index.ts";
+import type { AccountService } from "../team/accounts/service.ts";
+import { isBossChat } from "../team/admin/boss.ts";
+import type { AgentStore } from "../team/agents/store.ts";
 import type { TerminalManager } from "../terminal/manager.ts";
 import { taskTerminalKey } from "../terminal/task-terminal.ts";
 import {

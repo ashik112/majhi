@@ -9,10 +9,10 @@ import {
   wikiPageId,
   wikiPageKind,
 } from "@majhi/shared";
-import { redactText } from "../../admin/policy.ts";
 import type { CommandContext, CommandHandlers } from "../../commands/handlers.ts";
 import { UserError } from "../../errors.ts";
 import { type FindingsHandlerDeps, findingActor } from "../../findings/handlers.ts";
+import { redactText } from "../../team/admin/policy.ts";
 import type { WikiAsk } from "./ask.ts";
 import type { DriftOf } from "./drift.ts";
 import { type WikiRepo, WORKSPACE_STATE } from "./repo.ts";

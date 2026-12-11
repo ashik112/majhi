@@ -16,10 +16,6 @@ import {
   type Task,
   type TeamOverride,
 } from "@majhi/shared";
-import { secretName, sessionRuntime, taskHomeOrg } from "../accounts/homes.ts";
-import { ADMIN_SERVER_NAME, type AdminAccess } from "../admin/access.ts";
-import { isBossChat } from "../admin/boss.ts";
-import type { AgentStore } from "../agents/store.ts";
 import { lockWorktree, type RepairResult, repairWorktree, samePath } from "../code/git/worktrees.ts";
 import { combineFacts, type ProjectEnvs } from "../code/project-env/service.ts";
 import { resolvePath } from "../config/load.ts";
@@ -40,9 +36,13 @@ import { CONTAINERS_SERVER_NAME, type RoomAccess, type ToolServer } from "../roo
 import { type GatedTool, gateTools, SERENA_SERVER_NAME, turnedOff } from "../rooms/gating.ts";
 import type { AcpRuntime } from "../runtime.ts";
 import type { SecretStore } from "../secrets/store.ts";
-import type { SkillStore } from "../skills/store.ts";
 import type { Store } from "../store/index.ts";
 import { blockedPaths, checkReadMount, projectsFor, type ReadPolicy } from "../tasks/read-mounts.ts";
+import { secretName, sessionRuntime, taskHomeOrg } from "../team/accounts/homes.ts";
+import { ADMIN_SERVER_NAME, type AdminAccess } from "../team/admin/access.ts";
+import { isBossChat } from "../team/admin/boss.ts";
+import type { AgentStore } from "../team/agents/store.ts";
+import type { SkillStore } from "../team/skills/store.ts";
 import { gitAttribution } from "./attribution.ts";
 import type { ContextBudget } from "./context.ts";
 import { packageCache } from "./package-cache.ts";

@@ -1,9 +1,9 @@
 import type { CommandInput, CommandMeta } from "@majhi/shared";
 import { GLOBAL_CONNECTIONS, LEGACY_PERSONAL, type OrgConfig, type OrgView, PRIVATE } from "@majhi/shared";
-import type { AgentStore } from "../../agents/store.ts";
 import type { ConfigService } from "../../config/service.ts";
 import { renameOrgInConfig, writeOrg } from "../../config/write.ts";
 import { UserError } from "../../errors.ts";
+import type { AgentStore } from "../../team/agents/store.ts";
 import { orgKeys } from "./keys.ts";
 
 export interface OrgCreate extends OrgConfig {

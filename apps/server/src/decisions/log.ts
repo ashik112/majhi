@@ -5,7 +5,7 @@ import {
   DecisionRecordSchema,
 } from "@majhi/shared";
 import type Database from "better-sqlite3";
-import { redactText } from "../admin/policy.ts";
+import { redactText } from "../team/admin/policy.ts";
 
 interface Row {
   id: string;

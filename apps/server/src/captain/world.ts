@@ -9,8 +9,6 @@ import {
   type RoomItem,
   type TaskId,
 } from "@majhi/shared";
-import type { AccountService } from "../accounts/service.ts";
-import type { AdminService } from "../admin/service.ts";
 import { startsWork } from "../autonomy/policy.ts";
 import type { AutonomyService } from "../autonomy/service.ts";
 import { defaultBranch } from "../code/git/git.ts";
@@ -35,6 +33,8 @@ import { captainAnsweredLine } from "../tasks/cards.ts";
 import type { CleanupService } from "../tasks/cleanup.ts";
 import type { TaskFolderSweep } from "../tasks/folder-sweep.ts";
 import type { TaskService } from "../tasks/service.ts";
+import type { AccountService } from "../team/accounts/service.ts";
+import type { AdminService } from "../team/admin/service.ts";
 import { isAnswerTask } from "./answer-check.ts";
 import { answerOnce } from "./keys.ts";
 import type { Lanes } from "./lanes.ts";

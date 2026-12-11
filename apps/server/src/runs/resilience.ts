@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { Task, TaskId } from "@majhi/shared";
 import { waitsForOwner } from "@majhi/shared";
-import { isBossChat } from "../admin/boss.ts";
 import type { ConfigService } from "../config/service.ts";
 import { errorMessage } from "../errors.ts";
 import type { RoomService } from "../room/service.ts";
 import type { Store } from "../store/index.ts";
+import { isBossChat } from "../team/admin/boss.ts";
 import type { RunManager } from "./manager.ts";
 import { NetworkWatch, type Probe } from "./network.ts";
 import { RESUME_GAP_MS, ResumeDrip } from "./resume-drip.ts";

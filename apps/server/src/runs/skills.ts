@@ -3,8 +3,8 @@ import { join } from "node:path";
 import type { RunMount } from "@majhi/acp";
 import { removeRunFiles, runFilesRoot } from "../integrations/connections/run-files.ts";
 import { ownerOnlyDir } from "../integrations/connections/service.ts";
-import { copyFolder } from "../skills/files.ts";
-import type { SkillStore } from "../skills/store.ts";
+import { copyFolder } from "../team/skills/files.ts";
+import type { SkillStore } from "../team/skills/store.ts";
 
 /** What a run holds of its agent's skills: a folder of read-only copies, and how the agent finds them. */
 export interface RunSkills {

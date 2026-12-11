@@ -26,8 +26,6 @@ import {
 } from "@majhi/shared";
 import type { z } from "zod";
 import { resolveActor } from "../actor.ts";
-import { openBossChat, openChat } from "../admin/boss.ts";
-import { cardStats } from "../admin/card-stats.ts";
 import { scheduleHandlers } from "../automation/handlers.ts";
 import { autonomyHandlers } from "../autonomy/handlers.ts";
 import { briefHandlers } from "../brief/handlers.ts";
@@ -67,7 +65,6 @@ import { connectionDir } from "../integrations/connections/service.ts";
 import { gitDrift } from "../knowledge/wiki/drift.ts";
 import { wikiHandlers } from "../knowledge/wiki/handlers.ts";
 import { wikiEnabledFrom } from "../knowledge/wiki/switch.ts";
-import { mcpHandlers } from "../mcp-servers/handlers.ts";
 import { chatHandlers } from "../messaging/chat/handlers.ts";
 import { incidentHandlers } from "../messaging/chat/incident-handlers.ts";
 import { conversationsHandlers } from "../messaging/conversations/handlers.ts";
@@ -83,7 +80,6 @@ import { attributionOf, orgIdentity } from "../runs/attribution.ts";
 import { commitBy } from "../runs/checkpoint.ts";
 import { restoreKey } from "../secrets/restore.ts";
 import type { Services } from "../services.ts";
-import { skillHandlers } from "../skills/handlers.ts";
 import { outcomesHandlers } from "../spend/outcomes/handlers.ts";
 import { backupHandlers } from "../system/backup/handlers.ts";
 import { editorPath } from "../system/editor/allowed.ts";
@@ -98,7 +94,11 @@ import { lookAtTask } from "../tasks/look.ts";
 import type { Provenance } from "../tasks/provenance.ts";
 import { readReport } from "../tasks/report.ts";
 import { typist } from "../tasks/typing.ts";
-import { toolsHandlers } from "../tools/handlers.ts";
+import { openBossChat, openChat } from "../team/admin/boss.ts";
+import { cardStats } from "../team/admin/card-stats.ts";
+import { mcpHandlers } from "../team/mcp-servers/handlers.ts";
+import { skillHandlers } from "../team/skills/handlers.ts";
+import { toolsHandlers } from "../team/tools/handlers.ts";
 
 /** Loading keys and asking the Keychain or keyring can take a few seconds. */
 const SSH_CALL_TIMEOUT_MS = 40_000;

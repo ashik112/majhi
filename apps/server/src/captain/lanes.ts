@@ -9,11 +9,11 @@ import {
   STOPPED_WHY,
   type Task,
 } from "@majhi/shared";
-import type { AgentStore } from "../agents/store.ts";
 import type { ConfigService } from "../config/service.ts";
 import { errorMessage, UserError } from "../errors.ts";
 import type { Store } from "../store/index.ts";
 import type { TaskService } from "../tasks/service.ts";
+import type { AgentStore } from "../team/agents/store.ts";
 import type { CaptainRepo } from "./repo.ts";
 import { providerAllowed } from "./rules.ts";
 

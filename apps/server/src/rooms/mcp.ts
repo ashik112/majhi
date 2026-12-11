@@ -22,11 +22,6 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { Hono } from "hono";
 import { z } from "zod";
-import { redactText } from "../admin/policy.ts";
-import type { AdminService } from "../admin/service.ts";
-import { bearerOf } from "../admin/tokens.ts";
-import { OWNER_ONLY_INPUTS, toolName } from "../admin/tools.ts";
-import type { AgentStore } from "../agents/store.ts";
 import type { ProjectService } from "../code/projects/service.ts";
 import type { ConfigService } from "../config/service.ts";
 import { type ContainersMcpDeps, containersServer } from "../containers/mcp.ts";
@@ -45,11 +40,16 @@ import {
 import type { ProcessManager } from "../processes/manager.ts";
 import { processesServer } from "../processes/mcp.ts";
 import type { RoomService } from "../room/service.ts";
-import { type SkillsMcpDeps, skillsServer } from "../skills/mcp.ts";
 import type { Store } from "../store/index.ts";
 import { reachFromChat } from "../tasks/chat-link.ts";
 import type { Crew } from "../tasks/crew-run.ts";
 import type { TaskService } from "../tasks/service.ts";
+import { redactText } from "../team/admin/policy.ts";
+import type { AdminService } from "../team/admin/service.ts";
+import { bearerOf } from "../team/admin/tokens.ts";
+import { OWNER_ONLY_INPUTS, toolName } from "../team/admin/tools.ts";
+import type { AgentStore } from "../team/agents/store.ts";
+import { type SkillsMcpDeps, skillsServer } from "../team/skills/mcp.ts";
 import {
   CODEX_HOOK_PATH,
   CONNECTIONS_PATH,

@@ -27,8 +27,6 @@ import {
   type Thread,
 } from "@majhi/shared";
 import { z } from "zod";
-import { secretName, sessionRuntime } from "../../accounts/homes.ts";
-import type { AgentStore } from "../../agents/store.ts";
 import type { ConfigService } from "../../config/service.ts";
 import { ask } from "../../decisions/acp.ts";
 import { errorMessage, UserError } from "../../errors.ts";
@@ -40,6 +38,8 @@ import type { AcpRuntime } from "../../runtime.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import { readPrices } from "../../spend/usage/prices.ts";
 import { costTurn, type UsageRecorder } from "../../spend/usage/recorder.ts";
+import { secretName, sessionRuntime } from "../../team/accounts/homes.ts";
+import type { AgentStore } from "../../team/agents/store.ts";
 import { Background } from "./background.ts";
 import type { CurationTask } from "./curator.ts";
 import { readOnlyDecider } from "./read-only.ts";

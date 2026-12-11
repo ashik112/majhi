@@ -1,6 +1,6 @@
 import { AGENT_BLOCKED_COMMANDS } from "@majhi/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { toolName } from "../../admin/tools.ts";
+import { toolName } from "../../team/admin/tools.ts";
 import { type BossWorld, bossWorld } from "../../testing/boss.ts";
 import { CONN, envelope } from "./testing/world.ts";
 

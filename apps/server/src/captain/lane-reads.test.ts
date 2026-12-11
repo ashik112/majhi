@@ -1,7 +1,7 @@
 import { AGENT_BLOCKED_COMMANDS, type CommandName, commands, type Task } from "@majhi/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { toolName } from "../admin/tools.ts";
 import { UsageRepo } from "../spend/usage/repo.ts";
+import { toolName } from "../team/admin/tools.ts";
 import { type BossWorld, bossWorld } from "../testing/boss.ts";
 
 /**

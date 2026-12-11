@@ -7,7 +7,7 @@ import {
 } from "@majhi/shared";
 import type Database from "better-sqlite3";
 import type { z } from "zod";
-import { redactText } from "../admin/policy.ts";
+import { redactText } from "../team/admin/policy.ts";
 
 type Use = z.infer<typeof DecisionUseSchema>;
 

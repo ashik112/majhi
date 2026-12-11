@@ -1,12 +1,12 @@
 import { type AccountModels, type AgentFrontmatter, canWorkIn, resolveTier, type Task } from "@majhi/shared";
-import type { AccountService } from "../accounts/service.ts";
-import { isBossChat } from "../admin/boss.ts";
-import type { AgentStore } from "../agents/store.ts";
 import type { ConfigService } from "../config/service.ts";
 import { readDecisionSettings } from "../decisions/settings.ts";
 import { modelForTier } from "../runs/model-options.ts";
 import { readPrices } from "../spend/usage/prices.ts";
 import type { Store } from "../store/index.ts";
+import type { AccountService } from "../team/accounts/service.ts";
+import { isBossChat } from "../team/admin/boss.ts";
+import type { AgentStore } from "../team/agents/store.ts";
 import { downOf, type Hand, headroomOf, type ReviewerCandidate } from "./crew.ts";
 import type { TaskPlanner } from "./planner.ts";
 import { likelyPaths, overlapsOf } from "./planning.ts";

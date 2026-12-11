@@ -1,7 +1,6 @@
 import { totalmem } from "node:os";
 import { join } from "node:path";
 import type { Hono } from "hono";
-import { WAITING_TEXT } from "./admin/service.ts";
 import { RepoScanner } from "./code/scan/scanner.ts";
 import { createDispatcher } from "./commands/dispatch.ts";
 import { createHandlers, requestRemount } from "./commands/handlers.ts";
@@ -21,6 +20,7 @@ import { HealthService } from "./system/health/service.ts";
 import { HostLink } from "./system/host/link.ts";
 import { SshHostProbe, sshTargets } from "./system/ssh/hosts.ts";
 import { SystemService } from "./system/updates/service.ts";
+import { WAITING_TEXT } from "./team/admin/service.ts";
 
 /** Unused uploads are looked for this often. */
 const UPLOAD_SWEEP_MS = 60 * 60 * 1000;
