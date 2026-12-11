@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
 import { BlockList, isIP, isIPv6 } from "node:net";
-import { networkInterfaces } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { SandboxManager, type SandboxRuntimeConfig } from "@anthropic-ai/sandbox-runtime";
 import { killTree } from "../exec.ts";
@@ -125,7 +126,8 @@ function unique(paths: string[]): string[] {
  * it. So no granted path may hold one of the other kind. A mount that holds a mount of the other kind is
  * split into its entries, each taking the mount's kind unless it is a mount itself, down to where nothing
  * of the other kind is inside. A file that appears later right inside a split folder is neither.
- * The same path mounted both ways is read-only.
+ * The same path mounted both ways is read-only. Every mount is granted itself, also inside another of its kind:
+ * a hidden folder between the two (the owner's home, majhi's) would hide it, and the grant brings it back.
  */
 function fileRules(mounts: RunMount[], list: (dir: string) => string[]) {
   const writable = new Map<string, boolean>();
@@ -144,9 +146,7 @@ function fileRules(mounts: RunMount[], list: (dir: string) => string[]) {
     }
     for (const entry of list(path)) place(join(path, entry), own);
   };
-  for (const path of paths) {
-    if (!paths.some((p) => strictlyInside(path, p))) place(path, writable.get(path) === true);
-  }
+  for (const path of paths) place(path, writable.get(path) === true);
   return { allowWrite: unique(allowWrite), readOnly: unique(readOnly) };
 }
 
@@ -178,7 +178,7 @@ export function runPolicy(req: SpawnRequest, cfg: SandboxRunnerConfig): RunPolic
       );
     }
   }
-  // A scratch run's folder is a throwaway one of its own: a native run uses it in place.
+  // A scratch run's folder is a throwaway one of its own (the spawner makes it), used in place.
   const mounts = req.scratch === true ? [{ path: req.cwd }, ...checked] : checked;
   const secret = unique([cfg.majhiHome, ...cfg.protectedPaths]);
   for (const r of cfg.readable) {
@@ -246,10 +246,27 @@ export interface SandboxSpawnerConfig extends Omit<SandboxRunnerConfig, "hidden"
 export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntime = SandboxManager): Spawner {
   let ready: Promise<void> | undefined;
   let server: { host: string; port: number } | undefined;
-  return async (req): Promise<Spawned> => {
+  return async (asked): Promise<Spawned> => {
     if (process.platform === "win32") {
       throw new Error("The native runner does not run on Windows yet.");
     }
+    // A scratch run (a probe, a sign-in, a usage read) names a folder like `/tmp` that a container has to
+    // itself. Here that folder is the machine's: the run gets an empty one of its own instead, gone after it.
+    const scratch = asked.scratch === true ? await mkdtemp(join(tmpdir(), "majhi-run-")) : undefined;
+    const removeScratch = () =>
+      scratch === undefined
+        ? undefined
+        : void rm(scratch, { recursive: true, force: true }).catch(() => undefined);
+    const req = scratch === undefined ? asked : { ...asked, cwd: scratch };
+    try {
+      return await start(req, removeScratch);
+    } catch (err) {
+      removeScratch();
+      throw err;
+    }
+  };
+
+  async function start(req: SpawnRequest, removeScratch: () => void): Promise<Spawned> {
     const [hidden, readable] = await Promise.all([cfg.hidden(), cfg.readable()]);
     const policy = runPolicy(req, { ...cfg, hidden, readable });
     if (ready === undefined) {
@@ -272,6 +289,8 @@ export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntim
       detached: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
+    child.once("exit", removeScratch);
+    child.once("error", removeScratch);
     return { child, cwd: req.cwd, kill: () => killTree(child) };
-  };
+  }
 }

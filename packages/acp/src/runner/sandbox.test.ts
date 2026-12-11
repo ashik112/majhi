@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -108,6 +109,14 @@ describe("native run policy", () => {
       expect(allowWrite).not.toContain(path);
       expect(allowRead).not.toContain(path);
     }
+  });
+
+  it("grants a mount itself inside another of its kind, so a hidden folder between them does not hide it", () => {
+    // A probe whose scratch folder holds the owner's home, which holds the account folder.
+    const probe = request({ cwd: root, scratch: true, mounts: [] });
+    const { allowWrite, denyRead } = runPolicy(probe, cfg).filesystem;
+    expect(allowWrite).toEqual(expect.arrayContaining([root, accountFolder("claude-acme")]));
+    expect(denyRead).toContain(home);
   });
 
   it("hides the owner's home, the workspace roots, majhi's folder and the key, and lets back in only the run's mounts and the tool folders", () => {
@@ -225,4 +234,37 @@ describe("native spawner", () => {
       expect(calls.configs[0]).toEqual(runPolicy(req, cfg));
     },
   );
+
+  it.skipIf(process.platform === "win32")(
+    "gives a scratch run an empty folder of its own, never the machine's /tmp, and removes it after",
+    async () => {
+      const configs: { filesystem: { allowWrite: string[] } }[] = [];
+      const spawner = sandboxSpawner(
+        {
+          ...cfg,
+          hidden: async () => cfg.hidden,
+          readable: async () => cfg.readable,
+          server: () => undefined,
+        },
+        {
+          initialize: async () => undefined,
+          wrapWithSandbox: async (_line, _shell, custom) => {
+            configs.push(custom as (typeof configs)[number]);
+            return "true";
+          },
+        },
+      );
+      const run = await spawner(request({ cwd: "/tmp", scratch: true, mounts: [] }));
+      expect(run.cwd).not.toBe("/tmp");
+      expect(configs[0]?.filesystem.allowWrite).toContain(run.cwd);
+      expect(configs[0]?.filesystem.allowWrite).not.toContain("/tmp");
+      await new Promise((r) => run.child.on("exit", r));
+      await until(() => !existsSync(run.cwd));
+    },
+  );
 });
+
+async function until(ok: () => boolean): Promise<void> {
+  for (let i = 0; i < 50 && !ok(); i++) await new Promise((r) => setTimeout(r, 20));
+  expect(ok()).toBe(true);
+}
