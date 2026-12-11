@@ -271,6 +271,44 @@ describe("native spawner", () => {
   );
 });
 
+describe("native session home", () => {
+  it.skipIf(process.platform === "win32")(
+    "gives a session its own account folder as home, and never another account's",
+    async () => {
+      const configs: { filesystem: { allowWrite: string[] } }[] = [];
+      const spawner = sandboxSpawner(
+        {
+          ...cfg,
+          hidden: async () => cfg.hidden,
+          readable: async () => cfg.readable,
+          server: () => undefined,
+        },
+        {
+          initialize: async () => undefined,
+          wrapWithSandbox: async (_line, _shell, custom) => {
+            configs.push(custom as (typeof configs)[number]);
+            return "true";
+          },
+        },
+      );
+      const session = (id: string) =>
+        request({ accountFolder: false, account: { tool: "claude", home: accountFolder(id) } });
+      const run = await spawner(session("claude-acme"));
+      await new Promise((r) => run.child.on("exit", r));
+      expect(configs[0]?.filesystem.allowWrite).toContain(accountFolder("claude-acme"));
+      // Not an account's folder: a session cannot name majhi's own folder, or anything else in it, as its home.
+      await expect(
+        spawner(request({ accountFolder: false, account: { tool: "claude", home: majhiHome } })),
+      ).rejects.toThrow(MountRefused);
+      await expect(
+        spawner(
+          request({ accountFolder: false, account: { tool: "claude", home: join(majhiHome, "agents") } }),
+        ),
+      ).rejects.toThrow(MountRefused);
+    },
+  );
+});
+
 async function until(ok: () => boolean): Promise<void> {
   for (let i = 0; i < 50 && !ok(); i++) await new Promise((r) => setTimeout(r, 20));
   expect(ok()).toBe(true);

@@ -262,6 +262,11 @@ export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntim
     const removeTmp = () => void rm(tmp, { recursive: true, force: true }).catch(() => undefined);
     const req: SpawnRequest = {
       ...asked,
+      // A session's home is its account's own folder, as next to majhi (`sessionRuntime`): it gets that folder
+      // and nothing else of majhi's. `runMounts` still refuses any other account's folder.
+      ...(asked.account !== undefined && asked.account.accountHome === undefined
+        ? { accountFolder: true }
+        : {}),
       ...(asked.scratch === true ? { cwd: tmp } : {}),
       mounts: [...(asked.mounts ?? []), { path: tmp }],
     };
