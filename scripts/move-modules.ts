@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Moves source folders or files and rewrites every relative import that points at them or out of them.
  *
  *   pnpm exec tsx scripts/move-modules.ts apps/server/src/rooms=apps/server/src/work/rooms [...more]
