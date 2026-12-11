@@ -164,6 +164,8 @@ describe("native run policy", () => {
     }
     for (const host of [
       "127.0.0.1",
+      "localhost",
+      "api.LOCALHOST.",
       "0.0.0.0",
       "[::1]",
       "::ffff:127.0.0.1",

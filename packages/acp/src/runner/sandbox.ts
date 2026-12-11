@@ -94,7 +94,8 @@ export function allowPublicHost(ownAddresses: string[]): (target: { host: string
   return async ({ host }) => {
     const address = host.replace(/^\[(.*)\]$/, "$1").replace(/%.*$/, "");
     const family = isIP(address);
-    if (family === 0) return true;
+    // sandbox-runtime does not check what `localhost` resolves to.
+    if (family === 0) return !/(^|\.)localhost\.?$/i.test(address);
     // IPv4 carried in IPv6. Not a range in the list: BlockList would match every IPv4 address against it.
     if (family === 6 && /^::ffff:/i.test(address)) return false;
     return !blocked.check(address, family === 6 ? "ipv6" : "ipv4");

@@ -154,8 +154,8 @@ describe.skipIf(!enabled)("native runner on this machine", () => {
   it("reaches public hosts and majhi's one port, never another local port or a private address", async () => {
     expect((await run(fetchFrom("https://example.com"))).out).toContain("GOT");
     expect((await run(fetchFrom(`http://127.0.0.1:${portOf(majhi)}/mcp`))).out).toContain("GOT MAJHI-MCP");
-    // Another local port, by address and by name.
-    for (const host of ["127.0.0.1", "localhost"]) {
+    // Another local port, by address, by name, and by a public name that resolves to loopback.
+    for (const host of ["127.0.0.1", "localhost", "127.0.0.1.nip.io"]) {
       const local = (await run(fetchFrom(`http://${host}:${portOf(other)}/`))).out;
       expect(local, host).not.toContain("OTHER-LOCAL-SERVICE");
     }
