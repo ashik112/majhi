@@ -3337,3 +3337,15 @@ What works: a workspace's page has "Computer access": Full or Sandboxed. Private
 How to try: run majhi with MAJHI_RUNNER=sandbox, start a Private task and ask the agent to list your home folder; then a client task, which cannot.
 
 Owner only: try it on the Mac with a real account.
+## Cards that stop breaking, 2026-12-11 (branch fix/cards)
+
+The cause behind the repeated card fixes: each card lives in the room and also in memory (a run's waiter, the captain's card list, an approval's input, a held click), and each close path updated only one side. Fixed:
+- A card closed by the sweep clears everything memory kept for it: the held click, the waiter, the input.
+- An expired captain card closes on its own, and no longer holds the task's next step.
+- An approval whose secret a restart lost closes with a line, and the agent finds a note to ask again; before, every click failed.
+- An ask answer the agent cannot get leaves the card open with the reason, instead of saying answered.
+- The room and Needs you hold one card's answer under one key, so one Undo covers both.
+- The captain's or majhi's answer no longer restarts a task only the owner may resume; the agent reads it later.
+- A question card whose held answer failed frees itself instead of staying locked on "Sending".
+
+Left: an Undo window click is lost if majhi crashes in those 5 seconds (rare); a reloaded page does not show a held answer.
