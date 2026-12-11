@@ -228,10 +228,17 @@ describe("native spawner", () => {
       expect(calls.init).toBe(1);
       // A public host no list names is allowed, as in a runner container.
       expect(calls.asks).toEqual([true]);
-      expect(calls.lines[0]).toBe(runLine(["node", "adapter.js", "it's"], { host: "127.0.0.1" }));
-      expect(calls.lines[0]?.endsWith(` '127.0.0.1' 'node' 'adapter.js' 'it'\\''s'`)).toBe(true);
-      expect(runLine(["node"], undefined)).toBe("'node'");
-      expect(calls.configs[0]).toEqual(runPolicy(req, cfg));
+      // Each run has a temp folder of its own, writable, as TMPDIR, and gone after it.
+      const policy = calls.configs[0] as { filesystem: { allowWrite: string[] } };
+      const tmp = policy.filesystem.allowWrite.find((p) => p.includes("majhi-run-"));
+      expect(tmp).toBeDefined();
+      expect(calls.lines[0]).toBe(runLine(["node", "adapter.js", "it's"], { host: "127.0.0.1" }, tmp ?? ""));
+      expect(calls.lines[0]?.endsWith(` '127.0.0.1' '${tmp}' 'node' 'adapter.js' 'it'\\''s'`)).toBe(true);
+      expect(calls.configs[0]).toEqual(
+        runPolicy({ ...req, mounts: [...(req.mounts ?? []), { path: tmp ?? "" }] }, cfg),
+      );
+      expect(calls.configs[1]).not.toEqual(calls.configs[0]);
+      await until(() => !existsSync(tmp ?? ""));
     },
   );
 

@@ -149,6 +149,10 @@ describe.skipIf(!enabled)("native runner on this machine", () => {
     expect((await run(`cat '${join(home, "notes.txt")}'`)).out).not.toContain("OWNER-PRIVATE");
     expect((await run(`cat '${join(majhiHome, "secrets.age")}'`)).out).not.toContain("MAJHI-SECRET");
     expect((await run("cat add.js")).code).toBe(0);
+    // Its own temp folder, not the machine's /tmp.
+    const tmp = await run('touch "$TMPDIR/x" && echo "TMP $TMPDIR"');
+    expect(tmp.out, tmp.out).toContain("TMP ");
+    expect(tmp.out).not.toContain("TMP /tmp\n");
   });
 
   it("reaches public hosts and majhi's one port, never another local port or a private address", async () => {

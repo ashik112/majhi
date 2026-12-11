@@ -203,22 +203,26 @@ export function runPolicy(req: SpawnRequest, cfg: SandboxRunnerConfig): RunPolic
 const shellQuote = (arg: string) => `'${arg.replaceAll("'", `'\\''`)}'`;
 
 /**
- * Runs `$2...` with `$1` taken out of NO_PROXY. sandbox-runtime lists loopback there, so clients would call
- * majhi's port directly, which the sandbox cannot reach (Linux gives it its own loopback, macOS refuses local
- * ports): through the proxy, majhi's one port is allowed. Its other entries stay as sandbox-runtime set them.
+ * Runs `$3...` with its own temp folder `$2` as TMPDIR, and with `$1` (majhi's host, or nothing) taken out of
+ * NO_PROXY. sandbox-runtime lists loopback there, so clients would call majhi's port directly, which the sandbox
+ * cannot reach (Linux gives it its own loopback, macOS refuses local ports): through the proxy, majhi's one port
+ * is allowed. NO_PROXY's other entries stay as sandbox-runtime set them.
  */
-const SKIP_PROXY_EXCEPT = [
+const RUN_PRELUDE = [
   "set -f",
-  'drop=$1; shift; kept=""; IFS=,',
-  'for h in ${NO_PROXY-}; do [ "$h" = "$drop" ] || kept=${kept:+$kept,}$h; done',
-  'NO_PROXY=$kept; no_proxy=$kept; export NO_PROXY no_proxy; exec "$@"',
+  "drop=$1; TMPDIR=$2; export TMPDIR; shift 2",
+  'if [ -n "$drop" ]; then',
+  '  kept=""; IFS=,',
+  '  for h in ${NO_PROXY-}; do [ "$h" = "$drop" ] || kept=${kept:+$kept,}$h; done',
+  "  NO_PROXY=$kept; no_proxy=$kept; export NO_PROXY no_proxy",
+  "fi",
+  'exec "$@"',
 ].join("\n");
 
 /** The command line a run starts with inside the sandbox. */
-export function runLine(command: string[], server: { host: string } | undefined): string {
+export function runLine(command: string[], server: { host: string } | undefined, tmp: string): string {
   const argv = command.map(shellQuote).join(" ");
-  if (server === undefined) return argv;
-  return `/bin/sh -c ${shellQuote(SKIP_PROXY_EXCEPT)} sh ${shellQuote(server.host)} ${argv}`;
+  return `/bin/sh -c ${shellQuote(RUN_PRELUDE)} sh ${shellQuote(server?.host ?? "")} ${shellQuote(tmp)} ${argv}`;
 }
 
 /** What the spawner needs of sandbox-runtime. Tests pass a fake. */
@@ -242,6 +246,10 @@ export interface SandboxSpawnerConfig extends Omit<SandboxRunnerConfig, "hidden"
 /**
  * Starts each run in its own sandbox. The sandbox is set up once (`baseConfig`); each run then passes its own
  * file rules. macOS and Linux only: on Windows, sandbox-runtime cannot vary the file rules per command yet.
+ *
+ * A container has its own `/tmp`; a native run has the machine's, which it may not write. So each run gets an
+ * empty temp folder of its own, as TMPDIR, removed when it ends. A scratch run (a probe, a sign-in, a usage read)
+ * names a folder like `/tmp` to work in: it works in that temp folder instead.
  */
 export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntime = SandboxManager): Spawner {
   let ready: Promise<void> | undefined;
@@ -250,23 +258,22 @@ export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntim
     if (process.platform === "win32") {
       throw new Error("The native runner does not run on Windows yet.");
     }
-    // A scratch run (a probe, a sign-in, a usage read) names a folder like `/tmp` that a container has to
-    // itself. Here that folder is the machine's: the run gets an empty one of its own instead, gone after it.
-    const scratch = asked.scratch === true ? await mkdtemp(join(tmpdir(), "majhi-run-")) : undefined;
-    const removeScratch = () =>
-      scratch === undefined
-        ? undefined
-        : void rm(scratch, { recursive: true, force: true }).catch(() => undefined);
-    const req = scratch === undefined ? asked : { ...asked, cwd: scratch };
+    const tmp = await mkdtemp(join(tmpdir(), "majhi-run-"));
+    const removeTmp = () => void rm(tmp, { recursive: true, force: true }).catch(() => undefined);
+    const req: SpawnRequest = {
+      ...asked,
+      ...(asked.scratch === true ? { cwd: tmp } : {}),
+      mounts: [...(asked.mounts ?? []), { path: tmp }],
+    };
     try {
-      return await start(req, removeScratch);
+      return await start(req, tmp, removeTmp);
     } catch (err) {
-      removeScratch();
+      removeTmp();
       throw err;
     }
   };
 
-  async function start(req: SpawnRequest, removeScratch: () => void): Promise<Spawned> {
+  async function start(req: SpawnRequest, tmp: string, removeTmp: () => void): Promise<Spawned> {
     const [hidden, readable] = await Promise.all([cfg.hidden(), cfg.readable()]);
     const policy = runPolicy(req, { ...cfg, hidden, readable });
     if (ready === undefined) {
@@ -280,17 +287,17 @@ export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntim
         });
     }
     await ready;
-    const line = runLine([req.command.command, ...req.command.args], server);
+    const line = runLine([req.command.command, ...req.command.args], server, tmp);
     const wrapped = await runtime.wrapWithSandbox(line, undefined, policy);
     const child = spawn(wrapped, {
       shell: true,
-      env: req.env,
+      env: { ...req.env, TMPDIR: tmp },
       cwd: req.cwd,
       detached: true,
       stdio: ["pipe", "pipe", "pipe"],
     });
-    child.once("exit", removeScratch);
-    child.once("error", removeScratch);
+    child.once("exit", removeTmp);
+    child.once("error", removeTmp);
     return { child, cwd: req.cwd, kill: () => killTree(child) };
   }
 }
