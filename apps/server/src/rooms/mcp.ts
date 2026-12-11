@@ -27,6 +27,7 @@ import type { AdminService } from "../admin/service.ts";
 import { bearerOf } from "../admin/tokens.ts";
 import { OWNER_ONLY_INPUTS, toolName } from "../admin/tools.ts";
 import type { AgentStore } from "../agents/store.ts";
+import type { ProjectService } from "../code/projects/service.ts";
 import type { ConfigService } from "../config/service.ts";
 import { type ContainersMcpDeps, containersServer } from "../containers/mcp.ts";
 import { errorMessage, formatIssues } from "../errors.ts";
@@ -43,7 +44,6 @@ import {
 } from "../knowledge/reader/tools.ts";
 import type { ProcessManager } from "../processes/manager.ts";
 import { processesServer } from "../processes/mcp.ts";
-import type { ProjectService } from "../projects/service.ts";
 import type { RoomService } from "../room/service.ts";
 import { type SkillsMcpDeps, skillsServer } from "../skills/mcp.ts";
 import type { Store } from "../store/index.ts";

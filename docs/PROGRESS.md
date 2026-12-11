@@ -470,7 +470,7 @@ Who ships a task is one decision now: the workspace's authority rows refined by 
 **What works.**
 - Three new rows, Deploy staging, Deploy production and Tell the client, default You, stored and editable; nothing acts on them yet (phase C deploys, phase D sends). Full access never grants them.
 - Ship rules under `autonomy.orgs.<id>.ships`: `when {types, areas?, maxChangedLines?, projects?}` and Captain or You for Merge, Deploy staging, Deploy production and Tell. First match wins, else the row. A rule that cannot see the task never matches it. Another workspace's rules never apply. While Autonomous is Off every step is the owner's.
-- One decision, `apps/server/src/ship/plan.ts`: the chore, the lane gate, the policy table, the hard limits, the lead's merge card, the hand-off's conflict question and the merge request timer all read it. Every guard stays where it was (green hand-off for the exact head, secret scan, protected repos, branch allowlist, hours and freezes, typing, one ship per state, the re-check).
+- One decision, `apps/server/src/code/ship/plan.ts`: the chore, the lane gate, the policy table, the hard limits, the lead's merge card, the hand-off's conflict question and the merge request timer all read it. Every guard stays where it was (green hand-off for the exact head, secret scan, protected repos, branch allowlist, hours and freezes, typing, one ship per state, the re-check).
 - `orgs.<id>.merge` is folded into the Merge row at start (`auto-if-green` becomes Captain) and removed, with the field, its form control and its code. The owner's own Merge click on a merge request is always allowed.
 - A project whose repos all have a merge request token lands by merge request: the captain opens it and merges it once CI passes. Others merge locally, pushing the base branch only where Push is the captain's. The lane's `tasks.merge` pushes where the chore would.
 - The trail's `ship` step says "Merge waits for you" (or Push) for a task in review whose step the rules leave to the owner, read from `tasks.detail`. The merge request card says who merges.
@@ -1759,7 +1759,7 @@ Only the owner can check a real captain account running lanes overnight with rea
 
 ## Onboarding and git connect (plan)
 
-**Status.** The contract is on `feat/onboarding-contract`: schemas and commands in `packages/shared` (`git-signin.ts`, `remote-repos.ts`, `project-create.ts`, `onboarding.ts`, new host jobs in `host.ts`), stub handlers in `apps/server/src/gitConnect/` (501 until built), the Bitbucket callback route stub, the `signins` and `clones` event topics, and the host progress route. The brief is `docs/briefs/onboarding-and-git-connect.md`. Two agents build from it: server and host, and the onboarding UI against the stubs.
+**Status.** The contract is on `feat/onboarding-contract`: schemas and commands in `packages/shared` (`git-signin.ts`, `remote-repos.ts`, `project-create.ts`, `onboarding.ts`, new host jobs in `host.ts`), stub handlers in `apps/server/src/code/git-connect/` (501 until built), the Bitbucket callback route stub, the `signins` and `clones` event topics, and the host progress route. The brief is `docs/briefs/onboarding-and-git-connect.md`. Two agents build from it: server and host, and the onboarding UI against the stubs.
 
 ### What will be built, in order
 
@@ -1793,7 +1793,7 @@ Only the owner can check a real captain account running lanes overnight with rea
 
 **How to try it.** With no app set, Sign in answers the setup card. Save a GitHub client ID with Enable Device Flow (`git.oauthApps.set`), then `git.signIn.start {org, kind: "github"}`, enter the code, and `git.signIn.poll` reaches `done`; `git.remoteRepos` lists the account's repos; `projects.clone` clones one into `<root>/<workspace>/<repo>` with the host helper running.
 
-**Tests.** `apps/server/src/gitConnect/*.test.ts` (flows, sign-in with a fake GitHub, GitLab and Bitbucket, tokens and refresh, path rule and remote keys, clone jobs and restart tidying, host repo paging and filtering, and an integration test that drives the commands with a played host helper against local bare repos) and `apps/host/src/gitClone.test.ts` (askpass, clone with progress and cleanup, ls-remote, push with a token). No test reaches a real git host; a test asserts that no sign-in event, status, page or error holds a token or code.
+**Tests.** `apps/server/src/code/git-connect/*.test.ts` (flows, sign-in with a fake GitHub, GitLab and Bitbucket, tokens and refresh, path rule and remote keys, clone jobs and restart tidying, host repo paging and filtering, and an integration test that drives the commands with a played host helper against local bare repos) and `apps/host/src/gitClone.test.ts` (askpass, clone with progress and cleanup, ls-remote, push with a token). No test reaches a real git host; a test asserts that no sign-in event, status, page or error holds a token or code.
 
 **Left and known issues**
 - The built-in GitHub and gitlab.com client IDs are empty until the owner registers majhi's apps and pastes the IDs into `BUILT_IN_OAUTH_APPS`.
@@ -2480,7 +2480,7 @@ Branch `task/prv-19-phase-4-multi-repo-and-mrs`, from `main` (Phase 3 merged). S
 
 ### Done when, status
 
-- [x] One task changes two repos on two different hosts and ends with two linked MRs merged in order. `apps/server/src/mrs/flow.test.ts`, first test: `acme-api` on GitHub and `acme-web` on GitLab, web depends on api, the task lists web first; the MRs are opened with each description naming both, merged api then web, the task is done, the worktrees are gone, and a task waiting on it with `merged` starts from the updated base.
+- [x] One task changes two repos on two different hosts and ends with two linked MRs merged in order. `apps/server/src/code/mrs/flow.test.ts`, first test: `acme-api` on GitHub and `acme-web` on GitLab, web depends on api, the task lists web first; the MRs are opened with each description naming both, merged api then web, the task is done, the worktrees are gone, and a task waiting on it with `merged` starts from the updated base.
 
 ### What works (server)
 
@@ -3211,7 +3211,7 @@ What works:
 - `projectenv/`: `python.ts` plans the install from the project's files (CI install step or card install command, else uv.lock, requirements, pyproject; monorepo folder from the test check's folder), `system-needs.ts` is the typed table of system packages, `build.ts` writes the build script, `service.ts` keeps one environment per workspace and project (`<majhi home>/envs/<org>/<project>/<key>`, `ready.json` last), one build at a time, the same build for two tasks that need the same key. The run manager waits for it in `startSession`: "Preparing the project's environment (2:14)" on the agent's line, nothing starts or wakes; a failed build is one room line with the step and the end of the log, no card, and the agent starts without the environment (TASK.md says it failed); the same key is not built again until its inputs or the runner image change. Runs, processes and hand-off checks mount the environment read-only and put its `bin` first on PATH. The hand-off's install step makes the environment current and skips the project's own install command for such a project (it would write into the read-only folder); a changed requirements file builds a new one there. TASK.md says where it is under the repo's line.
 - uv in the runner image; `UV_CACHE_DIR` in the workspace package store; `envs` in the runner's mount rules and in the config history's ignore list.
 
-How to try it: `pnpm exec vitest run apps/server/src/projectenv/gate.test.ts`. Rows 104r and 104s of `docs/briefs/test-guarantees.md`.
+How to try it: `pnpm exec vitest run apps/server/src/code/project-env/gate.test.ts`. Rows 104r and 104s of `docs/briefs/test-guarantees.md`.
 
 Checked: typecheck of all workspaces; biome on the changed files; the two new tests; `pnpm exec vitest run` once at the end (124 files, 607 tests passed, 1 skipped). Real docker was not used: the build runner is a fake in the tests. The hand-off install step with an environment was checked once with a scratch test (not kept): no install command ran, a failed build failed the Install step with its card text and skipped the rest.
 

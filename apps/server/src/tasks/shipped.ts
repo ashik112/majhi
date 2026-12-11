@@ -1,6 +1,6 @@
 import type { TaskRepo, UnshippedRepo } from "@majhi/shared";
+import { git, gitOk, localBranchExists, refIsThere } from "../code/git/git.ts";
 import { errorMessage } from "../errors.ts";
-import { git, gitOk, localBranchExists, refIsThere } from "../git/git.ts";
 
 /** Past this many changed files the squash check is skipped: the branch counts by its commits. */
 const MAX_SQUASH_FILES = 500;

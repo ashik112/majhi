@@ -1,6 +1,6 @@
 import { lstat, readdir, realpath, rm } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { git, gitOk } from "../git/git.ts";
+import { git, gitOk } from "../code/git/git.ts";
 
 /** Regenerable dependency and tool caches. Source, virtual environments and data are excluded. */
 const CACHE_NAMES = new Set([

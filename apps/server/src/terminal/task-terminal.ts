@@ -3,8 +3,8 @@ import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, relative, sep } from "node:path";
 import type { BaseEnv, RunMount, SpawnRequest, TtyLaunch } from "@majhi/acp";
 import type { Task } from "@majhi/shared";
+import { withExcludes } from "../code/git/worktree-excludes.ts";
 import { UserError } from "../errors.ts";
-import { withExcludes } from "../git/worktree-excludes.ts";
 import type { PackageStoreFor } from "../runs/package-cache.ts";
 import type { Terminal, TerminalManager, TerminalSpec } from "./manager.ts";
 

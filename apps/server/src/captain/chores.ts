@@ -1,6 +1,6 @@
 import type { CaptainChore } from "@majhi/shared";
+import { opensMergeRequest, type ShipPlan, shipAsked } from "../code/ship/plan.ts";
 import { runFollowUps } from "../findings/followups.ts";
-import { opensMergeRequest, type ShipPlan, shipAsked } from "../ship/plan.ts";
 import { sizeText } from "../tasks/folder-sweep.ts";
 import { answerGate, judgeReport, summaryLine } from "./answer-check.ts";
 import { shipState } from "./keys.ts";

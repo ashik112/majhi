@@ -1,6 +1,6 @@
 import type { DeployEnvironment, DeployRunStep } from "@majhi/shared";
 import { describe, expect, it } from "vitest";
-import type { ProjectInfo } from "../../projects/service.ts";
+import type { ProjectInfo } from "../../code/projects/service.ts";
 import { type DiscoverInput, discoverEnvironments } from "./discover.ts";
 import { DeployDiscovery } from "./discovery.ts";
 import { nextPatch } from "./recipe.ts";

@@ -34,13 +34,30 @@ import { briefHandlers } from "../brief/handlers.ts";
 import { captainHandlers } from "../captain/handlers.ts";
 import { answerOnce } from "../captain/keys.ts";
 import { isRootChat } from "../captain/tell.ts";
+import { bitbucketKeyFingerprints, fingerprintOfPublicKey, type KeyOwner } from "../code/git/keyOwners.ts";
+import { gitConnectHandlers } from "../code/git-connect/handlers.ts";
+import { hostNameOf, repoSlug, rewriteRemoteUrl } from "../code/mrs/remote.ts";
+import {
+  checkSavedLogin,
+  checkToken,
+  fetchProbe,
+  fetchPublicProfile,
+  mrKindOf,
+  setGitAccount,
+  tokenRequest,
+  useSavedLogin,
+} from "../code/orgs/gitAccount.ts";
+import { type AdoptDeps, useGitLogin } from "../code/orgs/gitLogin.ts";
+import { CheckCache, gitStatus } from "../code/orgs/gitStatus.ts";
+import { readGitMeta } from "../code/scan/gitMeta.ts";
+import { classifyHost } from "../code/scan/remote.ts";
+import type { RepoScanner } from "../code/scan/scanner.ts";
+import { sshConfigHosts } from "../code/scan/sshConfig.ts";
 import { resolvePath } from "../config/load.ts";
 import type { ConfigService } from "../config/service.ts";
 import { errorMessage, UserError } from "../errors.ts";
 import { findingsHandlers } from "../findings/handlers.ts";
 import { isDirectory } from "../fs.ts";
-import { bitbucketKeyFingerprints, fingerprintOfPublicKey, type KeyOwner } from "../git/keyOwners.ts";
-import { gitConnectHandlers } from "../gitConnect/handlers.ts";
 import { handoffHandlers } from "../handoff/handlers.ts";
 import { connectHandlers } from "../integrations/connect/handlers.ts";
 import { connectionHandlers } from "../integrations/connections/handlers.ts";
@@ -56,31 +73,14 @@ import { incidentHandlers } from "../messaging/chat/incident-handlers.ts";
 import { conversationsHandlers } from "../messaging/conversations/handlers.ts";
 import { inboxHandlers } from "../messaging/inbox/handlers.ts";
 import { noticesHandlers } from "../messaging/notices/handlers.ts";
-import { hostNameOf, repoSlug, rewriteRemoteUrl } from "../mrs/remote.ts";
 import { caseHandlers } from "../operations/cases/handlers.ts";
 import { stepLine } from "../operations/deploy/blocked.ts";
 import { environmentsProblem } from "../operations/deploy/rails.ts";
 import { TriggerAlias, triggerHandlers } from "../operations/ops/anything/triggers.ts";
 import { opsHandlers } from "../operations/ops/handlers.ts";
-import {
-  checkSavedLogin,
-  checkToken,
-  fetchProbe,
-  fetchPublicProfile,
-  mrKindOf,
-  setGitAccount,
-  tokenRequest,
-  useSavedLogin,
-} from "../orgs/gitAccount.ts";
-import { type AdoptDeps, useGitLogin } from "../orgs/gitLogin.ts";
-import { CheckCache, gitStatus } from "../orgs/gitStatus.ts";
 import { playbookHandlers } from "../playbooks/handlers.ts";
 import { attributionOf, orgIdentity } from "../runs/attribution.ts";
 import { commitBy } from "../runs/checkpoint.ts";
-import { readGitMeta } from "../scan/gitMeta.ts";
-import { classifyHost } from "../scan/remote.ts";
-import type { RepoScanner } from "../scan/scanner.ts";
-import { sshConfigHosts } from "../scan/sshConfig.ts";
 import { restoreKey } from "../secrets/restore.ts";
 import type { Services } from "../services.ts";
 import { skillHandlers } from "../skills/handlers.ts";

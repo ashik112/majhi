@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import type { CiService } from "../ci/jobs.ts";
+import type { CiService } from "../code/ci/jobs.ts";
 import type { ExecResult } from "./service.ts";
 
 /**

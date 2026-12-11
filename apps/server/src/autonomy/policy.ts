@@ -7,7 +7,7 @@ import {
   shipSteps,
 } from "@majhi/shared";
 import { askedSentence, authorityOf, incidentShipsOf, levelOf } from "../captain/levels.ts";
-import { type ShipPlan, shipAsked } from "../ship/plan.ts";
+import { type ShipPlan, shipAsked } from "../code/ship/plan.ts";
 import { holdCovering } from "./spend.ts";
 
 /**

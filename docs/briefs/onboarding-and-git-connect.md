@@ -4,7 +4,7 @@ Git sign-in per workspace, remote repos, clone, new project, and a rebuilt first
 
 This brief is the contract. Two agents build from it in parallel:
 
-- **Server and host:** `apps/server/src/gitConnect/` (built) and `apps/host` (built).
+- **Server and host:** `apps/server/src/code/git-connect/` (built) and `apps/host` (built).
 - **Onboarding UI:** `apps/web/src/onboarding/`, against the stubs.
 
 Neither changes a schema in `packages/shared` without saying so to the other.
@@ -20,9 +20,9 @@ Neither changes a schema in `packages/shared` without saying so to the other.
   - `host.ts`: `GitAuth`, `HostProgress`, and the jobs `openUrl`, `git.cliLogin`, `git.cliLoginCancel`, `git.clone`, `git.lsRemote`, and `git.push` with `auth`
   - The command table entries in `commands.ts`
 - Existing code this builds on:
-  - `apps/server/src/orgs/gitAccount.ts` (`tokenRequest`, `checkToken`, `setGitAccount`) and `gitLogin.ts`
+  - `apps/server/src/code/orgs/gitAccount.ts` (`tokenRequest`, `checkToken`, `setGitAccount`) and `gitLogin.ts`
   - `apps/server/src/secrets/`
-  - `projects.register` in `apps/server/src/projects/service.ts`
+  - `projects.register` in `apps/server/src/code/projects/service.ts`
   - `apps/server/src/system/host/link.ts`
   - `apps/host/src/jobs.ts` and `gitPush.ts`
 

@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readdir, stat, symlink } from "node:fs/promises";
 import { join } from "node:path";
-import { git } from "../git/git.ts";
-import { removeWorktree } from "../git/worktrees.ts";
+import { git } from "../code/git/git.ts";
+import { removeWorktree } from "../code/git/worktrees.ts";
 
 /**
  * A check runs in a throwaway checkout of one commit, never in the task's own worktree. Whatever the

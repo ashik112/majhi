@@ -3,7 +3,7 @@ import { mkdir, readdir, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { type CommitSha, CommitShaSchema } from "@majhi/shared";
-import { git } from "../../../git/git.ts";
+import { git } from "../../../code/git/git.ts";
 
 const run = promisify(execFile);
 

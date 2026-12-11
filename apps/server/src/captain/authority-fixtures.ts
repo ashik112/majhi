@@ -1,5 +1,5 @@
 import { ALL_ASK, type Authority, authorityFromLevel, type ShipSteps } from "@majhi/shared";
-import type { ShipPlan } from "../ship/plan.ts";
+import type { ShipPlan } from "../code/ship/plan.ts";
 
 /** Test fixtures: the rows a workspace has at each level, and the ship plan that follows from rows. */
 

@@ -4,9 +4,9 @@ import { lstat, readdir, realpath, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
 import type { Task } from "@majhi/shared";
+import { git, gitOk, hasTrackedChanges, uncommitted } from "../code/git/git.ts";
+import { removeWorktree } from "../code/git/worktrees.ts";
 import { errorMessage, UserError } from "../errors.ts";
-import { git, gitOk, hasTrackedChanges, uncommitted } from "../git/git.ts";
-import { removeWorktree } from "../git/worktrees.ts";
 import type { Store } from "../store/index.ts";
 import { REPORT_FILE } from "./report.ts";
 import { removableFolder } from "./task-folder.ts";

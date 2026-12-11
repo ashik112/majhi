@@ -20,13 +20,14 @@ import { secretName, sessionRuntime, taskHomeOrg } from "../accounts/homes.ts";
 import { ADMIN_SERVER_NAME, type AdminAccess } from "../admin/access.ts";
 import { isBossChat } from "../admin/boss.ts";
 import type { AgentStore } from "../agents/store.ts";
+import { lockWorktree, type RepairResult, repairWorktree, samePath } from "../code/git/worktrees.ts";
+import { combineFacts, type ProjectEnvs } from "../code/project-env/service.ts";
 import { resolvePath } from "../config/load.ts";
 import type { ConfigService } from "../config/service.ts";
 import type { Decisions } from "../decisions/api.ts";
 import { DECIDE_SERVER_NAME } from "../decisions/service.ts";
 import { UserError } from "../errors.ts";
 import { isDirectory } from "../fs.ts";
-import { lockWorktree, type RepairResult, repairWorktree, samePath } from "../git/worktrees.ts";
 import {
   type PreparedRun,
   prepareRunConnections,
@@ -35,7 +36,6 @@ import {
   removeRunFiles,
 } from "../integrations/connections/run-files.ts";
 import type { ProcessLaunch } from "../processes/manager.ts";
-import { combineFacts, type ProjectEnvs } from "../projectenv/service.ts";
 import { CONTAINERS_SERVER_NAME, type RoomAccess, type ToolServer } from "../rooms/access.ts";
 import { type GatedTool, gateTools, SERENA_SERVER_NAME, turnedOff } from "../rooms/gating.ts";
 import type { AcpRuntime } from "../runtime.ts";

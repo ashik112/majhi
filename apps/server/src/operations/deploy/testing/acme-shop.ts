@@ -1,4 +1,4 @@
-import { type CiFiles, type CiSource, readCiFiles } from "../../../ci/read.ts";
+import { type CiFiles, type CiSource, readCiFiles } from "../../../code/ci/read.ts";
 
 /**
  * The CI files of `acme-shop`, a sample project that deploys one image tag per client environment: a build that makes

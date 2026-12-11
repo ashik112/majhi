@@ -1,9 +1,9 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { git, gitOk, hasTrackedChanges } from "../code/git/git.ts";
+import { checkedOutAt } from "../code/git/merge.ts";
 import { UserError } from "../errors.ts";
-import { git, gitOk, hasTrackedChanges } from "../git/git.ts";
-import { checkedOutAt } from "../git/merge.ts";
 
 /**
  * Undo of a merge the captain made (SPEC 5.18): one revert commit on the target branch that takes

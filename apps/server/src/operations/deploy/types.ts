@@ -6,7 +6,7 @@ import type {
   LiveSource,
   RunNamePart,
 } from "@majhi/shared";
-import type { Fetch } from "../../gitConnect/http.ts";
+import type { Fetch } from "../../code/git-connect/http.ts";
 import type { RemoteRunFn } from "../../integrations/connections/remote.ts";
 
 /**

@@ -1,5 +1,5 @@
 import { detectSecrets, type SecretKind, type SecretMatch } from "@majhi/shared";
-import { git } from "../git/git.ts";
+import { git } from "../code/git/git.ts";
 
 /**
  * The secret scan of a branch before it ships. It reads what the branch adds over `from`, one file

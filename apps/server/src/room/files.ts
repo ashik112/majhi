@@ -1,7 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { Task } from "@majhi/shared";
-import { listFiles } from "../git/git.ts";
+import { listFiles } from "../code/git/git.ts";
 
 export const FILE_CACHE_MS = 5_000;
 export const MAX_FILE_RESULTS = 50;

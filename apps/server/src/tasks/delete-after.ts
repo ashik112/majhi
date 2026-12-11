@@ -1,7 +1,7 @@
 import type { TaskRepo } from "@majhi/shared";
+import { git, uncommitted } from "../code/git/git.ts";
+import { removeWorktree } from "../code/git/worktrees.ts";
 import { errorMessage } from "../errors.ts";
-import { git, uncommitted } from "../git/git.ts";
-import { removeWorktree } from "../git/worktrees.ts";
 
 /**
  * "Delete the task branch and its worktree after" a merge or push. Checked twice: before the action

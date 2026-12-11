@@ -1,6 +1,6 @@
 import type { CommandName } from "@majhi/shared";
 import { pageRef } from "@majhi/shared";
-import { shipAsked } from "../ship/plan.ts";
+import { shipAsked } from "../code/ship/plan.ts";
 import { shipState } from "./keys.ts";
 import type { CaptainPorts } from "./ports.ts";
 import type { CaptainRepo, KeyClaim } from "./repo.ts";

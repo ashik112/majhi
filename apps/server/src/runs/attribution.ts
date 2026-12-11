@@ -3,8 +3,8 @@ import { chmod, mkdir, readFile, realpath, rename, writeFile } from "node:fs/pro
 import { join } from "node:path";
 import { type GitAttribution, MAJHI_HOOKS_DIR } from "@majhi/acp";
 import { agentCommitter, attributionEnabled, TASK_TRAILER } from "@majhi/shared";
+import { ensureWorktreeExcludes } from "../code/git/worktree-excludes.ts";
 import type { ConfigService } from "../config/service.ts";
-import { ensureWorktreeExcludes } from "../git/worktree-excludes.ts";
 import { DEFAULT_IDENTITY, type Identity } from "./checkpoint.ts";
 
 /**

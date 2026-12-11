@@ -1,6 +1,6 @@
 import type { CommandMeta, DeployEnvironment } from "@majhi/shared";
-import { readCiFiles } from "../../ci/read.ts";
-import type { ProjectInfo } from "../../projects/service.ts";
+import { readCiFiles } from "../../code/ci/read.ts";
+import type { ProjectInfo } from "../../code/projects/service.ts";
 import { type Discovered, type DiscoverInput, discoverEnvironments } from "./discover.ts";
 import type { DeployGit } from "./git.ts";
 import type { RepoRef } from "./types.ts";

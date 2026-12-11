@@ -7,7 +7,7 @@ import {
   deployStepOfRecord,
   type Task,
 } from "@majhi/shared";
-import type { ShipPlan } from "../../ship/plan.ts";
+import type { ShipPlan } from "../../code/ship/plan.ts";
 import type { DeployRepo } from "../../store/deploys.ts";
 import { BLOCKS, blockedWhy } from "./blocked.ts";
 import type { SyncHead } from "./git.ts";

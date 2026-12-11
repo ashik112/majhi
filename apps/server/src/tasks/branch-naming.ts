@@ -6,7 +6,7 @@ import {
   slugOfName,
   type TaskTyping,
 } from "@majhi/shared";
-import { git } from "../git/git.ts";
+import { git } from "../code/git/git.ts";
 
 /**
  * The pattern used when the owner set none. It has no task id: majhi's ids mean nothing to a repo's

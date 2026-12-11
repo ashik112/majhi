@@ -1,10 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Actor, type Fact, parseScope, type Task } from "@majhi/shared";
+import { git, gitOk } from "../../code/git/git.ts";
+import type { ProjectService } from "../../code/projects/service.ts";
 import type { ConfigService } from "../../config/service.ts";
 import { UserError } from "../../errors.ts";
-import { git, gitOk } from "../../git/git.ts";
-import type { ProjectService } from "../../projects/service.ts";
 import type { TaskService } from "../../tasks/service.ts";
 import { addFact } from "./agentsMd.ts";
 import type { MemoryService } from "./service.ts";

@@ -1,8 +1,8 @@
 import type { Authority, CaptainUndo, CommandName, DeployRecord, ShipFix, TaskPriority } from "@majhi/shared";
+import type { ShipPlan } from "../code/ship/plan.ts";
 import type { FollowUpPorts } from "../findings/followups.ts";
 import type { FindingsService } from "../findings/service.ts";
 import type { SyncHead } from "../operations/deploy/git.ts";
-import type { ShipPlan } from "../ship/plan.ts";
 import type { AnswerResult } from "./keys.ts";
 import type { UpkeepPorts, WikiPorts } from "./upkeep-ports.ts";
 

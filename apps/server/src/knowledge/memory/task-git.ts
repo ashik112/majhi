@@ -1,5 +1,5 @@
 import type { RecordRepo, TaskRepo } from "@majhi/shared";
-import { git, gitOk, localBranchExists } from "../../git/git.ts";
+import { git, gitOk, localBranchExists } from "../../code/git/git.ts";
 import { aheadOfBase } from "../../tasks/shipped.ts";
 
 const MAX_COMMITS = 40;

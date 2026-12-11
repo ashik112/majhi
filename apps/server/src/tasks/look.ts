@@ -1,9 +1,9 @@
 import { open, readdir, realpath, stat } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { Task, TaskLook } from "@majhi/shared";
+import { uncommitted } from "../code/git/git.ts";
+import { commitsSinceStart } from "../code/git/since-start.ts";
 import { UserError } from "../errors.ts";
-import { uncommitted } from "../git/git.ts";
-import { commitsSinceStart } from "../git/since-start.ts";
 
 /** The most of a file `tasks.look` returns. */
 export const LOOK_FILE_BYTES = 100_000;

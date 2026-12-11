@@ -1,5 +1,5 @@
 import { parse as parseToml } from "smol-toml";
-import { type GitlabFile, readCiFiles, readYaml, type YamlFile } from "../../../ci/read.ts";
+import { type GitlabFile, readCiFiles, readYaml, type YamlFile } from "../../../code/ci/read.ts";
 import { wordsOf } from "../system/resolver.ts";
 import type { ProjectFiles } from "./files.ts";
 import { type Instruction, parseDockerfile } from "./formats.ts";

@@ -28,6 +28,7 @@ import { limitFor } from "../accounts/status.ts";
 import type { AdminAccess } from "../admin/access.ts";
 import { ADMIN_PREAMBLE, isBossChat } from "../admin/boss.ts";
 import type { AgentStore } from "../agents/store.ts";
+import { type ProjectEnvs, preparingLine } from "../code/project-env/service.ts";
 import type { ConfigService } from "../config/service.ts";
 import type { Decisions } from "../decisions/api.ts";
 import { readDecisionSettings } from "../decisions/settings.ts";
@@ -38,7 +39,6 @@ import { type HeldSecret, redactSecrets } from "../integrations/connections/reda
 import { type RunConnections, removeRunFiles } from "../integrations/connections/run-files.ts";
 import { noticeText, sameRun, splitCurrent } from "../processes/notices.ts";
 import { runningLine } from "../processes/text.ts";
-import { type ProjectEnvs, preparingLine } from "../projectenv/service.ts";
 import type { RoomService } from "../room/service.ts";
 import type { HookBinding, RoomAccess } from "../rooms/access.ts";
 import { handoffPrompt } from "../rooms/handoff.ts";

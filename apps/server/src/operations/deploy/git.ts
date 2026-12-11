@@ -1,6 +1,6 @@
+import { git, gitOk, refIsThere } from "../../code/git/git.ts";
+import { conflictsBetween } from "../../code/git/merge.ts";
 import { errorMessage } from "../../errors.ts";
-import { git, gitOk, refIsThere } from "../../git/git.ts";
-import { conflictsBetween } from "../../git/merge.ts";
 
 /**
  * What a deploy decides from. The head is the base branch as the source remote has it (where the task landed): the

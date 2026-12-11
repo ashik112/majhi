@@ -77,14 +77,8 @@ import { isBossChat } from "../admin/boss.ts";
 import type { AgentStore } from "../agents/store.ts";
 import { auditActor, auditDetail, logShip } from "../audit.ts";
 import { accountsOf } from "../autonomy/spend.ts";
-import { connectionScopes } from "../config/sections.ts";
-import type { ConfigService } from "../config/service.ts";
-import type { Decisions } from "../decisions/api.ts";
-import { errorMessage, UserError } from "../errors.ts";
-import type { EventHub } from "../events/hub.ts";
-import { isBelow, isDirectory, writeFileAtomic } from "../fs.ts";
-import { repoDiff } from "../git/diff.ts";
-import { git, localBranchExists, remoteBranchExists, remoteOf, uncommitted } from "../git/git.ts";
+import { repoDiff } from "../code/git/diff.ts";
+import { git, localBranchExists, remoteBranchExists, remoteOf, uncommitted } from "../code/git/git.ts";
 import {
   localBranches,
   type MergeMethod,
@@ -92,9 +86,9 @@ import {
   mergeBlocker,
   mergeBranch,
   remoteBranches,
-} from "../git/merge.ts";
-import { cleanOutgoing, trackingRefOf } from "../git/outgoing.ts";
-import { commitsSinceStart } from "../git/since-start.ts";
+} from "../code/git/merge.ts";
+import { cleanOutgoing, trackingRefOf } from "../code/git/outgoing.ts";
+import { commitsSinceStart } from "../code/git/since-start.ts";
 import {
   baseExists,
   createWorktree,
@@ -102,17 +96,23 @@ import {
   removeWorktree,
   restack,
   WorktreeProblem,
-} from "../git/worktrees.ts";
+} from "../code/git/worktrees.ts";
+import { mrRemoteName } from "../code/mrs/remote.ts";
+import { orgKeys } from "../code/orgs/keys.ts";
+import type { ProjectInfo, ProjectService } from "../code/projects/service.ts";
+import { connectionScopes } from "../config/sections.ts";
+import type { ConfigService } from "../config/service.ts";
+import type { Decisions } from "../decisions/api.ts";
+import { errorMessage, UserError } from "../errors.ts";
+import type { EventHub } from "../events/hub.ts";
+import { isBelow, isDirectory, writeFileAtomic } from "../fs.ts";
 import { runConnections } from "../integrations/connections/access.ts";
 import { useLine } from "../integrations/connections/plan.ts";
 import type { MemoryService } from "../knowledge/memory/service.ts";
 import type { TaskScopes } from "../knowledge/memory/wiring.ts";
 import { pendingNotices, type Subject } from "../messaging/notify/attention.ts";
-import { mrRemoteName } from "../mrs/remote.ts";
-import { orgKeys } from "../orgs/keys.ts";
 import type { ProcessManager } from "../processes/manager.ts";
 import { endItemId, supersededBy } from "../processes/notices.ts";
-import type { ProjectInfo, ProjectService } from "../projects/service.ts";
 import { type FileHit, FileIndex } from "../room/files.ts";
 import type { RoomService } from "../room/service.ts";
 import { attributionOf } from "../runs/attribution.ts";

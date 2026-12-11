@@ -1,6 +1,6 @@
 import type { CardAction, MergeMethod, RoomItem } from "@majhi/shared";
+import type { MrService } from "../code/mrs/service.ts";
 import { UserError } from "../errors.ts";
-import type { MrService } from "../mrs/service.ts";
 import type { RoomService } from "../room/service.ts";
 import type { TaskService } from "./service.ts";
 

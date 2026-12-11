@@ -1,6 +1,6 @@
 import { CommitShaSchema } from "@majhi/shared";
-import { git } from "../../git/git.ts";
-import type { ProjectService } from "../../projects/service.ts";
+import { git } from "../../code/git/git.ts";
+import type { ProjectService } from "../../code/projects/service.ts";
 import { changedFiles } from "./git.ts";
 
 /** How far a project's base branch has moved past the commit its wiki was built from. */

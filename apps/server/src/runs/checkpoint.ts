@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 import { agentCommitter, withTaskTrailer } from "@majhi/shared";
-import { git, operationInProgress } from "../git/git.ts";
-import { ensureWorktreeExcludes } from "../git/worktree-excludes.ts";
+import { git, operationInProgress } from "../code/git/git.ts";
+import { ensureWorktreeExcludes } from "../code/git/worktree-excludes.ts";
 
 /**
  * Checkpoints (SPEC 5.7): after every turn that changed files, a WIP commit on the task branch

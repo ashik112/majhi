@@ -9,8 +9,8 @@ import {
   type Task,
   type TaskId,
 } from "@majhi/shared";
+import { git } from "../code/git/git.ts";
 import { UserError } from "../errors.ts";
-import { git } from "../git/git.ts";
 import type { RoomService } from "../room/service.ts";
 import type { WorktreeLocks } from "../rooms/locks.ts";
 import { type CommitBy, commitPaths } from "../runs/checkpoint.ts";

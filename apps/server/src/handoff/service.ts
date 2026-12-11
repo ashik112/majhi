@@ -15,8 +15,8 @@ import {
   handoffSeconds,
   handoffSummary,
 } from "@majhi/shared";
-import type { CiService } from "../ci/jobs.ts";
-import { safeLine } from "../ci/safe.ts";
+import type { CiService } from "../code/ci/jobs.ts";
+import { safeLine } from "../code/ci/safe.ts";
 import { errorMessage, UserError } from "../errors.ts";
 import {
   acceptanceLines,

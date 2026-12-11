@@ -1,5 +1,5 @@
 import { type CommitSha, CommitShaSchema, RepoPathSchema } from "@majhi/shared";
-import { git } from "../../git/git.ts";
+import { git } from "../../code/git/git.ts";
 
 /** The most changed files one comparison keeps. A change past this is a rewrite of the repo: every page is stale anyway. */
 export const MAX_CHANGED = 5000;

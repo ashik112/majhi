@@ -1,10 +1,10 @@
 # Brief: phase C of "Ship without me" (deploy targets, verify, rollback)
 
-Branch `feat/deploy-targets`, from main after phase B merged (Deploy staging and Deploy production rows and per-type rules exist; `ShipPlanner.plan` in `apps/server/src/ship/plan.ts` is the one decision). The approved design is `docs/design/ship-without-me.md` section 3 and section 10; the approved mockup is `marketing-assets/ship-mockup/ship.html` screen E (deploy targets inside the project page) and the trail and "Deploy to production?" bar in screen C, with shots in `marketing-assets/ship-mockup/shots/` (E-deploy, C-shipping).
+Branch `feat/deploy-targets`, from main after phase B merged (Deploy staging and Deploy production rows and per-type rules exist; `ShipPlanner.plan` in `apps/server/src/code/ship/plan.ts` is the one decision). The approved design is `docs/design/ship-without-me.md` section 3 and section 10; the approved mockup is `marketing-assets/ship-mockup/ship.html` screen E (deploy targets inside the project page) and the trail and "Deploy to production?" bar in screen C, with shots in `marketing-assets/ship-mockup/shots/` (E-deploy, C-shipping).
 
 ## Read first
 
-`CLAUDE.md`, `docs/briefs/quality-bar.md`, `docs/design/task-lifecycle.md`, the phase B rows in `docs/DECISIONS.md`, `apps/server/src/ship/`, `apps/server/src/integrations/connections/gate.ts` (today a deploy is only an owner-allowed command string), `apps/server/src/projectcard/scanner.ts` (deploy hints), the wiki facts (`apps/server/src/knowledge/wiki/facts/`, units, compose, workflows), `apps/server/src/operations/ops/` (watch, health), `apps/server/src/captain/undo.ts`, the connections for GitHub, GitLab, Vercel and SSH.
+`CLAUDE.md`, `docs/briefs/quality-bar.md`, `docs/design/task-lifecycle.md`, the phase B rows in `docs/DECISIONS.md`, `apps/server/src/code/ship/`, `apps/server/src/integrations/connections/gate.ts` (today a deploy is only an owner-allowed command string), `apps/server/src/code/project-card/scanner.ts` (deploy hints), the wiki facts (`apps/server/src/knowledge/wiki/facts/`, units, compose, workflows), `apps/server/src/operations/ops/` (watch, health), `apps/server/src/captain/undo.ts`, the connections for GitHub, GitLab, Vercel and SSH.
 
 ## Build
 

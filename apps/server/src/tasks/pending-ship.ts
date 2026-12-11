@@ -9,11 +9,11 @@ import {
   type Task,
   type TaskId,
 } from "@majhi/shared";
+import { git, uncommitted } from "../code/git/git.ts";
+import { mergeConflicts } from "../code/git/merge.ts";
+import type { MrService } from "../code/mrs/service.ts";
 import { errorMessage, UserError } from "../errors.ts";
 import type { EventHub } from "../events/hub.ts";
-import { git, uncommitted } from "../git/git.ts";
-import { mergeConflicts } from "../git/merge.ts";
-import type { MrService } from "../mrs/service.ts";
 import type { RoomService } from "../room/service.ts";
 import type { Store } from "../store/index.ts";
 import { actorName } from "./cards.ts";

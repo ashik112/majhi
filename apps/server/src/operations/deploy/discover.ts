@@ -8,7 +8,7 @@ import type {
   RunNamePart,
   TagPart,
 } from "@majhi/shared";
-import type { CiFiles, GitlabFile, YamlFile } from "../../ci/read.ts";
+import type { CiFiles, GitlabFile, YamlFile } from "../../code/ci/read.ts";
 import {
   commandsOf,
   confirmationsRead,

@@ -1,5 +1,5 @@
 import { PRIVATE, type Task, type TaskAreas, type TaskRepo, type WikiRole } from "@majhi/shared";
-import { git } from "../git/git.ts";
+import { git } from "../code/git/git.ts";
 import { changedFiles } from "./planner.ts";
 
 /** A wiki component of a project: the folder it covers and the role the wiki found for it. */

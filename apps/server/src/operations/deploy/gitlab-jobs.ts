@@ -1,4 +1,4 @@
-import type { GitlabFile } from "../../ci/read.ts";
+import type { GitlabFile } from "../../code/ci/read.ts";
 
 /**
  * A GitLab pipeline's jobs read as typed data: a job with its `extends` merged in, its variables, and the lines of its

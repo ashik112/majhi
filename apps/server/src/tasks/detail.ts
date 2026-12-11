@@ -12,8 +12,8 @@ import {
   type TaskDetail,
   type TrailFacts,
 } from "@majhi/shared";
+import { opensMergeRequest, type ShipPlan } from "../code/ship/plan.ts";
 import { UserError } from "../errors.ts";
-import { opensMergeRequest, type ShipPlan } from "../ship/plan.ts";
 import type { Store } from "../store/index.ts";
 import type { AreasReader } from "./areas.ts";
 

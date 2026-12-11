@@ -1,6 +1,6 @@
 import { CAPTAIN, didWords, OWNER, PRIVATE, type Task } from "@majhi/shared";
 import type { CaptainRepo } from "../../captain/repo.ts";
-import { headsOf } from "../../ship/heads.ts";
+import { headsOf } from "../../code/ship/heads.ts";
 
 /**
  * "Nothing deploys": the captain planned the deploy of a task and the answer was an empty list. It is a line in the

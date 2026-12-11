@@ -1,9 +1,9 @@
 import { caseOf } from "@majhi/shared";
 import type { ShipCheck } from "../captain/ports.ts";
-import { git, operationInProgress } from "../git/git.ts";
-import { mergeConflicts } from "../git/merge.ts";
-import { changeBase } from "../git/since-start.ts";
-import type { MrService } from "../mrs/service.ts";
+import { git, operationInProgress } from "../code/git/git.ts";
+import { mergeConflicts } from "../code/git/merge.ts";
+import { changeBase } from "../code/git/since-start.ts";
+import type { MrService } from "../code/mrs/service.ts";
 import type { RoomService } from "../room/service.ts";
 import type { Store } from "../store/index.ts";
 import { describeHit, type SecretScan, scanForSecrets } from "./secret-scan.ts";
