@@ -263,7 +263,9 @@ function RowLabel({ by, row }: { by: By; row: UsageBreakdown["rows"][number] }):
     return (
       <>
         <OrgBadge label={badgeLetters(org?.key ?? id)} color={org?.color} size="xs" />
-        <span className="truncate text-sm text-fg-soft">{org?.name ?? (row.key === null ? id : row.label)}</span>
+        <span className="truncate text-sm text-fg-soft">
+          {org?.name ?? (row.key === null ? id : row.label)}
+        </span>
       </>
     );
   }
