@@ -116,9 +116,9 @@ async function run(
   return { code, out };
 }
 
-/** Fetches through the sandbox's proxy, loopback included, and prints the body or BLOCKED. */
+/** Fetches with the proxy settings a run gets, and prints the body or BLOCKED. */
 const fetchFrom = (url: string) =>
-  `NO_PROXY= no_proxy= NODE_USE_ENV_PROXY=1 '${process.execPath}' -e "fetch('${url}').then(r=>r.text()).then(t=>console.log('GOT', t.slice(0, 40))).catch(e=>console.log('BLOCKED', e.cause?.code ?? e.message))"`;
+  `NODE_USE_ENV_PROXY=1 '${process.execPath}' -e "fetch('${url}').then(r=>r.text()).then(t=>console.log('GOT', t.slice(0, 40))).catch(e=>console.log('BLOCKED', e.cause?.code ?? e.message))"`;
 
 describe.skipIf(!enabled)("native runner on this machine", () => {
   it("commits on the task's own branch, and nothing else of the repo moves", async () => {
@@ -160,5 +160,11 @@ describe.skipIf(!enabled)("native runner on this machine", () => {
       expect(local, host).not.toContain("OTHER-LOCAL-SERVICE");
     }
     expect((await run(fetchFrom("http://192.168.1.1/"))).out).toContain("BLOCKED");
+    // Only majhi's host leaves NO_PROXY, so a client sends majhi's calls through the proxy.
+    const noProxy = (await run('echo "$NO_PROXY|$no_proxy"')).out.trim().split("|");
+    for (const list of noProxy) {
+      expect(list.split(",")).toContain("localhost");
+      expect(list.split(",")).not.toContain("127.0.0.1");
+    }
   });
 });

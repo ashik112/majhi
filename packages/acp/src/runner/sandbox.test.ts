@@ -218,7 +218,9 @@ describe("native spawner", () => {
       expect(calls.init).toBe(1);
       // A public host no list names is allowed, as in a runner container.
       expect(calls.asks).toEqual([true]);
-      expect(calls.lines[0]).toBe(`'node' 'adapter.js' 'it'\\''s'`);
+      expect(calls.lines[0]).toBe(runLine(["node", "adapter.js", "it's"], { host: "127.0.0.1" }));
+      expect(calls.lines[0]?.endsWith(` '127.0.0.1' 'node' 'adapter.js' 'it'\\''s'`)).toBe(true);
+      expect(runLine(["node"], undefined)).toBe("'node'");
       expect(calls.configs[0]).toEqual(runPolicy(req, cfg));
     },
   );

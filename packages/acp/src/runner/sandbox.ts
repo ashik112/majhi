@@ -202,6 +202,25 @@ export function runPolicy(req: SpawnRequest, cfg: SandboxRunnerConfig): RunPolic
 /** One argument for `/bin/sh`, quoted. */
 const shellQuote = (arg: string) => `'${arg.replaceAll("'", `'\\''`)}'`;
 
+/**
+ * Runs `$2...` with `$1` taken out of NO_PROXY. sandbox-runtime lists loopback there, so clients would call
+ * majhi's port directly, which the sandbox cannot reach (Linux gives it its own loopback, macOS refuses local
+ * ports): through the proxy, majhi's one port is allowed. Its other entries stay as sandbox-runtime set them.
+ */
+const SKIP_PROXY_EXCEPT = [
+  "set -f",
+  'drop=$1; shift; kept=""; IFS=,',
+  'for h in ${NO_PROXY-}; do [ "$h" = "$drop" ] || kept=${kept:+$kept,}$h; done',
+  'NO_PROXY=$kept; no_proxy=$kept; export NO_PROXY no_proxy; exec "$@"',
+].join("\n");
+
+/** The command line a run starts with inside the sandbox. */
+export function runLine(command: string[], server: { host: string } | undefined): string {
+  const argv = command.map(shellQuote).join(" ");
+  if (server === undefined) return argv;
+  return `/bin/sh -c ${shellQuote(SKIP_PROXY_EXCEPT)} sh ${shellQuote(server.host)} ${argv}`;
+}
+
 /** What the spawner needs of sandbox-runtime. Tests pass a fake. */
 export interface SandboxRuntime {
   initialize(config: SandboxRuntimeConfig, ask?: ReturnType<typeof allowPublicHost>): Promise<void>;
@@ -226,21 +245,25 @@ export interface SandboxSpawnerConfig extends Omit<SandboxRunnerConfig, "hidden"
  */
 export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntime = SandboxManager): Spawner {
   let ready: Promise<void> | undefined;
+  let server: { host: string; port: number } | undefined;
   return async (req): Promise<Spawned> => {
     if (process.platform === "win32") {
       throw new Error("The native runner does not run on Windows yet.");
     }
     const [hidden, readable] = await Promise.all([cfg.hidden(), cfg.readable()]);
     const policy = runPolicy(req, { ...cfg, hidden, readable });
-    // A failed setup is tried again by the next run.
-    ready ??= runtime
-      .initialize(baseConfig(cfg.server()), allowPublicHost(machineAddresses()))
-      .catch((err: unknown) => {
-        ready = undefined;
-        throw err;
-      });
+    if (ready === undefined) {
+      server = cfg.server();
+      // A failed setup is tried again by the next run.
+      ready = runtime
+        .initialize(baseConfig(server), allowPublicHost(machineAddresses()))
+        .catch((err: unknown) => {
+          ready = undefined;
+          throw err;
+        });
+    }
     await ready;
-    const line = [req.command.command, ...req.command.args].map(shellQuote).join(" ");
+    const line = runLine([req.command.command, ...req.command.args], server);
     const wrapped = await runtime.wrapWithSandbox(line, undefined, policy);
     const child = spawn(wrapped, {
       shell: true,
