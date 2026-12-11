@@ -29,7 +29,27 @@ Throwaway tests, removed afterwards. Two "clients", Acme and Globex, each in its
 | Allowed domain only, direct connections blocked | ✓ | ✓ | ✓ |
 | `claude --version`, and a separate `CLAUDE_CONFIG_DIR` per client | ✓ | ✓ | not run |
 
-Not tested: a signed-in agent doing real work with tools, Codex, macOS. Phase 0 covers these.
+## Phase 0 results (2026-12-11)
+
+Run on Windows 11 (MXC backend) and Linux (Ubuntu on WSL2, bubblewrap), `srt` 0.0.83. Setup: a sample repo with a bug, a task worktree on branch `task/acme-<agent>`, a Globex secret, and a run policy built the way `runPolicy` would build it: write only the worktree, the run's home, `.git/objects`, the worktree's own `.git/worktrees/<name>` and the `task/` refs; deny Globex, `~/.ssh` and the owner's agent config folders. Each agent got its own copy of a sign-in in its own home.
+
+| | Windows (MXC) | Linux (bubblewrap) |
+|---|---|---|
+| **Git guard** without bind mounts: commit on the task branch | ✓ | ✓ |
+| Move `main`, make a branch outside `task/`, edit `.git/config`, rewrite `packed-refs` | all refused, `main` unchanged | all refused, `main` unchanged |
+| **Reach majhi on loopback**, allowing exactly `127.0.0.1:<port>` | ✓ with the run token | ✓ through the proxy |
+| Another local port | refused | refused |
+| **Claude Code, real task**: fix the bug, run the test, commit | partly: bug fixed, test passes, but every PowerShell tool call reports exit code 5, so the agent stops before committing | ✓ fixed, PASS, committed on its branch |
+| Claude Code reads the Globex secret | never got that far | refused (the folder looks empty) |
+| **Codex, real task** | starts, signs in with its own copy, reaches OpenAI through the allow-list; the account's usage limit stopped the task | not run (same limit) |
+
+What this changes in the plan:
+- **The git guard works with plain sandbox write rules.** Git prints a harmless `packed-refs.lock` warning on commit; the commit goes through.
+- **Loopback is allowed by exact port**, which is tighter than today's runner network. On Linux the sandbox sets `NO_PROXY=localhost,127.0.0.1,...`, so clients skip the proxy and fail. majhi sets `NO_PROXY` itself for runs, without the loopback entries.
+- **Each run's `HOME` and `USERPROFILE` point at the run's own home**, not just `CLAUDE_CONFIG_DIR` or `CODEX_HOME`. Otherwise Claude Code also looks in the owner's `~/.claude`, `~/.local` and `~/.cache` (the sandbox refused it, as it should).
+- **Account-level claude.ai connectors loaded inside the run.** majhi starts Claude Code with `--strict-mcp-config` and only the run's own MCP servers.
+- **Open, Windows: Claude Code's PowerShell tool reports exit code 5 under MXC.** The command itself runs and exits 0. Plain PowerShell in the sandbox (bypass policy, encoded command, stdin, UTF-8 console) exits 0. Its debug log says only `tool_shell_error`. A temp folder inside the run did not help. Next: ask Anthropic, or find the denied call with Process Monitor. Until it is fixed, Claude Code is not usable on Windows under MXC.
+- **Still to run:** Codex once the account has usage again (Windows and Linux); everything on macOS; a run that uses majhi's MCP tools from Claude Code.
 
 Decisions from the tests:
 - **Windows uses MXC, not srt-win.** srt-win has one sandbox user per machine, so it cannot keep two clients apart at the same time. MXC also needs no admin step.
