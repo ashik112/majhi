@@ -11,7 +11,7 @@ import type { MrService } from "../../code/mrs/service.ts";
 import { fsRepoFiles } from "../../code/project-card/files.ts";
 import type { ProjectCards } from "../../code/project-card/service.ts";
 import type { Housekeeper } from "../../knowledge/memory/housekeeper.ts";
-import type { Store } from "../../store/index.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../room/service.ts";
 import type { TaskService } from "../tasks/service.ts";
 import { type DiffFacts, parseReview, tokensOf } from "./analysis.ts";

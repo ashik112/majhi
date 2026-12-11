@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { buildEnv } from "@majhi/acp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ConfigService } from "../../config/service.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 import { git, makeRepo, tempDir } from "../../testing/fixtures.ts";
 import { seedHooks } from "../../testing/hooks.ts";
 import { gitAttribution } from "./attribution.ts";

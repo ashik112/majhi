@@ -2,7 +2,7 @@ import type { TaskRepo } from "@majhi/shared";
 import { gitOk, localBranchExists, uncommitted } from "../../code/git/git.ts";
 import { checkedOutAt } from "../../code/git/merge.ts";
 import { commitsSinceStart } from "../../code/git/since-start.ts";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /**
  * Which repos of a task a ship sends, and into which branch. A repo the task did not change is left

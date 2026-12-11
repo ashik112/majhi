@@ -1,6 +1,6 @@
 import { mentionLabel, mentionToken, type RoomItem, replaceMentions } from "@majhi/shared";
-import type { RoomRow } from "../../store/client.ts";
-import type { Store } from "../../store/index.ts";
+import type { RoomRow } from "../../platform/store/client.ts";
+import type { Store } from "../../platform/store/index.ts";
 
 export type ClientItem = Extract<RoomItem, { type: "client" }>;
 

@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
-import { generateKey, SecretStore } from "../../apps/server/src/secrets/store.ts";
+import { generateKey, SecretStore } from "../../apps/server/src/platform/secrets/store.ts";
 import { fakeAdapter, fakeUsage } from "../../packages/acp/testing/index.ts";
 import { seedHome } from "../home-seed.ts";
 import { E2E_PORT, E2E_ROOT, HOST_HOME, MAJHI_HOME, OFFLINE_FILE, SECRETS_KEY_FILE } from "../paths.ts";

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { explain, loadGraph, neighbors, path, search } from "./query.ts";
 import { graphFolder } from "./run.ts";
 

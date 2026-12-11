@@ -1,5 +1,5 @@
 import { CHAT_BRIEF, PRIVATE, type Task } from "@majhi/shared";
-import type { Store } from "../../store/index.ts";
+import type { Store } from "../../platform/store/index.ts";
 
 /**
  * Who may act on a task from outside it. An agent in an ordinary chat with the owner may reach a

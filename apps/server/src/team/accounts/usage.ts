@@ -1,7 +1,7 @@
 import { type RuntimeOptions, SignInExpired } from "@majhi/acp";
 import type { AccountConfig, AccountUsage } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
-import type { AcpRuntime } from "../../runtime.ts";
+import { errorMessage } from "../../platform/errors.ts";
+import type { AcpRuntime } from "../../platform/runtime.ts";
 import type { AccountCache } from "./cache.ts";
 import { accountRuntime } from "./homes.ts";
 

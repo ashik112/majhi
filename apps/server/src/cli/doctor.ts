@@ -1,5 +1,5 @@
 import { HostStatusSchema } from "@majhi/shared";
-import { loadConfig } from "../config/load.ts";
+import { loadConfig } from "../platform/config/load.ts";
 import type { ServerEnv } from "../env.ts";
 import { createServices, type Services } from "../services.ts";
 import { type Check, collectChecks, type HostSource } from "../system/health/checks.ts";

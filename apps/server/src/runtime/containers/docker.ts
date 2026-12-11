@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { exec, killTree, type Spawned } from "@majhi/acp";
 import { SqlNameSchema } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import {
   assertNoHostPaths,
   assertSafe,

@@ -1,8 +1,8 @@
 import { readdir, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { expandHome, IdSchema } from "@majhi/shared";
-import { errorCode, UserError } from "../../errors.ts";
-import { isInside } from "../../fs.ts";
+import { errorCode, UserError } from "../../platform/errors.ts";
+import { isInside } from "../../platform/fs.ts";
 import { isGitRepo } from "../git/git.ts";
 
 /**

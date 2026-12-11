@@ -1,7 +1,7 @@
 import type { RoomItem } from "@majhi/shared";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
-import { migrate } from "../../store/migrations.ts";
+import { migrate } from "../../platform/store/migrations.ts";
 import { RecommendationRepo } from "./recommendations.ts";
 import { InboxService } from "./service.ts";
 import { StaleCards } from "./stale.ts";

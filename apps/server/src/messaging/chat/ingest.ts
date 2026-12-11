@@ -10,9 +10,9 @@ import {
   type TaskId,
   tokenizeMentions,
 } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
-import type { RoomRow } from "../../store/client.ts";
-import type { Store } from "../../store/index.ts";
+import { errorMessage } from "../../platform/errors.ts";
+import type { RoomRow } from "../../platform/store/client.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import { type ChatConnection, FILE_CAP_BYTES } from "./adapter.ts";
 import { type Contacts, wordsOf } from "./contacts.ts";

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { Store } from "../../store/index.ts";
+import { Store } from "../../platform/store/index.ts";
 import { tempDir } from "../../testing/fixtures.ts";
 import { flow } from "./permission-flow.fixture.ts";
 

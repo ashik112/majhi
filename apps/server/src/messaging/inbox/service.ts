@@ -21,7 +21,7 @@ import {
   splitReady,
   taskNameOf,
 } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { Subject } from "../notify/attention.ts";
 import { buildDecisions, type DecisionSources, FIX_CHECKS_TEXT, type Recommendation } from "./build.ts";
 import { HeldAnswers } from "./held.ts";

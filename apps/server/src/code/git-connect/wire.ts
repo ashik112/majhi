@@ -1,10 +1,10 @@
 import type { CommandMeta, GitAuth, MrHost, OrgConfig } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
-import { errorMessage } from "../../errors.ts";
-import type { EventHub } from "../../events/hub.ts";
-import type { SecretService } from "../../secrets/service.ts";
-import type { SecretStore } from "../../secrets/store.ts";
-import type { Store } from "../../store/index.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { errorMessage } from "../../platform/errors.ts";
+import type { EventHub } from "../../platform/events/hub.ts";
+import type { SecretService } from "../../platform/secrets/service.ts";
+import type { SecretStore } from "../../platform/secrets/store.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { HostLink } from "../../system/host/link.ts";
 import { git } from "../git/git.ts";
 import { hostNameOf } from "../mrs/remote.ts";

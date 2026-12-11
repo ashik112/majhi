@@ -1,9 +1,9 @@
 import { mkdir } from "node:fs/promises";
 import { type CommandOutput, type EventTopic, hostOsOf, keyringName, type Remount } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 import type { ServerEnv } from "../../env.ts";
-import { errorMessage } from "../../errors.ts";
-import { isDirectory } from "../../fs.ts";
+import { errorMessage } from "../../platform/errors.ts";
+import { isDirectory } from "../../platform/fs.ts";
 import type { Services } from "../../services.ts";
 import { sizeText } from "../../work/tasks/folder-sweep.ts";
 import type { HostLink } from "../host/link.ts";

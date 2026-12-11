@@ -25,10 +25,10 @@ import {
   type SlotStatus,
 } from "@majhi/shared";
 import type { z } from "zod";
-import type { ConfigService } from "../../config/service.ts";
-import { UserError } from "../../errors.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { UserError } from "../../platform/errors.ts";
 import { difficultyQuestion, isDifficulty } from "../../runtime/runs/difficulty.ts";
-import type { SecretStore } from "../../secrets/store.ts";
+import type { SecretStore } from "../../platform/secrets/store.ts";
 import { secretName } from "../../team/accounts/homes.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import type { DecideUse, Decisions, RateTaskRequest, TaskRating } from "./api.ts";

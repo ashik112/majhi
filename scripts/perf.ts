@@ -21,8 +21,8 @@ import { type Browser, chromium, type Page } from "@playwright/test";
 
 process.env.MAJHI_E2E_PORT ??= "7090";
 const { E2E_PORT, E2E_ROOT, HOST_HOME, MAJHI_HOME, SECRETS_KEY_FILE } = await import("../e2e/paths.ts");
-const { generateKey } = await import("../apps/server/src/secrets/store.ts");
-const { Store } = await import("../apps/server/src/store/index.ts");
+const { generateKey } = await import("../apps/server/src/platform/secrets/store.ts");
+const { Store } = await import("../apps/server/src/platform/store/index.ts");
 const { seedUiHome } = await import("../e2e/ui-seed.ts");
 
 const SIZES = [

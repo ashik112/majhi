@@ -6,7 +6,7 @@
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SecretStore } from "../apps/server/src/secrets/store.ts";
+import { SecretStore } from "../apps/server/src/platform/secrets/store.ts";
 import { serializeAgent } from "../apps/server/src/team/agents/file.ts";
 import {
   AccountModelsSchema,

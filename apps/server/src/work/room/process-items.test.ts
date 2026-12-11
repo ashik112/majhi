@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { type ProcessInfo, processItemId, type Task, type TaskId } from "@majhi/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Store } from "../../store/index.ts";
+import { Store } from "../../platform/store/index.ts";
 import { tempDir } from "../../testing/fixtures.ts";
 import { RoomService } from "./service.ts";
 

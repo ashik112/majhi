@@ -16,7 +16,7 @@ import {
   type UpdateStatus,
 } from "@majhi/shared";
 import { z } from "zod";
-import type { BriefNoticeRow, BugRow, ClientLine, IncidentRow, TaskStatusRow } from "../../store/notices.ts";
+import type { BriefNoticeRow, BugRow, ClientLine, IncidentRow, TaskStatusRow } from "../../platform/store/notices.ts";
 import { oneLine } from "../notify/attention.ts";
 
 /** Everything the feed is made from, read once. The feed is a pure function of this. */

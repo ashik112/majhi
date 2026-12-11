@@ -2,7 +2,7 @@ import type { IncomingMessage } from "node:http";
 import net from "node:net";
 import type { Duplex } from "node:stream";
 import { NETGUARD, NETGUARD_CAPS, type RunnerConfig } from "@majhi/acp";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import type { ToolCaller } from "../../work/rooms/access.ts";
 import { testBrowserNames } from "../containers/names.ts";
 import { dockerOf, waitForLine } from "./docker.ts";

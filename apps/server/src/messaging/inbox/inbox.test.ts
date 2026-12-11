@@ -2,7 +2,7 @@ import type { BudgetAsk, CommandName, RoomItem } from "@majhi/shared";
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CommandContext } from "../../commands/handlers.ts";
-import { migrate } from "../../store/migrations.ts";
+import { migrate } from "../../platform/store/migrations.ts";
 import { inboxHandlers } from "./handlers.ts";
 import { RecommendationRepo } from "./recommendations.ts";
 import { type DecisionActions, InboxService } from "./service.ts";

@@ -2477,7 +2477,7 @@ Left, and known:
 - Existing done tasks have no record. Write the record on a task's Memory tab writes one; there is no bulk backfill.
 - The first search after a start waits for the embedding model (up to 30 seconds), as before.
 - `buildBrief` records its tokens under the project's newest task, or under `brief:<project>` when it has none, so those turns show no org in usage.
-- `apps/server/src/config/settings.test.ts` "fills every default" fails on `main` too: it expects `auto_threshold` 0.8, the default is 0.4.
+- `apps/server/src/platform/config/settings.test.ts` "fills every default" fails on `main` too: it expects `auto_threshold` 0.8, the default is 0.4.
 
 Only the owner can check: a Housekeeper run on a real model, and how well its records and brief patches read.
 
@@ -2548,7 +2548,7 @@ Branch `task/prv-19-phase-4-multi-repo-and-mrs`, from `main` (Phase 3 merged). S
 ### Search across rooms (PRV-35)
 
 - **What works.** `room.search` finds messages, handoffs, system lines and tool output in every task, best match first, with the matched words marked. The board search shows the matches in a panel above the columns while it still filters cards by id, title and project. Cmd or Ctrl K opens a palette with task and room matches. Migration 90 builds the FTS5 index `room_search` and fills it from the existing room items; triggers keep it current.
-- **How to try it.** Type a word an agent wrote or a command printed in the board search, or press Cmd K anywhere. Tests: `pnpm exec vitest run apps/server/src/store/store.test.ts`.
+- **How to try it.** Type a word an agent wrote or a command printed in the board search, or press Cmd K anywhere. Tests: `pnpm exec vitest run apps/server/src/platform/store/store.test.ts`.
 - **Left.** Thoughts are not searched. A line still in the room's write buffer is found once it is saved. (Two gaps listed here first, a match opening the task at its bottom and a palette with search only, were closed in Phase 9 part 2: the palette lists commands above the search results, and a match scrolls to its row. PRV-69 checked both in Chromium against a seeded server: a match on message 31 of an 800-message room opened with that row centred in view and lit, in 1.4 s.)
 
 ## Phase 3: Teams, rooms and decisions (built, waiting for owner review)
@@ -2681,7 +2681,7 @@ Branch `task/prv-17-phase-2c-tokens-cost-and-runner-isolatio`, from `main` (Phas
 - **Server.** `secrets.restoreKey` decrypts the export with the passphrase, takes its one `AGE-SECRET-KEY-1` line (comment lines are skipped) and checks that it opens secrets.age. It refuses when majhi's key file already works, and reads only armored passphrase files with a work factor of 18 or less. Owner only: agents cannot call it. The passphrase and the key are never logged, stored or returned, and no error holds them.
 - **Helper.** The `secretsKey.restore` job checks the key file on the Mac again: it writes only when the file is missing or does not open secrets.age, and only a key that opens it. Whatever was at the path is kept as `secrets.key.old-<UTC time>`. The key is written mode 600 in a folder of mode 700. The helper answers, recreates majhi's server so Docker mounts the new file, then saves the key to the Keychain. Without Docker it says to run `make up` once. An older helper answers that it needs `make up`.
 - **Health.** While the key file does not open secrets.age, the Keychain and export checks are hidden and "Save to Keychain" is refused, so a good Keychain copy is never replaced by the wrong key.
-- **Tests.** `apps/server/src/secrets/restore.test.ts`: the decrypt (comments, wrong passphrase against a damaged file, not an export, a high work factor, no key, two keys, a damaged key), the server's guard, and a round trip from `KeyExports.export` through the helper's own write in a temp home, after which secrets.age reads again. `apps/host/src/keyRestore.test.ts`: the write guard (missing, wrong, a folder at the path, the same key, a working key, keys that do not open secrets.age), restart before the Keychain, and one restore at a time. Plus cases in `store.test.ts` and `jobs.test.ts`. Checked once in a browser on an e2e home: Export key, delete the key file, Restore from export, and the check passes again with the same key.
+- **Tests.** `apps/server/src/platform/secrets/restore.test.ts`: the decrypt (comments, wrong passphrase against a damaged file, not an export, a high work factor, no key, two keys, a damaged key), the server's guard, and a round trip from `KeyExports.export` through the helper's own write in a temp home, after which secrets.age reads again. `apps/host/src/keyRestore.test.ts`: the write guard (missing, wrong, a folder at the path, the same key, a working key, keys that do not open secrets.age), restart before the Keychain, and one restore at a time. Plus cases in `store.test.ts` and `jobs.test.ts`. Checked once in a browser on an e2e home: Export key, delete the key file, Restore from export, and the check passes again with the same key.
 - **Left.** Not run against real Docker or a real Keychain. The owner's check: on a Mac whose key file is missing or wrong, Health, Secrets key, "Restore from export", then majhi restarts and the check passes.
 
 ### Goal
@@ -3293,7 +3293,7 @@ node_modules/.bin/vitest run \
   apps/server/src/operations/deploy/discover.test.ts \
   apps/server/src/operations/deploy/sync.test.ts \
   apps/server/src/operations/cases/task-deploy.test.ts \
-  apps/server/src/store/store.test.ts \
+  apps/server/src/platform/store/store.test.ts \
   apps/server/src/system/health/checks.test.ts \
   apps/server/src/runtime/runner/setup.test.ts \
   packages/acp/src/runner/docker.test.ts --maxWorkers 2

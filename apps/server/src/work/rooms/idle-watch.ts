@@ -1,6 +1,6 @@
 import { caseOf, type RoomItem, type Task, type TaskStatus } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
-import type { Store } from "../../store/index.ts";
+import { errorMessage } from "../../platform/errors.ts";
+import type { Store } from "../../platform/store/index.ts";
 import { isBossChat } from "../../team/admin/boss.ts";
 import type { RoomService } from "../room/service.ts";
 import { ancestorsOf } from "../tasks/planner.ts";

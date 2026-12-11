@@ -21,7 +21,7 @@ import {
   pingFor,
 } from "@majhi/shared";
 import type { FindingsService } from "../../autopilot/findings/service.ts";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { PhoneChannel } from "./phone.ts";
 import type { IncidentPings } from "./ping.ts";
 import {

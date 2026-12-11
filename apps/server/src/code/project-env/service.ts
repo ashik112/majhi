@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { RunMount } from "@majhi/acp";
 import { isId, PRIVATE, type Task } from "@majhi/shared";
 import { z } from "zod";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import type { CiCommand } from "../ci/jobs.ts";
 import { parseShell } from "../ci/shell.ts";
 import { buildScript, inputFiles, PYTHON_LINE, STEP, sourceOf } from "./build.ts";

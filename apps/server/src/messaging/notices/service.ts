@@ -5,8 +5,8 @@ import {
   type OwnerDecision,
   type UpdateStatus,
 } from "@majhi/shared";
-import type { EventHub } from "../../events/hub.ts";
-import type { Store } from "../../store/index.ts";
+import type { EventHub } from "../../platform/events/hub.ts";
+import type { Store } from "../../platform/store/index.ts";
 import { buildFeed } from "./feed.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

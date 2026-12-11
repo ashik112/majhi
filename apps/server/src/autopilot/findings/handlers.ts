@@ -1,6 +1,6 @@
 import { PRIVATE } from "@majhi/shared";
 import type { CommandContext, CommandHandlers } from "../../commands/handlers.ts";
-import type { Store } from "../../store/index.ts";
+import type { Store } from "../../platform/store/index.ts";
 import { resolveActor } from "../captain/actor.ts";
 import type { Lanes } from "../captain/lanes.ts";
 import type { FindingActor, FindingsService } from "./service.ts";

@@ -3,7 +3,7 @@ import { join, relative, sep } from "node:path";
 import type { Task, TaskLook } from "@majhi/shared";
 import { uncommitted } from "../../code/git/git.ts";
 import { commitsSinceStart } from "../../code/git/since-start.ts";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /** The most of a file `tasks.look` returns. */
 export const LOOK_FILE_BYTES = 100_000;

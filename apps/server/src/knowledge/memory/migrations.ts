@@ -1,4 +1,4 @@
-import type { Migration } from "../../store/migrations.ts";
+import type { Migration } from "../../platform/store/migrations.ts";
 
 /** Dimensions of `Xenova/all-MiniLM-L6-v2`. */
 export const EMBEDDING_DIMS = 384;

@@ -1,6 +1,6 @@
 import type { Job, WikiAskOutput, WikiSource } from "@majhi/shared";
 import { z } from "zod";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { BadReply, type Housekeeper, parseJson } from "../memory/housekeeper.ts";
 import { UNREADABLE_ANSWER } from "./plain-error.ts";
 import type { WikiRepo } from "./repo.ts";

@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Task, TeamPlan } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
-import type { Store } from "../../store/index.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import { progressLines } from "../../work/tasks/crew.ts";
 import { attributionOf } from "./attribution.ts";

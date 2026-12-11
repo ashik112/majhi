@@ -1,6 +1,6 @@
 import type { Authority } from "@majhi/shared";
 import { describe, expect, it } from "vitest";
-import { Store } from "../../store/index.ts";
+import { Store } from "../../platform/store/index.ts";
 import { FULL, planOf, RUNS } from "./authority-fixtures.ts";
 import { createChores } from "./chores.ts";
 import { LaneGate } from "./lane-gate.ts";

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { ChatAccount, ChatApp, ChatCursor, ChatEnvelope, ChatFileRef, ChatTrouble } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import {
   type ChatAdapter,
   type ChatChannelList,

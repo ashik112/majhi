@@ -7,7 +7,7 @@ import type {
   Thread,
   ThreadStatus,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { applyPatch, withWikiArchitecture } from "./brief-doc.ts";
 import type { RecordStore } from "./record-store.ts";
 import { CANDIDATES, fuse } from "./search.ts";

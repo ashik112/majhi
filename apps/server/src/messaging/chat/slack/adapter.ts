@@ -2,7 +2,7 @@ import type { Body, ChatCursor, ChatEnvelope, ChatFileRef, ChatKind } from "@maj
 import { slackMentions, slackPersonId } from "@majhi/shared";
 import WebSocket from "ws";
 import { z } from "zod";
-import { errorMessage } from "../../../errors.ts";
+import { errorMessage } from "../../../platform/errors.ts";
 import {
   type ChatAdapter,
   type ChatAsYou,

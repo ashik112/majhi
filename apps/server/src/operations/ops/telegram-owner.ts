@@ -1,5 +1,5 @@
 import type { ChatEnvelope, OpsTelegramStatus } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { OpsRepo } from "./repo.ts";
 
 /**

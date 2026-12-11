@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { basename, relative } from "node:path";
 import type { Repo, ReposResponse, ResolvedConfig, RootScan } from "@majhi/shared";
-import { errorCode, errorMessage } from "../../errors.ts";
+import { errorCode, errorMessage } from "../../platform/errors.ts";
 import { readGitMeta } from "./gitMeta.ts";
 import { describeRemote } from "./remote.ts";
 import { loadSshConfig, type SshConfig } from "./sshConfig.ts";

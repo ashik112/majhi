@@ -18,7 +18,7 @@ import {
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { errorMessage, formatIssues } from "../../errors.ts";
+import { errorMessage, formatIssues } from "../../platform/errors.ts";
 import { estimateText } from "../../runtime/runs/context.ts";
 import type { UsageEvents } from "../../spend/usage/events.ts";
 import { MEMORY_SERVER_NAME, type ToolCaller } from "../../work/rooms/access.ts";

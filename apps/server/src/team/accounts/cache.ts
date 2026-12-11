@@ -11,7 +11,7 @@ import {
   HealthCheckSchema,
 } from "@majhi/shared";
 import { z } from "zod";
-import { errorCode } from "../../errors.ts";
+import { errorCode } from "../../platform/errors.ts";
 import { statusFromHealth } from "./status.ts";
 
 const CachedAccountSchema = z.object({

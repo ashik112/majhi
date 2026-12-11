@@ -21,10 +21,10 @@ import {
   type BackupList,
   type BackupVerify,
 } from "@majhi/shared";
-import type { ConfigHistory } from "../../config/history.ts";
-import { errorMessage, UserError } from "../../errors.ts";
-import { decrypts } from "../../secrets/store.ts";
-import { openSqlite } from "../../store/sqlite.ts";
+import type { ConfigHistory } from "../../platform/config/history.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
+import { decrypts } from "../../platform/secrets/store.ts";
+import { openSqlite } from "../../platform/store/sqlite.ts";
 import {
   ARCHIVE_NAME,
   createBackup,

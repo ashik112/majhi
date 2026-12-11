@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { CardCheck, ProjectCard, ReadinessItem } from "@majhi/shared";
 import { z } from "zod";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { readCiChecks } from "../ci/checks.ts";
 import { safeLine } from "../ci/safe.ts";
 import { folderName, fsRepoFiles, type RepoFiles } from "./files.ts";

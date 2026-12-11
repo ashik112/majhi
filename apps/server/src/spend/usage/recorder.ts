@@ -7,8 +7,8 @@ import {
   priceTokens,
   type ToolId,
 } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
-import type { Store } from "../../store/index.ts";
+import { errorMessage } from "../../platform/errors.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { UsageRepo } from "./repo.ts";
 
 /**

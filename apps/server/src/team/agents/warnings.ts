@@ -1,5 +1,5 @@
 import { type AccountModels, type AgentFrontmatter, AUTO, PRIVATE } from "@majhi/shared";
-import type { ConfigSections } from "../../config/sections.ts";
+import type { ConfigSections } from "../../platform/config/sections.ts";
 
 export interface WarningContext {
   sections: ConfigSections;

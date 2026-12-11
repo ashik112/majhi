@@ -5,7 +5,7 @@ import {
   type MrHost,
   normalizeSshRoute,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /** One authenticated call to a host's API: its status and, when it answered 2xx, its JSON body. */
 export type Probe = (

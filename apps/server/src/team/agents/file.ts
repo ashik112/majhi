@@ -1,6 +1,6 @@
 import { type Agent, type AgentFrontmatter, AgentFrontmatterSchema } from "@majhi/shared";
 import { Document, isSeq, parseDocument, visit } from "yaml";
-import { formatIssues } from "../../errors.ts";
+import { formatIssues } from "../../platform/errors.ts";
 
 const FENCE = "---";
 

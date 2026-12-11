@@ -5,7 +5,7 @@ import type { RuntimeOptions } from "@majhi/acp";
 import { DEFAULT_MAJHI_ORIGIN, expandHome } from "@majhi/shared";
 import { z } from "zod";
 import pkg from "../package.json" with { type: "json" };
-import { formatIssues } from "./errors.ts";
+import { formatIssues } from "./platform/errors.ts";
 import { defaultHandoffMemory } from "./work/handoff/limits.ts";
 
 /** `apps/web/dist`, found from `apps/server/src` (tsx) and `apps/server/dist` (bundle) alike. */

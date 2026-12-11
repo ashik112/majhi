@@ -1,8 +1,8 @@
 import { lifecycle, type PausedBy, type PausedReason, PausedReasonSchema } from "@majhi/shared";
 import { and, desc, eq, gt, isNotNull, isNull, or } from "drizzle-orm";
 import { z } from "zod";
-import type { Db } from "../../../store/db.ts";
-import { autonomyTasks, taskEvents, tasks } from "../../../store/schema.ts";
+import type { Db } from "../../../platform/store/db.ts";
+import { autonomyTasks, taskEvents, tasks } from "../../../platform/store/schema.ts";
 import type { OutboxItem } from "./types.ts";
 
 type StoredFields = lifecycle.StoredFields;

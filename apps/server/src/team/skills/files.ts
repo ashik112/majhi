@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { copyFile, lstat, mkdir, readdir, readFile, realpath, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { SKILL_MAX_BYTES, SKILL_MAX_FILES, type SkillFile } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
-import { isInside } from "../../fs.ts";
+import { UserError } from "../../platform/errors.ts";
+import { isInside } from "../../platform/fs.ts";
 
 /** One file of a skill folder: where it is now and where it goes, relative to the skill. */
 interface Entry {

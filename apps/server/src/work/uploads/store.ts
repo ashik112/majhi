@@ -23,7 +23,7 @@ import {
   UPLOAD_MAX_BYTES,
 } from "@majhi/shared";
 import { z } from "zod";
-import { errorCode, UserError } from "../../errors.ts";
+import { errorCode, UserError } from "../../platform/errors.ts";
 
 /** Unused uploads are deleted after this long. */
 export const UPLOAD_MAX_AGE_MS = 24 * 60 * 60 * 1000;

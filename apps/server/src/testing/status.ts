@@ -1,4 +1,4 @@
-import type { Store } from "../store/index.ts";
+import type { Store } from "../platform/store/index.ts";
 
 /**
  * Puts a task row in a state for a test, with no transition, no audit row and no effects. Tests that

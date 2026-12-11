@@ -10,9 +10,9 @@ import {
 } from "@majhi/shared";
 import { parseDocument } from "yaml";
 import type { z } from "zod";
-import type { ConfigService } from "../../config/service.ts";
-import { writeGitApps } from "../../config/write.ts";
-import { errorCode } from "../../errors.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { writeGitApps } from "../../platform/config/write.ts";
+import { errorCode } from "../../platform/errors.ts";
 
 /** The apps of majhi's own device-flow sign-in: this install's, else majhi's built-in public IDs. */
 export interface EffectiveApps {

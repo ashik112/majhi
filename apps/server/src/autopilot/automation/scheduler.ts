@@ -1,5 +1,5 @@
 import { type AutomationRun, nextRunAfter } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import type { ActionRunner } from "./actions.ts";
 import type { ScheduleRepo, ScheduleRow } from "./schedules.ts";
 

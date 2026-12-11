@@ -1,5 +1,5 @@
 import type { RoomItem, Task } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import {
   budgetFor,
   COMPACT_NOTE,

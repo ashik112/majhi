@@ -13,7 +13,7 @@ import { watchIdOf } from "../../../autopilot/automation/migrate.ts";
 import { resolveActor } from "../../../autopilot/captain/actor.ts";
 import type { Lanes } from "../../../autopilot/captain/lanes.ts";
 import type { CommandHandlers } from "../../../commands/handlers.ts";
-import { UserError } from "../../../errors.ts";
+import { UserError } from "../../../platform/errors.ts";
 import type { WatchEngine } from "./engine.ts";
 
 /**

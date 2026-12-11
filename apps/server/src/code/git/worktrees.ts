@@ -1,6 +1,6 @@
 import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { errorCode } from "../../errors.ts";
+import { errorCode } from "../../platform/errors.ts";
 import {
   FETCH_TIMEOUT_MS,
   GitError,

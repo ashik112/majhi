@@ -1,7 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
-import { UserError } from "../../errors.ts";
-import { isInside } from "../../fs.ts";
+import { UserError } from "../../platform/errors.ts";
+import { isInside } from "../../platform/fs.ts";
 
 async function realOr(path: string): Promise<string> {
   try {

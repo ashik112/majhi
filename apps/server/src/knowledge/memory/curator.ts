@@ -10,7 +10,7 @@ import {
   parseScope,
 } from "@majhi/shared";
 import type { Decisions } from "../../autopilot/decisions/api.ts";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { escalateReview, unsureQuestions } from "./escalate.ts";
 import type { Candidate } from "./housekeeper.ts";
 import type { Placement, Placer } from "./placement.ts";

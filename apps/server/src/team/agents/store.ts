@@ -2,9 +2,9 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { join } from "node:path";
 import type { Agent } from "@majhi/shared";
 import { parse } from "yaml";
-import { AGENTS_DIR_NAME } from "../../config/service.ts";
-import { errorCode } from "../../errors.ts";
-import { fileSignature } from "../../fs.ts";
+import { AGENTS_DIR_NAME } from "../../platform/config/service.ts";
+import { errorCode } from "../../platform/errors.ts";
+import { fileSignature } from "../../platform/fs.ts";
 import { parseAgentFile, serializeAgent } from "./file.ts";
 
 export type StoredAgent =

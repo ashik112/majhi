@@ -28,12 +28,12 @@ import {
 } from "@majhi/shared";
 import { z } from "zod";
 import { ask } from "../../autopilot/decisions/acp.ts";
-import type { ConfigService } from "../../config/service.ts";
-import { errorMessage, UserError } from "../../errors.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import { itemLine, trimMiddle } from "../../runtime/runs/handoff.ts";
 import { modelForTier, normalizeOffered } from "../../runtime/runs/model-options.ts";
-import type { AcpRuntime } from "../../runtime.ts";
-import type { SecretStore } from "../../secrets/store.ts";
+import type { AcpRuntime } from "../../platform/runtime.ts";
+import type { SecretStore } from "../../platform/secrets/store.ts";
 import { readPrices } from "../../spend/usage/prices.ts";
 import { costTurn, type UsageRecorder } from "../../spend/usage/recorder.ts";
 import { secretName, sessionRuntime } from "../../team/accounts/homes.ts";

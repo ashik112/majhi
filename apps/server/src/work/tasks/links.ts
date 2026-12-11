@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Attachment } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 
 export const LINK_TIMEOUT_MS = 10_000;
 export const LINK_MAX_BYTES = 2 * 1024 * 1024;

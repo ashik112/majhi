@@ -2,7 +2,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { SqlNameSchema } from "@majhi/shared";
 import { z } from "zod";
-import { writeFileAtomic } from "../../fs.ts";
+import { writeFileAtomic } from "../../platform/fs.ts";
 
 /**
  * Branch databases (docs/briefs/workflow-reset.md, step 2). A task that changes the schema of a project's

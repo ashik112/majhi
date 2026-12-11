@@ -2,7 +2,7 @@ import { createReadStream } from "node:fs";
 import { Readable } from "node:stream";
 import type { ReadableStream as WebReadableStream } from "node:stream/web";
 import { Decrypter, Encrypter, identityToRecipient } from "age-encryption";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 
 /**
  * What locks a backup: the secrets key (the default, so the same key that opens secrets.age opens

@@ -20,10 +20,10 @@ import type { Decisions } from "../../autopilot/decisions/api.ts";
 import { DECIDE_SERVER_NAME } from "../../autopilot/decisions/service.ts";
 import { lockWorktree, type RepairResult, repairWorktree, samePath } from "../../code/git/worktrees.ts";
 import { combineFacts, type ProjectEnvs } from "../../code/project-env/service.ts";
-import { resolvePath } from "../../config/load.ts";
-import type { ConfigService } from "../../config/service.ts";
-import { UserError } from "../../errors.ts";
-import { isDirectory } from "../../fs.ts";
+import { resolvePath } from "../../platform/config/load.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { UserError } from "../../platform/errors.ts";
+import { isDirectory } from "../../platform/fs.ts";
 import {
   type PreparedRun,
   prepareRunConnections,
@@ -31,9 +31,9 @@ import {
   type RunFilesDeps,
   removeRunFiles,
 } from "../../integrations/connections/run-files.ts";
-import type { AcpRuntime } from "../../runtime.ts";
-import type { SecretStore } from "../../secrets/store.ts";
-import type { Store } from "../../store/index.ts";
+import type { AcpRuntime } from "../../platform/runtime.ts";
+import type { SecretStore } from "../../platform/secrets/store.ts";
+import type { Store } from "../../platform/store/index.ts";
 import { secretName, sessionRuntime, taskHomeOrg } from "../../team/accounts/homes.ts";
 import { ADMIN_SERVER_NAME, type AdminAccess } from "../../team/admin/access.ts";
 import { isBossChat } from "../../team/admin/boss.ts";

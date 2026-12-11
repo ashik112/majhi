@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SKILL_DESCRIPTION_MAX, SKILL_NAME } from "@majhi/shared";
 import { parse } from "yaml";
-import { errorCode, UserError } from "../../errors.ts";
+import { errorCode, UserError } from "../../platform/errors.ts";
 
 export interface SkillMeta {
   name: string;

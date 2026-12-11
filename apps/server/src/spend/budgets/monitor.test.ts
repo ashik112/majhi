@@ -1,7 +1,7 @@
 import type { BudgetsSettings } from "@majhi/shared";
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it } from "vitest";
-import { migrate } from "../../store/migrations.ts";
+import { migrate } from "../../platform/store/migrations.ts";
 import { UsageRepo } from "../usage/repo.ts";
 import { BudgetMonitor, type FiredAlert } from "./monitor.ts";
 import { BudgetAlertRepo } from "./repo.ts";

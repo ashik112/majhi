@@ -5,7 +5,7 @@ import { type ApiError, type CaptainPlace, COMMAND_META_HEADER, type Health } fr
 import { Hono } from "hono";
 import { type DecideMcpDeps, decideMcpRoutes } from "../autopilot/decisions/mcp.ts";
 import type { Dispatch } from "../commands/dispatch.ts";
-import { errorMessage } from "../errors.ts";
+import { errorMessage } from "../platform/errors.ts";
 import { connectRoutes } from "../integrations/connect/routes.ts";
 import type { ConnectService } from "../integrations/connect/service.ts";
 import type { PhoneChannel } from "../operations/ops/phone.ts";

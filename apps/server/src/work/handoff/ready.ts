@@ -4,7 +4,7 @@ import { git, operationInProgress } from "../../code/git/git.ts";
 import { mergeConflicts } from "../../code/git/merge.ts";
 import { changeBase } from "../../code/git/since-start.ts";
 import type { MrService } from "../../code/mrs/service.ts";
-import type { Store } from "../../store/index.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../room/service.ts";
 import { describeHit, type SecretScan, scanForSecrets } from "./secret-scan.ts";
 

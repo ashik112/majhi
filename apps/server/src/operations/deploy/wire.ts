@@ -5,7 +5,7 @@ import {
   PRIVATE,
   type ProjectDeployView,
 } from "@majhi/shared";
-import { auditActor, auditDetail } from "../../audit.ts";
+import { auditActor, auditDetail } from "../../platform/audit.ts";
 import type { DeployHeld, DeployNext, DeployPorts } from "../../autopilot/captain/ports.ts";
 import { git } from "../../code/git/git.ts";
 import type { Fetch } from "../../code/git-connect/http.ts";
@@ -14,9 +14,9 @@ import { mrHostOf, mrRemoteName, realHostOf, repoSlug } from "../../code/mrs/rem
 import type { ProjectInfo, ProjectService } from "../../code/projects/service.ts";
 import { loadSshConfig } from "../../code/scan/sshConfig.ts";
 import type { ShipPlanner } from "../../code/ship/plan.ts";
-import type { ConfigService } from "../../config/service.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 import { type RemoteRunFn, runRemote } from "../../integrations/connections/remote.ts";
-import type { Store } from "../../store/index.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { TaskService } from "../../work/tasks/service.ts";
 import { createBitbucketProvider } from "./bitbucket.ts";
 import { type CredentialDeps, createDeployCredentials } from "./credentials.ts";

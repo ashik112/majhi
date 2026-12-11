@@ -10,7 +10,7 @@ import type {
   SkillInstallResult,
   Task,
 } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { RunManager } from "../../runtime/runs/manager.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import { redactText } from "../admin/policy.ts";

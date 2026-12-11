@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { DEFAULT_GIT_HOST, type MrHost, type RemoteRepo } from "@majhi/shared";
 import type { CommandContext, CommandHandlers } from "../../commands/handlers.ts";
-import type { ConfigService } from "../../config/service.ts";
-import { UserError } from "../../errors.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { Services } from "../../services.ts";
 import type { HostLink } from "../../system/host/link.ts";
 import type { RepoScanner } from "../scan/scanner.ts";

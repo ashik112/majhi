@@ -12,8 +12,8 @@ import {
   type ProjectView,
 } from "@majhi/shared";
 import type { z } from "zod";
-import { UserError } from "../../errors.ts";
-import { isInside } from "../../fs.ts";
+import { UserError } from "../../platform/errors.ts";
+import { isInside } from "../../platform/fs.ts";
 import type { RegisterInput } from "../projects/service.ts";
 import { type CloneRepo, newCloneId } from "./cloneJobs.ts";
 import { remoteKey, repoKeyOf } from "./here.ts";

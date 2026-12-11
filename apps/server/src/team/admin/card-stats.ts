@@ -1,5 +1,5 @@
 import { type ApprovalStats, type CardCounts, countCard, EMPTY_COUNTS } from "@majhi/shared";
-import type { RoomRepo } from "../../store/room.ts";
+import type { RoomRepo } from "../../platform/store/room.ts";
 
 const STATES = new Set(["pending", "applied", "rejected", "failed", "undone"] as const);
 type CardState = typeof STATES extends Set<infer S> ? S : never;

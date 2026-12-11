@@ -14,10 +14,10 @@ import {
   type SkillSource,
   skillStateFor,
 } from "@majhi/shared";
-import { auditActor, auditDetail } from "../../audit.ts";
-import { UserError } from "../../errors.ts";
-import { isInside } from "../../fs.ts";
-import type { AuditRow } from "../../store/runs.ts";
+import { auditActor, auditDetail } from "../../platform/audit.ts";
+import { UserError } from "../../platform/errors.ts";
+import { isInside } from "../../platform/fs.ts";
+import type { AuditRow } from "../../platform/store/runs.ts";
 import { actorName } from "../../work/tasks/cards.ts";
 import type { SkillsCli, Stage } from "./cli.ts";
 import { copyFolder, describeFolder } from "./files.ts";

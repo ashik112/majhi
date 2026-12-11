@@ -15,8 +15,8 @@ import {
   type SavedRule,
 } from "@majhi/shared";
 import { z } from "zod";
-import { levelOf } from "../autopilot/captain/levels.ts";
-import { shellRisk } from "../runtime/runs/shell-risk.ts";
+import { levelOf } from "../../autopilot/captain/levels.ts";
+import { shellRisk } from "../../runtime/runs/shell-risk.ts";
 
 /**
  * The move to permissions by risk (docs/briefs/workflow-reset.md, step 1b), once, on startup:

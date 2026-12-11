@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { AgentLive, RoomItem } from "@majhi/shared";
-import type { RoomPayload } from "../../store/index.ts";
+import type { RoomPayload } from "../../platform/store/index.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import type { AgentRun } from "./run.ts";
 

@@ -5,7 +5,7 @@ import { createChores } from "../../autopilot/captain/chores.ts";
 import type { CaptainPorts, DeployPorts } from "../../autopilot/captain/ports.ts";
 import { CaptainRepo } from "../../autopilot/captain/repo.ts";
 import { ChoreRunner, type Workspace } from "../../autopilot/captain/runner.ts";
-import { Store } from "../../store/index.ts";
+import { Store } from "../../platform/store/index.ts";
 import { BLOCKS, type BlockKind } from "./blocked.ts";
 import { waitingDeployDecisions } from "./decisions.ts";
 import type { SyncHead } from "./git.ts";

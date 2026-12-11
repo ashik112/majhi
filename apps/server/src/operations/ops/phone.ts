@@ -10,7 +10,7 @@ import {
   type OwnerDecisionKind,
   type PhoneAction,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { OpsRepo } from "./repo.ts";
 import type { PhoneTokens } from "./tokens.ts";
 

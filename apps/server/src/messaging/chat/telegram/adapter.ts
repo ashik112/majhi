@@ -1,5 +1,5 @@
 import type { Body, ChatCursor, ChatEnvelope, ChatFileRef, ChatKind, ChatMention } from "@majhi/shared";
-import { errorMessage } from "../../../errors.ts";
+import { errorMessage } from "../../../platform/errors.ts";
 import {
   type ChatAdapter,
   type ChatCapabilities,

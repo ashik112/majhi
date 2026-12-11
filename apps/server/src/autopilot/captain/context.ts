@@ -8,7 +8,7 @@ import {
   PRIVATE,
   type Task,
 } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 import { isRootChat } from "./tell.ts";
 
 /** The longest the wiki overview of a workspace's projects may be in a turn. */

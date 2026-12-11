@@ -21,7 +21,7 @@ Neither changes a schema in `packages/shared` without saying so to the other.
   - The command table entries in `commands.ts`
 - Existing code this builds on:
   - `apps/server/src/code/orgs/gitAccount.ts` (`tokenRequest`, `checkToken`, `setGitAccount`) and `gitLogin.ts`
-  - `apps/server/src/secrets/`
+  - `apps/server/src/platform/secrets/`
   - `projects.register` in `apps/server/src/code/projects/service.ts`
   - `apps/server/src/system/host/link.ts`
   - `apps/host/src/jobs.ts` and `gitPush.ts`

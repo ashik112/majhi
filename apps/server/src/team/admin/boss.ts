@@ -9,9 +9,9 @@ import {
   type Task,
   WRITING_IN_THE_ROOM,
 } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
-import { UserError } from "../../errors.ts";
-import type { Store } from "../../store/index.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { UserError } from "../../platform/errors.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { TaskService } from "../../work/tasks/service.ts";
 import type { AgentStore } from "../agents/store.ts";
 import { CAPTAIN_TEXT } from "./captain-text.ts";

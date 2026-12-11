@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type GitAttribution, MAJHI_HOOKS_DIR } from "@majhi/acp";
 import { agentCommitter, attributionEnabled, TASK_TRAILER } from "@majhi/shared";
 import { ensureWorktreeExcludes } from "../../code/git/worktree-excludes.ts";
-import type { ConfigService } from "../../config/service.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 import { DEFAULT_IDENTITY, type Identity } from "./checkpoint.ts";
 
 /**

@@ -1,8 +1,8 @@
 import type { RuntimeOptions } from "@majhi/acp";
 import type { AccountConfig, AccountModels, HealthCheck, HealthStep } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
-import type { AcpRuntime } from "../../runtime.ts";
-import type { SecretStore } from "../../secrets/store.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
+import type { AcpRuntime } from "../../platform/runtime.ts";
+import type { SecretStore } from "../../platform/secrets/store.ts";
 import type { AccountCache, CachedAccount } from "./cache.ts";
 import { accountRuntime, secretName } from "./homes.ts";
 import type { SignInGuard } from "./identity.ts";

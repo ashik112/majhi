@@ -3,7 +3,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
-import { type BossWorld, bossWorld } from "../testing/boss.ts";
+import { type BossWorld, bossWorld } from "../../testing/boss.ts";
 
 const run = promisify(execFile);
 let w: BossWorld;

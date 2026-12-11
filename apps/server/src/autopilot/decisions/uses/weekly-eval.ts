@@ -1,5 +1,5 @@
 import type { EvalReport, SlotStatus } from "@majhi/shared";
-import { errorMessage } from "../../../errors.ts";
+import { errorMessage } from "../../../platform/errors.ts";
 import type { RulesResult, RulesRunner } from "../../playbooks/rules.ts";
 import type { SlotDef } from "../slots.ts";
 

@@ -15,7 +15,7 @@ import {
   type WikiSystemView,
   wikiPageId,
 } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import { Background } from "../memory/background.ts";
 import type { Housekeeper } from "../memory/housekeeper.ts";
 import type { FactsReader, ReaderRun } from "../reader/run.ts";

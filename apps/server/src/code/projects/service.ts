@@ -8,12 +8,12 @@ import type {
   ProjectView,
   RemoteConfig,
 } from "@majhi/shared";
-import { resolvePath } from "../../config/load.ts";
-import type { ConfigService } from "../../config/service.ts";
-import { removeProjectEntry, writeProject } from "../../config/write.ts";
-import { UserError } from "../../errors.ts";
-import { isInside } from "../../fs.ts";
-import type { TaskRepo } from "../../store/tasks.ts";
+import { resolvePath } from "../../platform/config/load.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { removeProjectEntry, writeProject } from "../../platform/config/write.ts";
+import { UserError } from "../../platform/errors.ts";
+import { isInside } from "../../platform/fs.ts";
+import type { TaskRepo } from "../../platform/store/tasks.ts";
 import { defaultBranch, isGitRepo } from "../git/git.ts";
 import { MergeOrderCycle, type ProjectGraph, pathBetween } from "../mrs/order.ts";
 import { mrRemoteName } from "../mrs/remote.ts";

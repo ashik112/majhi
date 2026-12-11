@@ -4,7 +4,7 @@ import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { AGENT_HOMES_DIR, agentHomePath, dockerRunArgs, INTERNAL_ORG, type RunnerConfig } from "@majhi/acp";
-import { errorMessage, exitCode } from "../../errors.ts";
+import { errorMessage, exitCode } from "../../platform/errors.ts";
 import type { Runner } from "./setup.ts";
 
 const run = promisify(execFile);

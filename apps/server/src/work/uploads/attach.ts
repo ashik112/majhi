@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { type FileHandle, mkdir, open, realpath, stat } from "node:fs/promises";
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { type Attachment, attachmentMime } from "@majhi/shared";
-import { errorCode, UserError } from "../../errors.ts";
+import { errorCode, UserError } from "../../platform/errors.ts";
 import {
   assertAttachable,
   copyFromHandle,

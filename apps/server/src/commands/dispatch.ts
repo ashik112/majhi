@@ -6,8 +6,8 @@ import {
   commands,
 } from "@majhi/shared";
 import type { z } from "zod";
-import { ConfigConflictError } from "../config/write.ts";
-import { errorMessage, formatIssues, UserError } from "../errors.ts";
+import { ConfigConflictError } from "../platform/config/write.ts";
+import { errorMessage, formatIssues, UserError } from "../platform/errors.ts";
 import { HostJobError, HostOfflineError } from "../system/host/link.ts";
 import type { CommandHandler, CommandHandlers, ParsedInput } from "./handlers.ts";
 

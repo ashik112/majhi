@@ -16,7 +16,7 @@ import {
   textValue,
   words,
 } from "@majhi/shared";
-import type { SecretStore } from "../../secrets/store.ts";
+import type { SecretStore } from "../../platform/secrets/store.ts";
 import type { HeldConnection } from "./access.ts";
 import { browserServer } from "./browser.ts";
 import type { GateConnection } from "./gate.ts";

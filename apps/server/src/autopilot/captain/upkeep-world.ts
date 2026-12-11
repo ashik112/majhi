@@ -17,7 +17,7 @@ import {
   WatchOverviewSchema,
 } from "@majhi/shared";
 import { z } from "zod";
-import type { Store } from "../../store/index.ts";
+import type { Store } from "../../platform/store/index.ts";
 import {
   type AccountSlots,
   type Candidate,

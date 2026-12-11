@@ -1,8 +1,8 @@
 import { mkdir, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { slugOfName } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
-import { isBelow } from "../../fs.ts";
+import { UserError } from "../../platform/errors.ts";
+import { isBelow } from "../../platform/fs.ts";
 
 /**
  * Where a new task lives: `<tasks_dir>/<project>/<name-slug>`, the first project of the task or the

@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { type DecideRequest, LayaAnswerSchema, type LayaStatus } from "@majhi/shared";
 import { z } from "zod";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { fromLayaCall, toLayaCall } from "./layaMap.ts";
 import type { ProviderOutcome } from "./providers.ts";
 

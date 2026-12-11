@@ -1,6 +1,6 @@
 import type { Task } from "@majhi/shared";
 import type { DeployHeld } from "../../autopilot/captain/ports.ts";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { type SyncHead, syncFact } from "./git.ts";
 import type { DeployStep } from "./plan.ts";
 

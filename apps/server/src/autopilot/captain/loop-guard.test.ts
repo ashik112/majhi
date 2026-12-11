@@ -1,6 +1,6 @@
 import { rm } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vitest";
-import { Store } from "../../store/index.ts";
+import { Store } from "../../platform/store/index.ts";
 import { LoopGuard } from "./loop-guard.ts";
 import { CaptainRepo } from "./repo.ts";
 

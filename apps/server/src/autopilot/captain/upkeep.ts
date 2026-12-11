@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { type CaptainChore, PRIVATE } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { isDiskLow } from "../../system/disk/guard.ts";
 import { upperFirst } from "../../system/machine/busy.ts";
 import { sizeText } from "../../work/tasks/folder-sweep.ts";

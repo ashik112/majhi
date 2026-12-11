@@ -8,8 +8,8 @@ import {
   type RoomItem,
   type TaskId,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
-import type { Store } from "../../store/index.ts";
+import { UserError } from "../../platform/errors.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../../work/room/service.ts";
 
 export interface ContactsDeps {

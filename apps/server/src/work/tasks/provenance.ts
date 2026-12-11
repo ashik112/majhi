@@ -1,6 +1,6 @@
 import type { GateOrigin, StoredOrigin, TaskId } from "@majhi/shared";
 import { PRIVATE } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /**
  * What a creator tells `TaskService.create` about where the new task came from. Every creator says,

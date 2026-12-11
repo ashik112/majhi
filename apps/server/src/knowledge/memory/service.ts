@@ -12,7 +12,7 @@ import {
   parseScope,
   type Thread,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { Embedder } from "./embedder.ts";
 import { renderMemorySection } from "./recall.ts";
 import { RecordStore } from "./record-store.ts";

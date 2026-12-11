@@ -1,6 +1,6 @@
 import { type ApiError, UPLOAD_MAX_BYTES } from "@majhi/shared";
 import { Hono } from "hono";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import { isLoopbackOrigin } from "../../http/origin.ts";
 import type { UploadStore } from "./store.ts";
 

@@ -3,7 +3,7 @@ import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { BaseEnv, Command, Spawner } from "@majhi/acp";
 import { z } from "zod";
-import { errorCode, errorMessage, UserError } from "../../errors.ts";
+import { errorCode, errorMessage, UserError } from "../../platform/errors.ts";
 
 /** The version of the Vercel `skills` CLI the runner image has. Raise it here and in the Dockerfile together. */
 export const SKILLS_CLI_VERSION = "1.7.0";

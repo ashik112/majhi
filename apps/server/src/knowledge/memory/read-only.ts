@@ -1,7 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { PermissionAsk } from "@majhi/acp";
-import { isInside } from "../../fs.ts";
+import { isInside } from "../../platform/fs.ts";
 import { mcpToolOf } from "../../runtime/runs/permissions.ts";
 import { type Decider, handlerOf, type SessionDecision } from "../../work/rooms/session-decision.ts";
 

@@ -6,7 +6,7 @@ import type {
   BudgetsSettings,
   BudgetThreshold,
 } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { defaultTimeZone, localDay } from "../usage/ranges.ts";
 import type { UsageRepo } from "../usage/repo.ts";
 import type { BudgetAlertRepo } from "./repo.ts";

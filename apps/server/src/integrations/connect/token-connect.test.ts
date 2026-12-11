@@ -8,7 +8,7 @@ import {
   SERVICE_CATALOG,
 } from "@majhi/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { generateKey, SecretStore } from "../../secrets/store.ts";
+import { generateKey, SecretStore } from "../../platform/secrets/store.ts";
 import { tempDir, writeKeyFile } from "../../testing/fixtures.ts";
 import { ConnectionHealthService } from "../connections/health.ts";
 import { AppClientStore } from "./app-client.ts";

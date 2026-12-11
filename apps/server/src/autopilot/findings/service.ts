@@ -17,7 +17,7 @@ import {
   PRIVATE,
   type TaskStatus,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { warnFence } from "../decisions/uses/injection.ts";
 import type { FindingsRepo } from "./repo.ts";
 import { opportunityKey, overlap, SAME_IDEA, titleWords } from "./similar.ts";

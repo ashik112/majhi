@@ -1,5 +1,5 @@
 import type { MrHost } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { classifyHost } from "../scan/remote.ts";
 
 export interface AdoptDeps {

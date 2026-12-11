@@ -1,7 +1,7 @@
 import { type BaseEnv, type RunMount, type Spawner, withToolsPath } from "@majhi/acp";
 import { hideSecrets, type Task } from "@majhi/shared";
 import { withExcludes } from "../../code/git/worktree-excludes.ts";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import type { PackageStoreFor } from "../../runtime/runs/package-cache.ts";
 import { taskTerminalEnv } from "../../runtime/terminal/task-terminal.ts";
 import { HANDOFF_CPU_SHARES } from "./limits.ts";

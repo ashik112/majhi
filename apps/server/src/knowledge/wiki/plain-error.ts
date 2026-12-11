@@ -1,4 +1,4 @@
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { BadReply } from "../memory/housekeeper.ts";
 
 /** What the owner reads when the writer's model answered, but not in a form majhi can use. */

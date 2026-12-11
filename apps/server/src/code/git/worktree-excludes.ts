@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { withGitConfig } from "@majhi/acp";
-import { writeFileAtomic } from "../../fs.ts";
+import { writeFileAtomic } from "../../platform/fs.ts";
 import { git } from "./git.ts";
 import { EXCLUDES_FILE } from "./repo-config.ts";
 

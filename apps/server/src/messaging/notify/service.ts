@@ -1,6 +1,6 @@
 import type { AttentionEvent, NotificationsSettings, RoomItem } from "@majhi/shared";
 import { decisionsNeedText, roomDecisionId } from "@majhi/shared";
-import type { EventHub } from "../../events/hub.ts";
+import type { EventHub } from "../../platform/events/hub.ts";
 import { isDecisionItem } from "../inbox/build.ts";
 import {
   type Attention,

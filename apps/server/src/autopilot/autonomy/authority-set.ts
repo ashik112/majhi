@@ -8,8 +8,8 @@ import {
   LEVEL_LABEL,
   PRIVATE,
 } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
-import { UserError } from "../../errors.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /**
  * `authority.set`: the one place a workspace's authority level and its two incident switches are written. It

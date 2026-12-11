@@ -6,8 +6,8 @@ import {
   type RoomItem,
   type Task,
 } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
-import type { Store } from "../../store/index.ts";
+import { errorMessage } from "../../platform/errors.ts";
+import type { Store } from "../../platform/store/index.ts";
 import { Background } from "./background.ts";
 import type { Extraction } from "./extraction.ts";
 import { chatLines, type Housekeeper, NoHousekeeper, parseTitleReply, titlePrompt } from "./housekeeper.ts";

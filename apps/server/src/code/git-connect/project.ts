@@ -18,7 +18,7 @@ import {
   type RemoteConfig,
 } from "@majhi/shared";
 import type { z } from "zod";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { DEFAULT_IDENTITY } from "../../runtime/runs/checkpoint.ts";
 import { git } from "../git/git.ts";
 import { hostNameOf } from "../mrs/remote.ts";

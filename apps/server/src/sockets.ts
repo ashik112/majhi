@@ -8,7 +8,7 @@ import {
   ServerEventSchema,
 } from "@majhi/shared";
 import { type WebSocket, WebSocketServer } from "ws";
-import type { EventHub } from "./events/hub.ts";
+import type { EventHub } from "./platform/events/hub.ts";
 import { isOwnerOrigin } from "./http/origin.ts";
 import type { TerminalManager } from "./runtime/terminal/manager.ts";
 import { serveTerminal } from "./runtime/terminal/socket.ts";

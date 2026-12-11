@@ -3,7 +3,7 @@ import type Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { CaptainRepo } from "../../autopilot/captain/repo.ts";
 import { OutboundGate } from "../../autopilot/playbooks/outbound.ts";
-import { Store } from "../../store/index.ts";
+import { Store } from "../../platform/store/index.ts";
 import { OutcomesService } from "./service.ts";
 
 /**

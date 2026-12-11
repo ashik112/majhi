@@ -9,7 +9,7 @@ import {
   type ProcessInfo,
   type TaskStatus,
 } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { Provenance } from "../../work/tasks/provenance.ts";
 import type { RunHistory } from "./history.ts";
 

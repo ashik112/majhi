@@ -7,7 +7,7 @@ import { createChores } from "../../autopilot/captain/chores.ts";
 import type { CaptainPorts, DeployPorts } from "../../autopilot/captain/ports.ts";
 import { CaptainRepo } from "../../autopilot/captain/repo.ts";
 import { ChoreRunner, type Workspace } from "../../autopilot/captain/runner.ts";
-import { Store } from "../../store/index.ts";
+import { Store } from "../../platform/store/index.ts";
 import { git, tempDir } from "../../testing/fixtures.ts";
 import { CaseDeployer } from "../cases/deploy.ts";
 import { TaskDeploy } from "../cases/task-deploy.ts";

@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { type Answer, askedOptions, type DecideRequest, optionKey, type Question } from "@majhi/shared";
 import Database from "better-sqlite3";
-import { migrate } from "../../store/migrations.ts";
+import { migrate } from "../../platform/store/migrations.ts";
 import { CalibrationStore } from "./calibrationStore.ts";
 import { EvalStore } from "./evalStore.ts";
 import { LabelStore } from "./labels.ts";

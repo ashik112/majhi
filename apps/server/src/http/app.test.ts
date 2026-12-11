@@ -4,7 +4,7 @@ import { PassThrough } from "node:stream";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ServerEnv } from "../env.ts";
-import type { EventHub } from "../events/hub.ts";
+import type { EventHub } from "../platform/events/hub.ts";
 import type { TerminalManager } from "../runtime/terminal/manager.ts";
 import { createMajhiApp } from "../server.ts";
 import { attachSockets, type UpgradeSource } from "../sockets.ts";

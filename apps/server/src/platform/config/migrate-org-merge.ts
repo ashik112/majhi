@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { type AutonomyOrg, type AutonomySettings, carriedOver, PRIVATE } from "@majhi/shared";
 import { isMap, parseDocument } from "yaml";
-import { levelOf } from "../autopilot/captain/levels.ts";
+import { levelOf } from "../../autopilot/captain/levels.ts";
 import { editConfig } from "./write.ts";
 
 /**

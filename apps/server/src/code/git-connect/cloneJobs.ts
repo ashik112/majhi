@@ -9,7 +9,7 @@ import {
   MrHostSchema,
 } from "@majhi/shared";
 import type Database from "better-sqlite3";
-import { isInside } from "../../fs.ts";
+import { isInside } from "../../platform/fs.ts";
 
 /** Ended jobs are listed this long. */
 export const LIST_ENDED_MS = 60 * 60_000;

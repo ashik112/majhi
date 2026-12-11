@@ -20,13 +20,13 @@ import {
 } from "@majhi/shared";
 import { incidentShipsOf, levelOf } from "../../autopilot/captain/levels.ts";
 import { isRootChat } from "../../autopilot/captain/tell.ts";
-import type { ConfigService } from "../../config/service.ts";
-import { UserError } from "../../errors.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { DeferredResult, DeferredResults } from "../../integrations/connections/deferred.ts";
 import type { GateWrite } from "../../integrations/connections/gate.ts";
 import { redactSecrets } from "../../integrations/connections/redact.ts";
 import { isIncidentTask } from "../../operations/incident/engine.ts";
-import type { RoomPayload, Store } from "../../store/index.ts";
+import type { RoomPayload, Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import { permissionPayload } from "./items.ts";
 import type { RunLive } from "./live.ts";

@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { PRIVATE } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 import { wikiCacheDir } from "./paths.ts";
 import type { WikiEnabled } from "./switch.ts";
 

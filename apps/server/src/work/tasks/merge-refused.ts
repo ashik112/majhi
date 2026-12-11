@@ -1,5 +1,5 @@
 import { type MergeVerdict, mergeCanBeOverridden, mergeVerdictLine } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /**
  * A merge the checks rule refused. Typed: callers that decide anything read `verdict`, never the

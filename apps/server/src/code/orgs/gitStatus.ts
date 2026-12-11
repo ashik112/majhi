@@ -11,7 +11,7 @@ import {
   normalizeSshRoute,
   sshRouteMatches,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { KeyOwner } from "../git/keyOwners.ts";
 import { mrKindOf, type TokenCheck } from "./gitAccount.ts";
 

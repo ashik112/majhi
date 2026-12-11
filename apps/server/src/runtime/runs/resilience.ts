@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Task, TaskId } from "@majhi/shared";
 import { waitsForOwner } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
-import { errorMessage } from "../../errors.ts";
-import type { Store } from "../../store/index.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { errorMessage } from "../../platform/errors.ts";
+import type { Store } from "../../platform/store/index.ts";
 import { isBossChat } from "../../team/admin/boss.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import type { RunManager } from "./manager.ts";

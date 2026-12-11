@@ -1,5 +1,5 @@
 import { IdSchema, PRIVATE, TaskIdSchema } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /**
  * Every docker name and label majhi uses for the objects it makes for agents, in one place, keyed by the

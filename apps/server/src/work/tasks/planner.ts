@@ -1,6 +1,6 @@
 import { type AccountView, type AgentFrontmatter, canWorkIn, type Task } from "@majhi/shared";
 import { git } from "../../code/git/git.ts";
-import type { Store } from "../../store/index.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { AccountService } from "../../team/accounts/service.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import {

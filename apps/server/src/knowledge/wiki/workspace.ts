@@ -8,7 +8,7 @@ import {
   type WikiSystemLink,
   wikiPageId,
 } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import { projectGapsPage, sameGaps, saveProjectGaps } from "./derived.ts";
 import { exportCommit } from "./facts/export.ts";
 import { wikiCacheDir } from "./paths.ts";

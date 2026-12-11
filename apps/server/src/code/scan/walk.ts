@@ -1,7 +1,7 @@
 import type { Dirent } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { join, relative } from "node:path";
-import { errorCode, errorMessage } from "../../errors.ts";
+import { errorCode, errorMessage } from "../../platform/errors.ts";
 
 /** Runs at most `size` tasks at a time. */
 export type Limiter = <T>(task: () => Promise<T>) => Promise<T>;

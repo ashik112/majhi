@@ -1,5 +1,5 @@
 import type { GitLoginsResult } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { HostLink } from "../../system/host/link.ts";
 import { hostNameOf } from "../mrs/remote.ts";
 import { readGitMeta } from "../scan/gitMeta.ts";

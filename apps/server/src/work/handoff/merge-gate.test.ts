@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { HandoffState, MergeChecks, QueuedMerge, Task } from "@majhi/shared";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it } from "vitest";
-import { MIGRATIONS } from "../../store/migrations.ts";
+import { MIGRATIONS } from "../../platform/store/migrations.ts";
 import { type BossWorld, bossWorld } from "../../testing/boss.ts";
 import { git } from "../../testing/fixtures.ts";
 import { type QueuedMergePorts, QueuedMerges } from "../tasks/queued-merge.ts";

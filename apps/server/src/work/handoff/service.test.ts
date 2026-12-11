@@ -1,6 +1,6 @@
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
-import { migrate } from "../../store/migrations.ts";
+import { migrate } from "../../platform/store/migrations.ts";
 import type { DiffFacts } from "./analysis.ts";
 import { HandoffRepo } from "./repo.ts";
 import {

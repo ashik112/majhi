@@ -1,5 +1,5 @@
 import type { CommandHandlers } from "../../commands/handlers.ts";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { ownerOnly } from "../inbox/handlers.ts";
 import type { ConversationsService } from "./service.ts";
 

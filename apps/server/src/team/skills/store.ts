@@ -3,7 +3,7 @@ import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { SKILL_NAME, type SkillRule, type SkillSource, skillStateFor } from "@majhi/shared";
 import { z } from "zod";
-import { errorCode, UserError } from "../../errors.ts";
+import { errorCode, UserError } from "../../platform/errors.ts";
 import { copyFolder, describeFolder } from "./files.ts";
 import { readSkillMeta } from "./frontmatter.ts";
 

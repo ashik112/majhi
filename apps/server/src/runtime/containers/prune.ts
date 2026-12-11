@@ -1,8 +1,8 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { z } from "zod";
-import { errorMessage } from "../../errors.ts";
-import { writeFileAtomic } from "../../fs.ts";
+import { errorMessage } from "../../platform/errors.ts";
+import { writeFileAtomic } from "../../platform/fs.ts";
 import type { DockerResult } from "./docker.ts";
 import { LABEL, select } from "./names.ts";
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, realpath, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
-import { UserError } from "../../../errors.ts";
+import { UserError } from "../../../platform/errors.ts";
 
 /** Entries of a folder a path watch looks at, at most. A bigger tree is fingerprinted by what was seen. */
 export const PATH_ENTRY_LIMIT = 5_000;

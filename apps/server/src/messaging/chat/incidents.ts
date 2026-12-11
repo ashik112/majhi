@@ -19,11 +19,11 @@ import {
 import { z } from "zod";
 import type { FindingsService } from "../../autopilot/findings/service.ts";
 import type { OutboundGate } from "../../autopilot/playbooks/outbound.ts";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { IncidentEngine } from "../../operations/incident/engine.ts";
 import { earliest, type IncidentFacts, type IncidentRead as Read } from "../../operations/incident/facts.ts";
-import type { RoomRow } from "../../store/client.ts";
-import type { Store } from "../../store/index.ts";
+import type { RoomRow } from "../../platform/store/client.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import type { ChatDesk } from "./desk.ts";
 import { failingMinutes } from "./failing.ts";

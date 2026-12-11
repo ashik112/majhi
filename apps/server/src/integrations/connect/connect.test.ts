@@ -2,7 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { CommandMeta, ConnectionConfig } from "@majhi/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { generateKey, SecretStore } from "../../secrets/store.ts";
+import { generateKey, SecretStore } from "../../platform/secrets/store.ts";
 import { tempDir, writeKeyFile } from "../../testing/fixtures.ts";
 import { listTools, remoteTransport } from "../connections/mcp-client.ts";
 import { AppClientStore } from "./app-client.ts";

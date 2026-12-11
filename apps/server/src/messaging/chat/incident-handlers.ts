@@ -1,5 +1,5 @@
 import type { CommandContext, CommandHandlers } from "../../commands/handlers.ts";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { ClientIncidents } from "./incidents.ts";
 
 type IncidentCommand =

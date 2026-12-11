@@ -25,7 +25,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { generateKey } from "../apps/server/src/secrets/store.ts";
+import { generateKey } from "../apps/server/src/platform/secrets/store.ts";
 import { hostBinary as hostBinaryFor } from "../apps/server/src/testing/hostBinary.ts";
 import { fakeAdapter, fakeUsage } from "../packages/acp/testing/index.ts";
 import { E2E_PORT, E2E_ROOT, HOST_HOME, MAJHI_HOME, OFFLINE_FILE, SECRETS_KEY_FILE } from "./paths.ts";

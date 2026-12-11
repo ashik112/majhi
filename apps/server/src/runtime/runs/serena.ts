@@ -3,7 +3,7 @@ import { type FileHandle, lstat, mkdir, open, realpath, rm } from "node:fs/promi
 import { join } from "node:path";
 import type { StdioServerSpec } from "@majhi/acp";
 import type { ToolId } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 
 /** Where Serena is in the runner image (`docker`/`Dockerfile`, the `runner` stage). */
 export const SERENA_COMMAND = "/opt/serena/bin/serena";

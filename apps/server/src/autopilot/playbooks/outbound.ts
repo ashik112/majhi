@@ -14,7 +14,7 @@ import {
   onceInstant,
 } from "@majhi/shared";
 import type Database from "better-sqlite3";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import { addDays, localDay } from "../../spend/usage/ranges.ts";
 
 /**

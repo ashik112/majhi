@@ -30,12 +30,12 @@ import {
   TOOL_CATALOG,
   words,
 } from "@majhi/shared";
-import { type ConfigSections, connectionScopes } from "../../config/sections.ts";
-import type { ConfigService } from "../../config/service.ts";
-import { removeConnectionEntry, writeConnection } from "../../config/write.ts";
-import { errorCode, formatIssues, UserError } from "../../errors.ts";
-import type { SecretService } from "../../secrets/service.ts";
-import type { SecretStore } from "../../secrets/store.ts";
+import { type ConfigSections, connectionScopes } from "../../platform/config/sections.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { removeConnectionEntry, writeConnection } from "../../platform/config/write.ts";
+import { errorCode, formatIssues, UserError } from "../../platform/errors.ts";
+import type { SecretService } from "../../platform/secrets/service.ts";
+import type { SecretStore } from "../../platform/secrets/store.ts";
 import type { AgentStore, StoredAgent } from "../../team/agents/store.ts";
 import { assertConnectionFile, type UploadStore } from "../../work/uploads/store.ts";
 import { toolGateOf } from "./tool-gate.ts";

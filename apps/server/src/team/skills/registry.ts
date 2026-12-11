@@ -1,6 +1,6 @@
 import type { SkillSearchResult } from "@majhi/shared";
 import { z } from "zod";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /** The skills.sh directory. `GET /api/search?q=` answers JSON; `skills find` itself is interactive. */
 export const SKILLS_DIRECTORY = "https://skills.sh";

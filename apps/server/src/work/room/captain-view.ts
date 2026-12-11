@@ -1,5 +1,5 @@
 import { PRIVATE, type RoomItem, type Task } from "@majhi/shared";
-import type { Store } from "../../store/index.ts";
+import type { Store } from "../../platform/store/index.ts";
 
 /** What the room reads need to know about the captain's lanes (`Lanes` answers it). */
 export interface CaptainView {

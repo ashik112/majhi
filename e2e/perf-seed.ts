@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { createDb } from "../apps/server/src/store/db.ts";
+import { createDb } from "../apps/server/src/platform/store/db.ts";
 import { seedPerfVolume } from "../apps/server/src/testing/perfSeed.ts";
 import { MAJHI_HOME } from "./paths.ts";
 

@@ -8,7 +8,7 @@ import {
   deployRunLine,
   deployRunStates,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import {
   bindRuns,
   bindsOf,

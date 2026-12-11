@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { DeployRecord, Task } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
-import type { DeployRepo } from "../../store/deploys.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
+import type { DeployRepo } from "../../platform/store/deploys.ts";
 import { type CaseDeployer, type DeployHooks, type OkPath, runLines } from "./deploy.ts";
 import { shortVersion } from "./record.ts";
 

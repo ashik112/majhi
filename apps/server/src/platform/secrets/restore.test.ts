@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { SecretsKeyRestore } from "@majhi/shared";
 import { armor, Encrypter } from "age-encryption";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { tempDir, writeKeyFile } from "../testing/fixtures.ts";
+import { tempDir, writeKeyFile } from "../../testing/fixtures.ts";
 import { KEY_WORKS, restoreKey } from "./restore.ts";
 import { generateKey, SecretStore } from "./store.ts";
 

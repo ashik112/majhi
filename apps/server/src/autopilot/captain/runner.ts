@@ -8,7 +8,7 @@ import type {
   CaptainUndo,
 } from "@majhi/shared";
 import { CHORE_LABEL } from "@majhi/shared";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { choresNow } from "./levels.ts";
 import type { CaptainRepo } from "./repo.ts";
 import { FAILURES_PAUSE, PASS_BOUND, pausedToday, restHolds } from "./rules.ts";

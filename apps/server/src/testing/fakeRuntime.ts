@@ -9,7 +9,7 @@ import type {
   SessionStart,
 } from "@majhi/acp";
 import type { AccountUsage, HealthCheck, ToolId, ToolInfo } from "@majhi/shared";
-import type { AcpRuntime } from "../runtime.ts";
+import type { AcpRuntime } from "../platform/runtime.ts";
 import { FakeSession } from "./fakeSession.ts";
 
 const TOOLS: ToolInfo[] = [

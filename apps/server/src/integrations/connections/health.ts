@@ -7,7 +7,7 @@ import {
   needsOwner,
   nextHealth,
 } from "@majhi/shared";
-import type { ConnectionHealthRepo } from "../../store/connection-health.ts";
+import type { ConnectionHealthRepo } from "../../platform/store/connection-health.ts";
 
 /** A background re-check runs this often. */
 export const RECHECK_INTERVAL_MS = 4 * 60 * 60_000;

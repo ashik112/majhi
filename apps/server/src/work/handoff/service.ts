@@ -17,7 +17,7 @@ import {
 } from "@majhi/shared";
 import type { CiService } from "../../code/ci/jobs.ts";
 import { safeLine } from "../../code/ci/safe.ts";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import {
   acceptanceLines,
   changedLines,

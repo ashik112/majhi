@@ -6,8 +6,8 @@ import {
 } from "@majhi/shared";
 import type { ClientMessageRead } from "../../autopilot/decisions/uses/client-message.ts";
 import type { FindingsService } from "../../autopilot/findings/service.ts";
-import type { RoomRow } from "../../store/client.ts";
-import type { Store } from "../../store/index.ts";
+import type { RoomRow } from "../../platform/store/client.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import type { ChatDesk } from "./desk.ts";
 import { writeOutcome } from "./outcome.ts";

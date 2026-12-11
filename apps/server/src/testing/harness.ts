@@ -7,7 +7,7 @@ import type { RemoteRunFn } from "../integrations/connections/remote.ts";
 import { type Embedder, HashEmbedder } from "../knowledge/memory/embedder.ts";
 import type { ContainerDocker } from "../runtime/containers/service.ts";
 import type { Probe } from "../runtime/runs/network.ts";
-import { generateKey } from "../secrets/store.ts";
+import { generateKey } from "../platform/secrets/store.ts";
 import type { Majhi } from "../server.ts";
 import { createMajhi } from "../server.ts";
 import type { ServiceOptions } from "../services.ts";

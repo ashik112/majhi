@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { CommandMeta } from "@majhi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { tempDir } from "../testing/fixtures.ts";
+import { tempDir } from "../../testing/fixtures.ts";
 import { ConfigService } from "./service.ts";
 import { ConfigConflictError } from "./write.ts";
 

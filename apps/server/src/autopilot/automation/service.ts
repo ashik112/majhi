@@ -8,7 +8,7 @@ import {
   type ScheduleUpdateInput,
   type ScheduleView,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { Catalog } from "../playbooks/catalog.ts";
 import { customId, customPlaybook } from "../playbooks/custom.ts";
 import type { ActionRunner } from "./actions.ts";

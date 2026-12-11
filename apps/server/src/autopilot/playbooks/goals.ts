@@ -7,7 +7,7 @@ import {
   type GoalUpdateInput,
 } from "@majhi/shared";
 import type Database from "better-sqlite3";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /**
  * Goals (SPEC 5.18, "Goals"): what the owner works toward, per workspace or for the whole business.

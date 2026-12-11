@@ -8,10 +8,10 @@ import {
   type HealthCheck,
   type HealthStep,
 } from "@majhi/shared";
-import { withBuiltInOrgs } from "../../config/sections.ts";
-import type { ConfigService } from "../../config/service.ts";
-import { removeAgentRules, renameAgentInConfig, writeBoss } from "../../config/write.ts";
-import { formatIssues, UserError } from "../../errors.ts";
+import { withBuiltInOrgs } from "../../platform/config/sections.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { removeAgentRules, renameAgentInConfig, writeBoss } from "../../platform/config/write.ts";
+import { formatIssues, UserError } from "../../platform/errors.ts";
 import type { AccountCache } from "../accounts/cache.ts";
 import type { AccountService } from "../accounts/service.ts";
 import type { AgentStore, StoredAgent } from "./store.ts";

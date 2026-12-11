@@ -1,7 +1,7 @@
 import type { OptionValue } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 import { readPrices } from "../../spend/usage/prices.ts";
-import type { Store } from "../../store/index.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import { resolveAgent } from "./launch.ts";
 import { fallbackModel, normalizeOffered } from "./model-options.ts";

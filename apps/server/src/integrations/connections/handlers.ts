@@ -8,8 +8,8 @@ import {
 } from "@majhi/shared";
 import type { GitConnect } from "../../code/git-connect/wire.ts";
 import type { CommandContext, CommandHandlers } from "../../commands/handlers.ts";
-import { UserError } from "../../errors.ts";
-import type { SecretService } from "../../secrets/service.ts";
+import { UserError } from "../../platform/errors.ts";
+import type { SecretService } from "../../platform/secrets/service.ts";
 import type { McpUrlService } from "../connect/mcp-url.ts";
 import type { ConnectService } from "../connect/service.ts";
 import type { GitLink } from "./git-link.ts";

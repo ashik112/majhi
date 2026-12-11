@@ -2,9 +2,9 @@ import { createReadStream } from "node:fs";
 import { copyFile, lstat, mkdir, mkdtemp, open, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import type { BackupKind } from "@majhi/shared";
-import type { ConfigHistory } from "../../config/history.ts";
-import { errorMessage, UserError } from "../../errors.ts";
-import { openSqlite } from "../../store/sqlite.ts";
+import type { ConfigHistory } from "../../platform/config/history.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
+import { openSqlite } from "../../platform/store/sqlite.ts";
 import { decryptStream, encryptStream, type Lock } from "./crypto.ts";
 import {
   BUNDLE_FILE,

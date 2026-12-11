@@ -53,8 +53,8 @@ import {
 } from "@majhi/shared";
 import { and, asc, desc, eq, gte, inArray, isNotNull, lt, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { parseRoomState, type RoomState } from "../work/rooms/state.ts";
-import { type LinkRow, parentIsComplete, unmetDependencies } from "../work/tasks/relations.ts";
+import { parseRoomState, type RoomState } from "../../work/rooms/state.ts";
+import { type LinkRow, parentIsComplete, unmetDependencies } from "../../work/tasks/relations.ts";
 import type { Db } from "./db.ts";
 import type { DeployRepo } from "./deploys.ts";
 import { attachments, autonomyTasks, taskCounters, taskLinks, taskRepos, tasks } from "./schema.ts";

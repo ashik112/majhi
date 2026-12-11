@@ -1,5 +1,5 @@
 import { detectSecrets, type McpPreview } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type {
   RegistryArgument,
   RegistryKeyValue,

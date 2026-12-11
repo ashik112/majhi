@@ -1,7 +1,7 @@
 import { createServer } from "node:http";
 import { serve } from "@hono/node-server";
 import { parseEnv, type ServerEnv } from "./env.ts";
-import { errorMessage } from "./errors.ts";
+import { errorMessage } from "./platform/errors.ts";
 import { createMajhi } from "./server.ts";
 import { prepareStart } from "./system/backup/boot.ts";
 import { HostLink } from "./system/host/link.ts";

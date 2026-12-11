@@ -1,6 +1,6 @@
 import type { DeployRecord, IncidentEvent, OpsIncident, StatusFacts, Task } from "@majhi/shared";
 import type { FindingsService } from "../../autopilot/findings/service.ts";
-import type { Store } from "../../store/index.ts";
+import type { Store } from "../../platform/store/index.ts";
 
 /**
  * What is recorded about one incident, read at one moment. The one reader of an incident's facts: the client updates,

@@ -1,5 +1,5 @@
 import { NETGUARD, NETGUARD_CAPS, type RunnerConfig, runMounts } from "@majhi/acp";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { browserNames } from "../containers/names.ts";
 import { inSubnet } from "../runner/network.ts";
 import { dockerOf, waitForLine } from "./docker.ts";

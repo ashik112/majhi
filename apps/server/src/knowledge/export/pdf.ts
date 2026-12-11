@@ -1,5 +1,5 @@
 import type { BaseEnv, Spawner } from "@majhi/acp";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 
 /** Prints a self-contained HTML page to PDF. */
 export type PdfPrinter = (html: string) => Promise<Buffer>;

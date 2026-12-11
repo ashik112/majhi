@@ -1,6 +1,6 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { classifyAddress, selfHostIssue } from "@majhi/shared";
-import { errorCode, UserError } from "../../errors.ts";
+import { errorCode, UserError } from "../../platform/errors.ts";
 
 /**
  * Where majhi may send a token to a self-hosted service. The owner types the host (GitHub

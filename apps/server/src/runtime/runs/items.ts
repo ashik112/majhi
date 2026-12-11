@@ -1,6 +1,6 @@
 import type { SessionEvent } from "@majhi/acp";
 import type { MediaRef, RoomItem, ToolContent } from "@majhi/shared";
-import type { RoomPayload } from "../../store/index.ts";
+import type { RoomPayload } from "../../platform/store/index.ts";
 import type { MediaSink } from "./media.ts";
 
 /** Terminal output past this is cut in the middle. */

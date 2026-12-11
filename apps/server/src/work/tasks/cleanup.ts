@@ -11,9 +11,9 @@ import type {
 import { FETCH_TIMEOUT_MS, git, gitOk, localBranchExists, refIsThere } from "../../code/git/git.ts";
 import { dirtyWorktrees, removeWorktree } from "../../code/git/worktrees.ts";
 import { mrRemoteName } from "../../code/mrs/remote.ts";
-import { errorMessage, UserError } from "../../errors.ts";
-import type { EventHub } from "../../events/hub.ts";
-import type { Store } from "../../store/index.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
+import type { EventHub } from "../../platform/events/hub.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../room/service.ts";
 import { dependencyCaches, removeDependencyCache } from "./dependency-caches.ts";
 

@@ -1,5 +1,5 @@
 import type { MemoryExtractOutput, ProjectBrief, RoomItem, Task, TaskRepo } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import { Background } from "./background.ts";
 import { firstWords } from "./brief-doc.ts";
 import { type CurationTask, type Curator, EMPTY_COUNTS } from "./curator.ts";

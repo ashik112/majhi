@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { dockerSpawner, type RunnerConfig, type RuntimeOptions, removeStaleRunners } from "@majhi/acp";
 import type { ServerEnv } from "../../env.ts";
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { dockerInspect, type Inspect, RunnerNetwork } from "./network.ts";
 import { type NativeRunnerInput, nativeSpawner } from "./sandbox.ts";
 

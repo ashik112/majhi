@@ -2,8 +2,8 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type Database from "better-sqlite3";
 import * as sqliteVec from "sqlite-vec";
-import { migrate } from "../../store/migrations.ts";
-import { openSqlite } from "../../store/sqlite.ts";
+import { migrate } from "../../platform/store/migrations.ts";
+import { openSqlite } from "../../platform/store/sqlite.ts";
 import { MEMORY_MIGRATIONS } from "./migrations.ts";
 
 export const MEMORY_DB_PATH = ["memory", "memory.db"] as const;

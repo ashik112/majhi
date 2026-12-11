@@ -1,8 +1,8 @@
 import type { RuntimeOptions, SpawnRequest, TtyLaunch } from "@majhi/acp";
 import type { HealthCheck } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { TerminalManager } from "../../runtime/terminal/manager.ts";
-import type { AcpRuntime } from "../../runtime.ts";
+import type { AcpRuntime } from "../../platform/runtime.ts";
 import { accountRuntime } from "./homes.ts";
 import type { SignInGuard } from "./identity.ts";
 import type { AccountService } from "./service.ts";

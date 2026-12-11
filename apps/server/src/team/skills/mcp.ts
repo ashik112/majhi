@@ -1,7 +1,7 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { formatIssues } from "../../errors.ts";
+import { formatIssues } from "../../platform/errors.ts";
 import { SKILLS_SERVER_NAME, type ToolCaller } from "../../work/rooms/access.ts";
 import { foundLines, rankSkills } from "./find.ts";
 

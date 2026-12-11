@@ -1,5 +1,5 @@
 import { type ParsedTask, taskKindOf } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /** One repo a task creator listed on purpose. */
 export interface PickedRepo {

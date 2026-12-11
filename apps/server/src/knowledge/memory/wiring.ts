@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { MemoryScope } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
-import type { Store } from "../../store/index.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import type { Store } from "../../platform/store/index.ts";
 import { type MentionableProject, mentionedProjects } from "./chat-projects.ts";
 import { openMemoryDb } from "./db.ts";
 import type { Embedder } from "./embedder.ts";

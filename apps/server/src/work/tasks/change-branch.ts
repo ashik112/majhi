@@ -10,7 +10,7 @@ import {
   type TaskId,
 } from "@majhi/shared";
 import { git } from "../../code/git/git.ts";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { type CommitBy, commitPaths } from "../../runtime/runs/checkpoint.ts";
 import type { RoomService } from "../room/service.ts";
 import type { WorktreeLocks } from "../rooms/locks.ts";

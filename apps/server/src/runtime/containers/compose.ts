@@ -3,7 +3,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import type { TaskDockerErrorCode } from "@majhi/shared";
 import { parse } from "yaml";
 import { z } from "zod";
-import { formatIssues } from "../../errors.ts";
+import { formatIssues } from "../../platform/errors.ts";
 import { assertReadable, ContainerRefused, refuse, shown } from "./args.ts";
 import type { ComposeInvocation } from "./compose-cli.ts";
 import { isEnvName, readEnvFile } from "./env-file.ts";

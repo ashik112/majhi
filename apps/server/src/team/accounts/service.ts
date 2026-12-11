@@ -13,11 +13,11 @@ import {
   PRIVATE,
   type ToolId,
 } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
-import { removeAccountEntry, writeAccount } from "../../config/write.ts";
-import { UserError } from "../../errors.ts";
-import type { AcpRuntime } from "../../runtime.ts";
-import { SECRETS_NOT_SET_UP, type SecretStore } from "../../secrets/store.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { removeAccountEntry, writeAccount } from "../../platform/config/write.ts";
+import { UserError } from "../../platform/errors.ts";
+import type { AcpRuntime } from "../../platform/runtime.ts";
+import { SECRETS_NOT_SET_UP, type SecretStore } from "../../platform/secrets/store.ts";
 import type { AgentStore } from "../agents/store.ts";
 import type { AccountCache } from "./cache.ts";
 import type { AccountProbes } from "./health.ts";

@@ -1,6 +1,6 @@
 import { type MergeChecks, type QueuedMerge, QueuedMergeSchema, shipWords } from "@majhi/shared";
 import type Database from "better-sqlite3";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 
 /**
  * "Merge when checks pass". The owner picks a merge in Ship while the hand-off check of the task's

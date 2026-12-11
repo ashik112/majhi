@@ -15,7 +15,7 @@ import {
   type SignInTokenInput,
   type SignOut,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { HostJobError, HostOfflineError } from "../../system/host/link.ts";
 import { clientIdFor, type EffectiveApps } from "./apps.ts";
 import { type Flow, type HeldToken, MAX_FLOW_MS, SignInFlows } from "./flows.ts";

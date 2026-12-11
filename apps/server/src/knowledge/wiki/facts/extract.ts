@@ -9,7 +9,7 @@ import {
   type WikiFactsFile,
   WikiFactsFileSchema,
 } from "@majhi/shared";
-import { UserError } from "../../../errors.ts";
+import { UserError } from "../../../platform/errors.ts";
 import type { FactsReader } from "../../reader/run.ts";
 import { buildContext } from "./context.ts";
 import { readDeploy } from "./deploy-files.ts";

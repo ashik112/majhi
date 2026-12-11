@@ -6,8 +6,8 @@ import { promisify } from "node:util";
 import type { Task } from "@majhi/shared";
 import { git, gitOk, hasTrackedChanges, uncommitted } from "../../code/git/git.ts";
 import { removeWorktree } from "../../code/git/worktrees.ts";
-import { errorMessage, UserError } from "../../errors.ts";
-import type { Store } from "../../store/index.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
+import type { Store } from "../../platform/store/index.ts";
 import { REPORT_FILE } from "./report.ts";
 import { removableFolder } from "./task-folder.ts";
 

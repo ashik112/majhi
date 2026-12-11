@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /** The official MCP Registry. `GET /v0.1/servers?search=<q>&version=latest`, with `/v0` as the fallback. */
 export const MCP_REGISTRY = "https://registry.modelcontextprotocol.io";

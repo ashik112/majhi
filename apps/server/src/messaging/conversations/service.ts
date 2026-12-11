@@ -1,6 +1,6 @@
 import type { Conversation, RoomItem } from "@majhi/shared";
-import type { EventHub } from "../../events/hub.ts";
-import type { Store } from "../../store/index.ts";
+import type { EventHub } from "../../platform/events/hub.ts";
+import type { Store } from "../../platform/store/index.ts";
 
 /** A burst of messages in one conversation (a streamed reply saves about once a second) sends one event. */
 const SETTLE_MS = 150;

@@ -13,8 +13,8 @@ import {
   type TrailFacts,
 } from "@majhi/shared";
 import { opensMergeRequest, type ShipPlan } from "../../code/ship/plan.ts";
-import { UserError } from "../../errors.ts";
-import type { Store } from "../../store/index.ts";
+import { UserError } from "../../platform/errors.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { AreasReader } from "./areas.ts";
 
 export interface DetailDeps {

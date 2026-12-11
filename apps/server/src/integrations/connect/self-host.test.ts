@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { assertHostAllowed } from "./self-host.ts";
 
 const answers = (addresses: string[]) => async () => addresses;

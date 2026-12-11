@@ -10,7 +10,7 @@ import {
   FindingTriageSchema,
 } from "@majhi/shared";
 import type Database from "better-sqlite3";
-import { parseRows } from "../../store/tolerant.ts";
+import { parseRows } from "../../platform/store/tolerant.ts";
 
 /** The findings table in `majhi.db` (migration 125). */
 

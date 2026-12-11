@@ -1,5 +1,5 @@
 import type { DecideRequest, DecisionResult, ProviderId } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { DecisionProvider, ProviderOutcome } from "./providers.ts";
 
 export type ChainResult = Omit<DecisionResult, "id" | "durationMs"> &

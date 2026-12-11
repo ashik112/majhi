@@ -1,4 +1,4 @@
-import type { AuditRow } from "../../store/runs.ts";
+import type { AuditRow } from "../../platform/store/runs.ts";
 
 /**
  * Sandbox actions never ask, and they are logged so the day's work can be read back (step 3 shows them in

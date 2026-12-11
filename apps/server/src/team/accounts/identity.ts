@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { type AccountIdentity, getTool, type RuntimeOptions } from "@majhi/acp";
 import type { AccountConfig } from "@majhi/shared";
 import { z } from "zod";
-import { errorCode, errorMessage } from "../../errors.ts";
-import type { AcpRuntime } from "../../runtime.ts";
+import { errorCode, errorMessage } from "../../platform/errors.ts";
+import type { AcpRuntime } from "../../platform/runtime.ts";
 import { accountHome, accountRuntime } from "./homes.ts";
 
 /**

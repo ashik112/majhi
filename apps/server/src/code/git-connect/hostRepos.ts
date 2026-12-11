@@ -1,6 +1,6 @@
 import type { MrHost, RemoteOwner, RemoteRepo } from "@majhi/shared";
 import { z } from "zod";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { call, callWithToken, type Fetch, HostUnreachable, type HttpAnswer, TokenRefused } from "./http.ts";
 import { bitbucketAuth } from "./oauth.ts";
 

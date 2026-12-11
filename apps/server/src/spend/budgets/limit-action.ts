@@ -1,4 +1,4 @@
-import { errorMessage } from "../../errors.ts";
+import { errorMessage } from "../../platform/errors.ts";
 import { limitResetHeldLine } from "../../runtime/runs/limit.ts";
 import type { FiredAlert } from "./monitor.ts";
 

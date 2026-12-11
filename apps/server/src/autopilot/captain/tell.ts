@@ -1,6 +1,6 @@
 import { CHAT_BRIEF, isAutonomyChat, isOwnerChat, PRIVATE, type Task } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
-import type { Store } from "../../store/index.ts";
+import { UserError } from "../../platform/errors.ts";
+import type { Store } from "../../platform/store/index.ts";
 import { reachFromChat } from "../../work/tasks/chat-link.ts";
 import type { TaskService } from "../../work/tasks/service.ts";
 import { once, tellKey } from "./keys.ts";

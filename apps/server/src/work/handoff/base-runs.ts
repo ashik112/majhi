@@ -1,7 +1,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import { writeFileAtomic } from "../../fs.ts";
+import { writeFileAtomic } from "../../platform/fs.ts";
 
 /**
  * What a check did on a base commit, kept on disk by a key made from the base commit, the check's

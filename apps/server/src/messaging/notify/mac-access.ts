@@ -1,5 +1,5 @@
 import { NOTIFY_ACCESS_DECISION_ID, type OwnerDecision } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import type { DesktopNotice } from "./service.ts";
 
 /** What the host helper says a desktop notification came to. `blocked`: macOS has it off for majhi. */

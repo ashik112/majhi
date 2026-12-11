@@ -22,13 +22,13 @@ import {
   type TaskRepo,
   waitsForOwner,
 } from "@majhi/shared";
-import { logShip } from "../../audit.ts";
-import type { ConfigService } from "../../config/service.ts";
-import { errorMessage, UserError } from "../../errors.ts";
-import type { EventHub } from "../../events/hub.ts";
+import { logShip } from "../../platform/audit.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
+import type { EventHub } from "../../platform/events/hub.ts";
 import { DEFAULT_IDENTITY } from "../../runtime/runs/checkpoint.ts";
-import type { SecretStore } from "../../secrets/store.ts";
-import type { Store } from "../../store/index.ts";
+import type { SecretStore } from "../../platform/secrets/store.ts";
+import type { Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../../work/room/service.ts";
 import {
   mergeSubject,

@@ -21,7 +21,7 @@ import {
   type QuietHours,
   READ_ONLY_CHORES,
 } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
+import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { ScheduleService } from "../automation/service.ts";
 import { choresNow } from "../captain/levels.ts";
 import type { CaptainRepo } from "../captain/repo.ts";

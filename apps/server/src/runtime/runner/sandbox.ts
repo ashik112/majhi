@@ -2,8 +2,8 @@ import { readFile, realpath, stat } from "node:fs/promises";
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import { type RuntimeOptions, type Spawner, sandboxSpawner, tools } from "@majhi/acp";
 import type { ToolId } from "@majhi/shared";
-import { resolvePath } from "../../config/load.ts";
-import type { ConfigService } from "../../config/service.ts";
+import { resolvePath } from "../../platform/config/load.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 
 /**
  * Folders and commands for the native runner (MAJHI_RUNNER=sandbox, docs/briefs/native-runtime.md). A sandboxed

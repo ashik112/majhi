@@ -6,7 +6,7 @@ import {
   type AutonomySettings,
 } from "@majhi/shared";
 import type { z } from "zod";
-import type { ConfigSections } from "../../config/sections.ts";
+import type { ConfigSections } from "../../platform/config/sections.ts";
 import { capText } from "./spend.ts";
 
 /**

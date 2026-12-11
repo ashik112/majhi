@@ -1,6 +1,6 @@
 import type { lifecycle, Task } from "@majhi/shared";
 import { describe, expect, it } from "vitest";
-import { Store } from "../../../store/index.ts";
+import { Store } from "../../../platform/store/index.ts";
 import { seedStatus } from "../../../testing/status.ts";
 import { TaskLifecycle } from "./apply.ts";
 import type { EffectContext } from "./types.ts";

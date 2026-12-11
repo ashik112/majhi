@@ -9,7 +9,7 @@ import {
   type ProbeMcpResult,
   suggestConnectionId,
 } from "@majhi/shared";
-import { UserError } from "../../errors.ts";
+import { UserError } from "../../platform/errors.ts";
 import { listTools, remoteTransport } from "../connections/mcp-client.ts";
 import { discover, type Fetch } from "./oauth.ts";
 import { assertHostAllowed, bareHost, guardedFetch, type Lookup } from "./self-host.ts";
