@@ -7,9 +7,9 @@
   "main": "dist/main.cjs",
   "scripts": {
     "build": "esbuild src/main.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --outfile=dist/main.cjs",
-    "stage": "node scripts/stage.mjs",
-    "pack": "pnpm build && pnpm stage && electron-builder --dir",
-    "dist": "pnpm build && pnpm stage && electron-builder",
+    "bundle": "node scripts/stage.mjs",
+    "pack": "pnpm build && pnpm run bundle && electron-builder --dir",
+    "dist": "pnpm build && pnpm run bundle && electron-builder",
     "test": "vitest run --root ../.. apps/desktop/",
     "typecheck": "tsc -p tsconfig.json"
   },
