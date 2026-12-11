@@ -271,6 +271,21 @@ export function OrgSettings({ org, onRenamed }: { org: OrgView; onRenamed: (id: 
               </Select>
             )}
           </Field>
+          <Field
+            label="Computer access"
+            hint="Full: this workspace's agents can read, change and run anything on this computer, as you can. Sandboxed: only the task's files and the internet. Keep client workspaces sandboxed."
+          >
+            {(p) => (
+              <Select
+                {...p}
+                value={draft.pcAccess}
+                onChange={(e) => set({ pcAccess: e.target.value as OrgDraft["pcAccess"] })}
+              >
+                <option value="full">Full</option>
+                <option value="sandboxed">Sandboxed</option>
+              </Select>
+            )}
+          </Field>
           <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
             <legend className="mb-1.5 p-0 text-sm text-fg-faint">Color</legend>
             <div className="flex h-[34px] items-center gap-2">

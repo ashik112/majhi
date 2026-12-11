@@ -51,7 +51,7 @@ export function runnerSetup(
   /** The task networks' subnets, and where the server answers on the runner network, for netguard. */
   guard: Pick<RunnerConfig, "taskSubnets" | "server"> = {},
   /** With MAJHI_RUNNER=sandbox: majhi's config, for the folders to hide, and where it answers on loopback. */
-  native?: Pick<NativeRunnerInput, "config" | "server">,
+  native?: Pick<NativeRunnerInput, "config" | "server" | "access">,
 ): { sessionOptions: RuntimeOptions; runner: Runner | undefined } {
   const r = env.runner;
   if (r.mode === "sandbox") {

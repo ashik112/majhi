@@ -24,6 +24,7 @@ import {
   NotificationsSettingsSchema,
   OWNER,
   PRIVATE,
+  pcAccess,
   REPLY_HOLD_LABEL,
   type ServiceEntry,
   type TaskId,
@@ -622,6 +623,13 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       server: () => {
         const url = URL.parse(adminTokens.mcpUrl);
         return url === null ? undefined : { host: url.hostname, port: Number(url.port) || env.port };
+      },
+      // A task majhi does not know is sandboxed; a known one gets its workspace's PC access.
+      access: async (task) => {
+        const row = store.tasks.get(task);
+        if (row === undefined) return "sandboxed";
+        const org = row.org ?? PRIVATE;
+        return pcAccess(org, (await config.sections()).orgs[org]);
       },
     },
   );

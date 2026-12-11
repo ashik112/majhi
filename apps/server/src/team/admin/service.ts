@@ -372,6 +372,9 @@ export class AdminService {
         ownerAsked === true
           ? { ...rest, ownerAsked: true }
           : rest;
+      // Before every other path, the captain's proposals and own tools included: these are never an agent's.
+      const refused = refuseForAgents(spec.command, input);
+      if (refused !== undefined) return error(refused);
       this.aboutTask(caller, spec.command, input);
       const why = typeof reason === "string" ? reason.trim().slice(0, 500) : "";
       // What the captain may not do alone becomes a proposal for the owner: no policy, rule, mode or trust applies.
@@ -405,8 +408,6 @@ export class AdminService {
       // limit per task; the autonomy limits (workspace, secrets) hold for the captain first.
       if (spec.command === "tasks.tell") return await this.tell(caller, input, why, ownerAsked === true);
       if (spec.command === "captain.step") return await this.step(caller, input, why, ownerAsked === true);
-      const refused = refuseForAgents(spec.command, input);
-      if (refused !== undefined) return error(refused);
       return await this.callCommand(caller, spec.command, input, {
         ownerAsked: ownerAsked === true,
         reason: why,
@@ -1793,6 +1794,9 @@ export function refuseForAgents(command: CommandName, input: Record<string, unkn
   }
   if (command === "tasks.remove" && (input.force !== undefined || input.confirm !== undefined)) {
     return "Agents cannot remove a task with force. Say in the room what should go; the owner removes it.";
+  }
+  if (command === "orgs.update" && input.pc_access !== undefined) {
+    return "Agents cannot change how much of the computer a workspace's agents may use. Only the owner changes it, on the workspace's page.";
   }
   return playbookLimitRefusal(command, input);
 }

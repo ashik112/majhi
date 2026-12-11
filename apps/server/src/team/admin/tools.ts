@@ -47,6 +47,8 @@ export const OWNER_ONLY_INPUTS: Partial<Record<CommandName, readonly string[]>> 
   "tasks.merge": ["push"],
   "tasks.remove": ["force", "confirm"],
   "tasks.removeRepo": ["discard"],
+  // Unsandboxing a workspace is the owner's alone: agents never see or set it.
+  "orgs.update": ["pc_access"],
   // Reaching a private network address is the owner's choice: agents never see or set it.
   "git.signIn.start": ["allowPrivate"],
   "git.signIn.token": ["allowPrivate"],

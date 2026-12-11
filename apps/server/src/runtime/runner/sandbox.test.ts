@@ -1,8 +1,60 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { Spawner, SpawnRequest } from "@majhi/acp";
+import { PRIVATE, pcAccess } from "@majhi/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { driveRoots, hiddenFolders, type NativeRunnerInput, packageRoot, toolFolders } from "./sandbox.ts";
+import {
+  driveRoots,
+  hiddenFolders,
+  type NativeRunnerInput,
+  nativeSpawner,
+  packageRoot,
+  toolFolders,
+} from "./sandbox.ts";
+
+describe("PC access per workspace", () => {
+  const request = (extra: Partial<SpawnRequest>) =>
+    ({ command: { command: "node", args: [] }, env: {}, cwd: "/tmp", ...extra }) as SpawnRequest;
+  const pick = (access: NativeRunnerInput["access"]) => {
+    const used: string[] = [];
+    const mark =
+      (name: string): Spawner =>
+      async () => {
+        used.push(name);
+        return undefined as never;
+      };
+    const spawn = nativeSpawner({ access } as NativeRunnerInput, mark("full"), mark("sandboxed"));
+    return { used, spawn };
+  };
+
+  it("runs a full-access workspace's task unsandboxed and every other run sandboxed", async () => {
+    const { used, spawn } = pick(async (task) => (task === "PRV-1" ? "full" : "sandboxed"));
+    await spawn(request({ task: "PRV-1" }));
+    await spawn(request({ task: "ACM-1" }));
+    // A probe or a login has no task; an isolated reader always needs the sandbox.
+    await spawn(request({}));
+    await spawn(request({ task: "PRV-1", isolated: true }));
+    expect(used).toEqual(["full", "sandboxed", "sandboxed", "sandboxed"]);
+  });
+
+  it("gives Private full access and sandboxes clients, unless a workspace says otherwise", () => {
+    expect(pcAccess(PRIVATE, undefined)).toBe("full");
+    expect(pcAccess("acme", { name: "Acme" })).toBe("sandboxed");
+    expect(pcAccess("acme", { name: "Acme", pc_access: "full" })).toBe("full");
+    expect(pcAccess(PRIVATE, { name: "Private", pc_access: "sandboxed" })).toBe("sandboxed");
+  });
+
+  it("sandboxes when the workspace cannot be read, or no access rule is given", async () => {
+    const broken = pick(async () => {
+      throw new Error("config unreadable");
+    });
+    await broken.spawn(request({ task: "PRV-1" }));
+    const none = pick(undefined);
+    await none.spawn(request({ task: "PRV-1" }));
+    expect([...broken.used, ...none.used]).toEqual(["sandboxed", "sandboxed"]);
+  });
+});
 
 let root: string;
 beforeEach(async () => {

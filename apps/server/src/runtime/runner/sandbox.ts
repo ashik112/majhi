@@ -1,7 +1,7 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
-import { type RuntimeOptions, type Spawner, sandboxSpawner, tools } from "@majhi/acp";
-import type { ToolId } from "@majhi/shared";
+import { localSpawner, type RuntimeOptions, type Spawner, sandboxSpawner, tools } from "@majhi/acp";
+import type { PcAccess, ToolId } from "@majhi/shared";
 import { resolvePath } from "../../platform/config/load.ts";
 import type { ConfigService } from "../../platform/config/service.ts";
 
@@ -94,6 +94,11 @@ export interface NativeRunnerInput {
   read: string[];
   /** Where majhi answers on loopback, once it listens. */
   server: () => { host: string; port: number } | undefined;
+  /**
+   * How much of the computer a run of this task may use (`pcAccess` of its workspace). A run with no task (a probe,
+   * a login, a usage read) is sandboxed. Absent: every run is sandboxed.
+   */
+  access?: (task: string) => Promise<PcAccess>;
 }
 
 /** The folders a run may not read, but for its own mounts. Read again for each run. */
@@ -112,7 +117,28 @@ export async function hiddenFolders(
   return [...new Set(present.filter((p) => p !== undefined))];
 }
 
-export function nativeSpawner(input: NativeRunnerInput): Spawner {
+/**
+ * A run of a workspace with full PC access starts as a plain child of majhi, with no sandbox: the owner chose this
+ * for their own work and the root agent (DECISIONS 2026-12-11). Its environment is still built from scratch. Every
+ * other run, and any run whose workspace cannot be read, is sandboxed.
+ */
+export function nativeSpawner(
+  input: NativeRunnerInput,
+  local: Spawner = localSpawner,
+  sandboxed: Spawner = sandboxedSpawner(input),
+): Spawner {
+  const access = input.access;
+  return async (req) => {
+    const full =
+      access !== undefined &&
+      req.task !== undefined &&
+      req.isolated !== true &&
+      (await access(req.task).catch(() => "sandboxed" as const)) === "full";
+    return full ? local(req) : sandboxed(req);
+  };
+}
+
+function sandboxedSpawner(input: NativeRunnerInput): Spawner {
   return sandboxSpawner({
     majhiHome: input.majhiHome,
     protectedPaths: [input.secretsKeyFile],

@@ -3330,3 +3330,10 @@ What works:
 Left: split `app/services.ts` and `work/tasks/service.ts` while working in those areas; regroup `apps/web` with the UI cleanup.
 
 Known: on a Linux whose GCC is newer than Node's own (Ubuntu 26), `node-pty` built there aborts the test process on exit after every test passed. majhi's image (Debian bookworm, official Node 22) is the supported build. On Windows, about a dozen tests fail on line endings and locked folders; Linux and macOS are the supported hosts for development checks.
+## Access model, 2026-12-11 (branch feat/access-model)
+
+What works: a workspace's page has "Computer access": Full or Sandboxed. Private is full by default, clients sandboxed. With MAJHI_RUNNER=sandbox, a full workspace's runs have no sandbox; every other run keeps it. Agents, the captain included, cannot change the setting.
+
+How to try: run majhi with MAJHI_RUNNER=sandbox, start a Private task and ask the agent to list your home folder; then a client task, which cannot.
+
+Owner only: try it on the Mac with a real account.

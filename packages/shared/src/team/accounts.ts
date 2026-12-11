@@ -211,6 +211,12 @@ export const OrgConfigSchema = z.looseObject({
   git_accounts: z.array(GitAccountSchema).optional(),
   /** Detected logins the owner declined for this org. */
   dismissed_logins: z.array(DismissedLoginSchema).optional(),
+  /**
+   * How much of this computer the workspace's agents may use when majhi runs them natively: `full` (no sandbox:
+   * everything the owner's user can read, write and reach) or `sandboxed` (only the task's files and the internet).
+   * Absent: `full` for Private, `sandboxed` for every other workspace (`pcAccess`).
+   */
+  pc_access: z.enum(["full", "sandboxed"]).optional(),
   /** The clusters, MCP servers, hosts and accounts this org's agents may reach (5.14), by id. */
   connections: z.record(IdSchema, ConnectionConfigSchema).optional(),
   /** Removed in D2, kept so old config loads. */
@@ -224,6 +230,16 @@ export type OrgConfig = z.infer<typeof OrgConfigSchema>;
  */
 export function reviewBeforeOwner(org: string | undefined, config: OrgConfig | undefined): boolean {
   return config?.rooms?.review_before_owner ?? (org !== undefined && org !== PRIVATE);
+}
+
+export type PcAccess = NonNullable<OrgConfig["pc_access"]>;
+
+/**
+ * How much of this computer a workspace's agents may use: the workspace's own `pc_access`, else full for Private
+ * (the owner's own work and the root agent) and sandboxed for a client's. The one place that default lives.
+ */
+export function pcAccess(org: string | undefined, config: OrgConfig | undefined): PcAccess {
+  return config?.pc_access ?? (org === undefined || org === PRIVATE ? "full" : "sandboxed");
 }
 
 /** `orgs` in majhi.yaml. A connection id is unique across orgs: it names the folder of the connection's files. */
@@ -510,6 +526,8 @@ export const OrgViewSchema = z.object({
   /** Secret references (never values) for the MR hosts, when set. */
   mrTokens: OrgConfigSchema.shape.mr_tokens,
   gitAccounts: OrgConfigSchema.shape.git_accounts,
+  /** How much of this computer the workspace's agents may use, the default filled in (`pcAccess`). */
+  pcAccess: z.enum(["full", "sandboxed"]),
   accountCount: z.number().int().nonnegative(),
   agentCount: z.number().int().nonnegative(),
 });

@@ -1887,6 +1887,8 @@ export const commands = {
       mr_tokens: OrgConfigSchema.shape.mr_tokens.nullable().optional(),
       git_accounts: OrgConfigSchema.shape.git_accounts.nullable().optional(),
       dismissed_logins: OrgConfigSchema.shape.dismissed_logins.nullable().optional(),
+      /** How much of this computer the workspace's agents may use. null goes back to the default. Owner only. */
+      pc_access: OrgConfigSchema.shape.pc_access.nullable().optional(),
     }),
     output: OrgViewSchema,
   },

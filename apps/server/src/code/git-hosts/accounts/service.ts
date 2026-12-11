@@ -1,5 +1,12 @@
 import type { CommandInput, CommandMeta } from "@majhi/shared";
-import { GLOBAL_CONNECTIONS, LEGACY_PERSONAL, type OrgConfig, type OrgView, PRIVATE } from "@majhi/shared";
+import {
+  GLOBAL_CONNECTIONS,
+  LEGACY_PERSONAL,
+  type OrgConfig,
+  type OrgView,
+  PRIVATE,
+  pcAccess,
+} from "@majhi/shared";
 import type { ConfigService } from "../../../platform/config/service.ts";
 import { renameOrgInConfig, writeOrg } from "../../../platform/config/write.ts";
 import { UserError } from "../../../platform/errors.ts";
@@ -73,6 +80,7 @@ export class OrgService {
       "mr_tokens",
       "git_accounts",
       "dismissed_logins",
+      "pc_access",
     ] as const) {
       const value = patch[field];
       if (value === null) delete next[field];
@@ -140,6 +148,7 @@ function view(
     id,
     name: org.name,
     key,
+    pcAccess: pcAccess(id, org),
     accountCount: accounts.filter((a) => a.org === id).length,
     agentCount: agentScopes.filter((s) => s === id).length,
   };

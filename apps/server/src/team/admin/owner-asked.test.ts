@@ -30,4 +30,32 @@ describe("what an agent can never ask for", () => {
     expect(pushed.isError).toBe(true);
     expect((await w.items(task.id)).filter((i) => i.type === "approval")).toEqual([]);
   });
+
+  it("cannot change a workspace's PC access, not even the captain, and no card is posted", async () => {
+    w = await bossWorld({ real: false });
+    const { h } = w;
+    const update = adminTools().find((t) => t.command === "orgs.update");
+    expect(Object.keys(update?.inputSchema.properties ?? {})).not.toContain("pc_access");
+
+    const task = (
+      await h.cmd("tasks.create", { text: "fix api", repos: [{ project: "acme-api" }], start: false })
+    ).body as { id: string };
+    const callers = [
+      { task: task.id, agent: "acme-builder" },
+      { task: w.chat.id, agent: "boss" },
+    ];
+    for (const caller of callers) {
+      const done = await h.majhi.services.admin.call(caller, "majhi_orgs_update", {
+        id: "acme",
+        pc_access: "full",
+        ...asked,
+      });
+      expect(done.isError).toBe(true);
+      expect(done.text).toContain("Only the owner");
+    }
+    const orgs = (await h.cmd("orgs.list")).body as { id: string; pcAccess: string }[];
+    expect(orgs.find((o) => o.id === "acme")?.pcAccess).toBe("sandboxed");
+    expect((await w.items(task.id)).filter((i) => i.type === "approval")).toEqual([]);
+    expect((await w.items()).filter((i) => i.type === "approval")).toEqual([]);
+  });
 });

@@ -19,6 +19,8 @@ export interface OrgDraft {
   commits: "default" | "on" | "off";
   /** Whether the org has a project wiki: majhi's setting, or this org's own. */
   wiki: "default" | "on" | "off";
+  /** How much of this computer the workspace's agents may use. */
+  pcAccess: OrgView["pcAccess"];
 }
 
 export type OrgErrors = Partial<Record<keyof OrgDraft, string>>;
@@ -36,6 +38,7 @@ export function draftFromOrg(org: OrgView): OrgDraft {
     contextCap: capToField(org.context?.cap),
     commits: org.commits?.attribution === undefined ? "default" : org.commits.attribution ? "on" : "off",
     wiki: wikiChoice(org),
+    pcAccess: org.pcAccess,
   };
 }
 
@@ -125,6 +128,8 @@ export function checkOrgDraft(org: OrgView, draft: OrgDraft): OrgCheck {
 
   if (draft.wiki !== wikiChoice(org))
     input.wiki = draft.wiki === "default" ? null : { enabled: draft.wiki === "on" };
+
+  if (draft.pcAccess !== org.pcAccess) input.pc_access = draft.pcAccess;
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, input: Object.keys(input).length > 1 ? input : undefined };
