@@ -48,7 +48,14 @@ What this changes in the plan:
 - **Loopback is allowed by exact port**, which is tighter than today's runner network. On Linux the sandbox sets `NO_PROXY=localhost,127.0.0.1,...`, so clients skip the proxy and fail. majhi sets `NO_PROXY` itself for runs, without the loopback entries.
 - **Each run's `HOME` and `USERPROFILE` point at the run's own home**, not just `CLAUDE_CONFIG_DIR` or `CODEX_HOME`. Otherwise Claude Code also looks in the owner's `~/.claude`, `~/.local` and `~/.cache` (the sandbox refused it, as it should).
 - **Account-level claude.ai connectors loaded inside the run.** majhi starts Claude Code with `--strict-mcp-config` and only the run's own MCP servers.
-- **Open, Windows: Claude Code's PowerShell tool reports exit code 5 under MXC.** The command itself runs and exits 0. Plain PowerShell in the sandbox (bypass policy, encoded command, stdin, UTF-8 console) exits 0. Its debug log says only `tool_shell_error`. A temp folder inside the run did not help. Next: ask Anthropic, or find the denied call with Process Monitor. Until it is fixed, Claude Code is not usable on Windows under MXC.
+- **Open, Windows: Claude Code's PowerShell tool reports exit code 5 under MXC.** Traced with Process Monitor:
+  - Claude Code runs each command as `cmd.exe /d /s /c ""%SystemRoot%\System32\chcp.com" 65001 >nul & powershell.exe ... > <file in temp>"`.
+  - `powershell.exe` and the command inside it exit 0.
+  - The wrapping `cmd.exe` then **crashes with an access violation** (`0xC0000005`) right after loading `kernel.appcore.dll` and `msvcrt.dll`. Claude Code reports that crash as "Exit code 5". `chcp.com` was never started.
+  - Not the cause: Claude Code's own sandbox setting, its tool memory limit, the temp folder, the launcher script's size in the environment, hidden or detached windows.
+  - The same `cmd` line started from Node inside the sandbox exits 0, so the crash depends on how `claude.exe` starts it.
+  - Next: try PowerShell 7 (`pwsh`), which Claude Code may start without the `cmd` wrapper; report the crash to Anthropic with the trace.
+  - Until it is fixed, Claude Code cannot be trusted with commands on Windows under MXC.
 - **Still to run:** Codex once the account has usage again (Windows and Linux); everything on macOS; a run that uses majhi's MCP tools from Claude Code.
 
 Decisions from the tests:
