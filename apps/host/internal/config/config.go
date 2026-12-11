@@ -13,6 +13,9 @@ import (
 // DefaultVersion is the helper's version when MAJHI_HOST_VERSION names none. The build sets it.
 var DefaultVersion = "0.0.0"
 
+// HostTokenVar names the token the desktop app hands its helper and server.
+const HostTokenVar = "MAJHI_HOST_TOKEN"
+
 // Config is the helper's settings.
 type Config struct {
 	// URL is majhi's server, without a trailing slash.
@@ -27,6 +30,9 @@ type Config struct {
 	Notify bool
 	// Isolated: the helper next to a test server never touches the owner's keyring or SSH agent.
 	Isolated bool
+	// HostToken is the token the desktop app gave this helper and its server (MAJHI_HOST_TOKEN). When set,
+	// `host.token` is neither read nor made. main takes it out of the environment before anything runs.
+	HostToken string
 }
 
 // Parse reads the settings from env (empty values count as unset, as a plist or `.env` may hold).
@@ -73,6 +79,7 @@ func Parse(env map[string]string, home string) (Config, error) {
 		Version:   version,
 		Notify:    notify != "off",
 		Isolated:  get("MAJHI_HOST_ISOLATED") == "1",
+		HostToken: get(HostTokenVar),
 	}
 	if repo != "" {
 		cfg.Repo = filepath.Clean(repo)

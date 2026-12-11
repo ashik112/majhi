@@ -4,6 +4,7 @@ import { parseEnv, type ServerEnv } from "../env.ts";
 import { errorMessage } from "../platform/errors.ts";
 import { prepareStart } from "../system/backup/boot.ts";
 import { HostLink } from "../system/host/link.ts";
+import { helperOffline } from "../system/install.ts";
 import { removeLeftoverFolders } from "../system/updates/removed-folders.ts";
 import { createMajhi } from "./server.ts";
 
@@ -28,7 +29,7 @@ await prepareStart(env);
 // Folders of removed features (the old e2e runner) are taken off the disk, in the background.
 void removeLeftoverFolders(env.majhiHome).catch(() => undefined);
 
-const hostLink = new HostLink();
+const hostLink = new HostLink({ offlineMessage: helperOffline(env.install) });
 const majhi = createMajhi(env, { hostLink });
 const server = serve({ fetch: majhi.app.fetch, hostname: env.host, port: env.port, createServer }, (info) => {
   const host = info.family === "IPv6" ? `[${info.address}]` : info.address;

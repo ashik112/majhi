@@ -100,7 +100,11 @@ export function createMajhi(env: ServerEnv, options: MajhiAppOptions = {}): Majh
     webDist: env.webDist,
     build,
     dispatch,
-    host: { link: hostLink, majhiHome: env.majhiHome },
+    host: {
+      link: hostLink,
+      majhiHome: env.majhiHome,
+      ...(env.hostToken === undefined ? {} : { token: env.hostToken }),
+    },
     uploads: services.uploads,
     phone: services.ops.phone,
     connect: services.connect,

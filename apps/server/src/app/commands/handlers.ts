@@ -1441,6 +1441,7 @@ export function createHandlers({
       restoreKey(input, {
         secrets: services.secrets,
         writeKey: (key) => hostLink.call("secretsKey.restore", { key }, KEY_RESTORE_TIMEOUT_MS),
+        install: services.install,
       }),
     "history.list": (input) => config.historyEntries(input.limit),
     "config.restoreLast": async (_input, ctx) =>

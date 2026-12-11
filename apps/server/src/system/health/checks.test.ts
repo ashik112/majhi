@@ -18,6 +18,7 @@ it("does not page for a slow CLI and retries it before the normal ten-minute cac
         },
       },
     },
+    env: { install: "docker" },
     toolCache: cache,
     now: () => time,
   } as unknown as CheckContext;

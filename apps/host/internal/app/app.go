@@ -107,7 +107,11 @@ type dockerState struct {
 func New(o Options) (*App, error) {
 	a := &App{o: o, log: o.Deps.Log}
 	cfg, deps := o.Config, o.Deps
-	if _, err := token.Ensure(cfg.MajhiHome); err != nil {
+	hostToken := func() (string, error) { return token.Ensure(cfg.MajhiHome) }
+	if cfg.HostToken != "" {
+		hostToken = func() (string, error) { return cfg.HostToken, nil }
+	}
+	if _, err := hostToken(); err != nil {
 		return nil, err
 	}
 	env := deps.Env
@@ -277,7 +281,7 @@ func New(o Options) (*App, error) {
 
 	a.link = &client.Link{
 		URL:   cfg.URL,
-		Token: func() (string, error) { return token.Ensure(cfg.MajhiHome) },
+		Token: hostToken,
 		Info:  a.info,
 		Log:   deps.Log,
 		HTTP:  o.HTTP,
