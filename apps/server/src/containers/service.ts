@@ -45,7 +45,7 @@ import { BranchLedger, branchName } from "./branch-db.ts";
 import { type DockerfileSnapshot, snapshotDockerfile } from "./build-snapshot.ts";
 import type { ComposeInvocation } from "./compose-cli.ts";
 import { shellVariables } from "./compose-config.ts";
-import { type ComposeHost, composeCall } from "./compose-run.ts";
+import { type ComposeHost, composeCall, stackRunning } from "./compose-run.ts";
 import type { DockerCli, TaskCallResult } from "./docker.ts";
 import { dockerfileImages } from "./dockerfile-images.ts";
 import { prefetchEnvFiles } from "./env-file.ts";
@@ -165,6 +165,10 @@ const FLUSH_TRIES = 8;
 const FLUSH_WAIT_MS = 1_500;
 /** The most docker calls of one task that may wait at once (`wait`, `exec`, a build, a compose up). */
 const MAX_WAITING_CALLS = 16;
+/** What a task that shares the project's running environment may do to its containers: read them. */
+const SHARED_READS = new Set(["ps", "logs", "inspect", "port"]);
+/** The compose commands it may run on the shared stack; `up` only answers when everything already runs. */
+const SHARED_COMPOSE = new Set(["up", "ps", "logs", "exec"]);
 /** Calls of a task read at once: each starts `docker image ls` and up to `MAX_ID_LOOKUPS` `docker inspect`. */
 const MAX_PLANNING_CALLS = 16;
 /** Container ids of one call that are looked up: a script that types more gets "no such container" for the rest. */
@@ -274,12 +278,32 @@ export class ContainerService {
     return this.docker === undefined ? NOT_IN_DOCKER : undefined;
   }
 
-  /** The networks a run of this task joins when it starts: the environment's own, while this task holds it. */
+  /**
+   * Whether the task uses the project's environment now: it holds it, or it is an open task of the project and
+   * the environment is up. Every task of a project shares its services and database; one task at a time
+   * starts and stops them (the holder).
+   */
+  /** The environment a task belongs to, or undefined for a task majhi no longer knows. */
+  private envKeyOf(task: string): string | undefined {
+    if (this.deps.task(task) === undefined) return undefined;
+    try {
+      return this.scope(task).env.key;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private usesEnv(task: string, key: string): boolean {
+    if (this.queue.holder(key) === task) return true;
+    return this.networks.has(key) && this.deps.openTasks().includes(task);
+  }
+
+  /** The networks a run of this task joins when it starts: the project environment's, while it is up. */
   taskNetworks(task: string): string[] {
     const t = this.deps.task(task);
     if (t === undefined) return [];
     const names = this.names(task);
-    return this.queue.holder(names.key) === task && this.networks.has(names.key) ? [names.network] : [];
+    return this.usesEnv(task, names.key) && this.networks.has(names.key) ? [names.network] : [];
   }
 
   /**
@@ -295,7 +319,9 @@ export class ContainerService {
     await this.starting;
     // A task that is done gets no network: a process that starts as it ends runs without one.
     if (!this.deps.openTasks().includes(task)) return false;
-    if (!this.queue.take(this.scope(task).env.key, task)) return false;
+    // Another task of the project holds the environment: this run joins it while it is up.
+    const key = this.scope(task).env.key;
+    if (!this.queue.take(key, task)) return this.networks.has(key);
     await this.locked(task, () => this.ensureNetwork(docker, this.safety(t)));
     return true;
   }
@@ -303,7 +329,7 @@ export class ContainerService {
   /** The subnets of the task's network: the one private address range its runners and preview may reach. */
   taskSubnets(task: string): string[] {
     const key = this.scope(task).env.key;
-    return this.queue.holder(key) === task ? (this.subnets.get(key) ?? []) : [];
+    return this.usesEnv(task, key) ? (this.subnets.get(key) ?? []) : [];
   }
 
   // ---------------------------------------------------------------------------
@@ -792,16 +818,16 @@ export class ContainerService {
     await this.starting;
     return this.locked(task, async () => {
       this.assertOpen(task);
-      if (
-        this.queue.holder(names.key) !== task ||
-        this.running(task, "service", input.service) === undefined
-      ) {
+      // The service runs once for the project, started by whichever task holds the environment: any open
+      // task of the project makes its own copy in it.
+      const holder = this.queue.holder(names.key);
+      if (holder === undefined || this.running(holder, "service", input.service) === undefined) {
         throw new UserError(
           `Start the Postgres service ${input.service} with service_start first: the copy is made inside it.`,
           409,
         );
       }
-      const spec = this.specs.get(task)?.get(input.service);
+      const spec = this.specs.get(holder)?.get(input.service);
       const env = spec?.kind === "service" ? (spec.input.env ?? {}) : {};
       const user = env.POSTGRES_USER ?? "postgres";
       const template = input.template ?? env.POSTGRES_DB ?? "postgres";
@@ -1066,12 +1092,35 @@ export class ContainerService {
     }
     if (plan.kind !== "text") this.calls.set(task, waiting + 1);
     try {
-      // The containers of the environment are the holder's alone: a task that does not hold it sees none and
-      // can touch none, whatever name or id it types. Only listing is allowed, and it lists nothing of the holder's.
-      if (plan.kind === "call" && plan.args[0] !== "ps" && this.queue.holder(safety.env.key) !== task) {
+      // One task at a time (the holder) starts and stops the environment's containers. Every open task of the
+      // project uses them: it lists and reads them, and works in its services, but starts and stops nothing.
+      const holder = this.queue.holder(safety.env.key);
+      const sharing = holder !== undefined && holder !== task && this.usesEnv(task, safety.env.key);
+      if (
+        plan.kind === "call" &&
+        plan.args[0] !== "ps" &&
+        holder !== task &&
+        !(sharing && SHARED_READS.has(plan.args[0] ?? ""))
+      ) {
         return refused(
-          `There is no such container in ${task}. The project's environment is used by ${this.queue.holder(safety.env.key) ?? "no task"} now.`,
+          sharing
+            ? `${task} uses the project's services as they run; ${holder} starts and stops them. Read them with docker ps, logs, inspect or port, or work in them with docker compose exec.`
+            : `There is no such container in ${task}. The project's environment is used by ${holder ?? "no task"} now.`,
         );
+      }
+      if (plan.kind === "compose" && sharing && SHARED_COMPOSE.has(plan.invocation.verb)) {
+        const host = {
+          ...this.composeHost(docker, safety, settings, request.cwd, options, task),
+          shell: shellVariables(request.env),
+        };
+        if (plan.invocation.verb !== "up") return await composeCall(host, plan.invocation);
+        if (await stackRunning(host, plan.invocation)) {
+          return {
+            code: 0,
+            stdout: `The project's services already run (${holder} started them). ${task} uses them as they are: reach each one by its service name.\n`,
+            stderr: "",
+          };
+        }
       }
       // Anything that makes or tags something under the project's names needs the project's environment.
       const needsEnv =
@@ -1756,7 +1805,12 @@ export class ContainerService {
       ]);
       if (ids.length > 0) await docker.exec(["rm", "-f", "-v", ...ids]);
     });
-    if (this.queue.holder(names.key) === task) {
+    // Other open tasks of the project share the environment: its network stays, so their runs keep their
+    // place on it, and the next task to start services finds it there. The containers above still go.
+    const shared = this.deps
+      .openTasks()
+      .some((other) => other !== task && this.envKeyOf(other) === names.key);
+    if (this.queue.holder(names.key) === task && !shared) {
       // The preview's throwaway folder goes with the preview. Only the holder's: it is the environment's.
       const scratch = names.volume(PREVIEW_SCRATCH);
       const found = await this.lines(docker, ["volume", "ls", "-q", "--filter", `name=${scratch}`]).catch(

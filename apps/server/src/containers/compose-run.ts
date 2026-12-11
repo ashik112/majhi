@@ -395,6 +395,17 @@ async function exec(host: ComposeHost, inv: ComposeInvocation): Promise<TaskDock
   ]);
 }
 
+/**
+ * Whether every service `up` names (all of the compose file's when it names none) runs now in the project's
+ * environment: another task of the project then uses them as they are, instead of waiting to start them.
+ */
+export async function stackRunning(host: ComposeHost, inv: ComposeInvocation): Promise<boolean> {
+  const project = await loadCompose(inv, await host.context(inv.cwd));
+  const wanted = inv.services.length > 0 ? inv.services : project.services.map((s) => s.name);
+  const now = await running(host);
+  return wanted.length > 0 && wanted.every((s) => now.has(s));
+}
+
 /** Runs one compose command of a task. A refusal throws `ContainerRefused` with its code. */
 export async function composeCall(host: ComposeHost, inv: ComposeInvocation): Promise<TaskDockerResult> {
   switch (inv.verb) {

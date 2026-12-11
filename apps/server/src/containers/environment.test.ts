@@ -132,6 +132,41 @@ describe("two workspaces", () => {
   });
 });
 
+describe("two tasks of one project", () => {
+  it("share one running stack: the second joins its network, reads it and uses it, and never starts its own", async () => {
+    const compose =
+      "services:\n  db:\n    image: postgres:16-alpine\n    volumes: ['pgdata:/var/lib/postgresql/data']\nvolumes:\n  pgdata: {}\n";
+    for (const id of ["ACM-1", "ACM-2"])
+      await writeFile(join(dir, "tasks", id, "api", "compose.yaml"), compose);
+    const call = (id: string, ...argv: string[]) =>
+      service.taskDocker(id, { argv, cwd: join(dir, "tasks", id, "api") }, { ask: async () => "pending" });
+
+    expect((await call("ACM-1", "compose", "up", "-d")).code).toBe(0);
+    const containers = docker.containers.size;
+
+    // The second task's run joins the same network, at once.
+    expect(await service.ensureTaskNetwork("ACM-2")).toBe(true);
+    expect(service.taskNetworks("ACM-2")).toEqual(["majhi-acme-api"]);
+    // Its `up` of what already runs answers at once and starts nothing.
+    const up = await call("ACM-2", "compose", "up", "-d");
+    expect(up.code).toBe(0);
+    expect(up.stdout).toContain("already run");
+    expect(docker.containers.size).toBe(containers);
+    // It reads the stack, and cannot stop it.
+    expect((await call("ACM-2", "compose", "ps")).code).toBe(0);
+    expect((await call("ACM-2", "stop", "majhi-acme-api-c-db")).code).not.toBe(0);
+    // Another workspace never shares it.
+    expect(service.taskNetworks("GLX-1")).toEqual([]);
+
+    // The task that started it ends: the network stays for the one still open.
+    open = ["ACM-2", "GLX-1"];
+    await service.taskEnded("ACM-1");
+    expect([...docker.networks.keys()]).toContain("majhi-acme-api");
+    // The data outlives both.
+    expect([...docker.volumes.keys()]).toContain("majhi-acme-api-data-pgdata");
+  });
+});
+
 describe("a volume with no source", () => {
   it("is the only kind `docker compose down -v` removes: the project's shared volume stays", async () => {
     const shop = join(dir, "tasks", "ACM-1", "api");
