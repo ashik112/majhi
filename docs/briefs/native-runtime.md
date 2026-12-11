@@ -54,7 +54,7 @@ What this changes in the plan:
   - The wrapping `cmd.exe` then **crashes with an access violation** (`0xC0000005`) right after loading `kernel.appcore.dll` and `msvcrt.dll`. Claude Code reports that crash as "Exit code 5". `chcp.com` was never started.
   - Not the cause: Claude Code's own sandbox setting, its tool memory limit, the temp folder, the launcher script's size in the environment, hidden or detached windows.
   - The same `cmd` line started from Node inside the sandbox exits 0, so the crash depends on how `claude.exe` starts it.
-  - Reported to Anthropic (sandbox-runtime) with the trace.
+  - To report to Anthropic (`anthropics/sandbox-runtime`) with the trace.
 - **Windows with srt-win instead: Claude Code passes the real task.** Same machine, same version: the PowerShell tool reports real exit codes; the agent fixed the bug, ran the test (PASS), committed on `task/acme`; `main` unchanged; the Globex secret refused. The sandbox user must be able to read the agent CLI and Node (`allowRead`).
 - **Decision for Windows, until MXC is fixed:** srt-win, with **one client's runs at a time**. srt-win has one sandbox user per machine, so two clients' rules collide when they run together (tested). majhi queues runs across clients on Windows and lifts the queue when it moves to MXC. One UAC prompt at install (`srt windows-install`).
 - **Still to run:** Codex once the account has usage again (Windows and Linux); everything on macOS; a run that uses majhi's MCP tools from Claude Code.
