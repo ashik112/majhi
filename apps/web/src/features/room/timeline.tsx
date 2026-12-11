@@ -349,7 +349,7 @@ export function Timeline({
           {!state.loaded && state.items.length === 0 && (
             <p className="m-auto text-sm text-fg-faint">Connecting to the room</p>
           )}
-          {state.loaded && state.items.length === 0 && (
+          {state.loaded && rows.length === 0 && (
             <p className="m-auto text-sm text-fg-faint">Nothing yet. Messages and tool calls show up here.</p>
           )}
           <ol ref={list} className="m-0 mt-auto flex w-full flex-col p-0">
