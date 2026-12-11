@@ -1,6 +1,7 @@
 import {
   DECISIONS_TASK,
   PAGE_PATH,
+  PRIVATE,
   type UsageBreakdown,
   type UsageDimension,
   type UsageFilters,
@@ -254,14 +255,17 @@ function rowLink(by: By, key: string | null, org: string | undefined) {
 
 function RowLabel({ by, row }: { by: By; row: UsageBreakdown["rows"][number] }): ReactNode {
   const orgs = useOrgs().data ?? [];
-  if (row.key === null)
-    return <span className="text-sm text-fg-faint">{by === "org" ? "No workspace" : "None"}</span>;
+  // Spend without a workspace is Private's, as its tasks are.
+  if (row.key === null && by !== "org") return <span className="text-sm text-fg-faint">None</span>;
   if (by === "org") {
-    const org = orgs.find((o) => o.id === row.key);
+    const id = row.key ?? PRIVATE;
+    const org = orgs.find((o) => o.id === id);
     return (
       <>
-        <OrgBadge label={badgeLetters(org?.key ?? row.key)} color={org?.color} size="xs" />
-        <span className="truncate text-sm text-fg-soft">{org?.name ?? row.label}</span>
+        <OrgBadge label={badgeLetters(org?.key ?? id)} color={org?.color} size="xs" />
+        <span className="truncate text-sm text-fg-soft">
+          {org?.name ?? (row.key === null ? id : row.label)}
+        </span>
       </>
     );
   }

@@ -14,7 +14,17 @@ import { useCheckOne, useFixCheck, useHealthChecks } from "@/lib/ops-queries";
 import { useNow } from "@/lib/use-now";
 import { KeyExportForm } from "./key-export-form";
 import { KeyRestoreForm } from "./key-restore-form";
-import { type CheckRow, checkTone, groupChecks, levelOf, openChecks, passingChecks, rowFix } from "./model";
+import {
+  type CheckRow,
+  checkTone,
+  type FoldedAccounts,
+  foldAccounts,
+  groupChecks,
+  levelOf,
+  openChecks,
+  passingChecks,
+  rowFix,
+} from "./model";
 
 interface FixResult {
   ok: boolean;
@@ -104,9 +114,18 @@ export function ChecksPanel({ checking }: { checking: boolean }) {
     );
 
   const rows = checks.data?.checks ?? [];
-  const problems = openChecks(rows).filter((c) => levelOf(c) === "fail");
+  // Accounts with the same trouble fold into one line each, so eight signed-out accounts are one row.
+  const listed = foldAccounts(openChecks(rows));
+  const problems = listed.rows.filter((c) => levelOf(c) === "fail");
+  const problemFolds = listed.folded.filter((f) => f.level === "fail");
   // A warning is a note, not a failure: it is not counted in Needs you, here or in the sidebar.
-  const notes = openChecks(rows).filter((c) => levelOf(c) === "warn");
+  const notes = listed.rows.filter((c) => levelOf(c) === "warn");
+  const noteFolds = listed.folded.filter((f) => f.level === "warn");
+  const fold = (f: FoldedAccounts) => (
+    <FoldedRow key={f.key} fold={f} onOpen={() => void navigate({ to: PAGE_PATH.accounts })} />
+  );
+  const problemCount = problems.length + problemFolds.reduce((n, f) => n + f.accounts.length, 0);
+  const noteCount = notes.length + noteFolds.reduce((n, f) => n + f.accounts.length, 0);
   const good = passingChecks(rows);
   const item = (row: CheckRow) => (
     <CheckItem
@@ -137,30 +156,30 @@ export function ChecksPanel({ checking }: { checking: boolean }) {
         <>
           <div className="flex min-h-11 items-center gap-2 px-4 py-2">
             <h2 className="text-base font-semibold">Needs you</h2>
-            <span
-              className={cn("tnum font-mono text-sm", problems.length > 0 ? "text-red" : "text-fg-faint")}
-            >
-              {problems.length}
+            <span className={cn("tnum font-mono text-sm", problemCount > 0 ? "text-red" : "text-fg-faint")}>
+              {problemCount}
             </span>
-            {problems.length === 0 && (
+            {problemCount === 0 && (
               <span className="text-sm text-fg-muted">
-                {notes.length === 0 ? "Nothing is failing. Every check passed." : "Nothing is failing."}
+                {noteCount === 0 ? "Nothing is failing. Every check passed." : "Nothing is failing."}
               </span>
             )}
           </div>
-          {problems.length > 0 && (
+          {problemCount > 0 && (
             <ul aria-label="Checks to fix" className="flex flex-col border-t border-line px-2 py-1.5">
               {problems.map(item)}
+              {problemFolds.map(fold)}
             </ul>
           )}
-          {notes.length > 0 && (
+          {noteCount > 0 && (
             <div className="border-t border-line">
               <div className="flex min-h-9 items-center gap-2 px-4 pt-2">
                 <h2 className="text-base font-semibold">To know</h2>
-                <span className="tnum font-mono text-sm text-fg-faint">{notes.length}</span>
+                <span className="tnum font-mono text-sm text-fg-faint">{noteCount}</span>
               </div>
               <ul aria-label="Notes" className="flex flex-col px-2 pb-1.5">
                 {notes.map(item)}
+                {noteFolds.map(fold)}
               </ul>
             </div>
           )}
@@ -200,6 +219,23 @@ export function ChecksPanel({ checking }: { checking: boolean }) {
         </>
       )}
     </section>
+  );
+}
+
+/** Accounts that share one trouble, on one line, with one button to the accounts page. */
+function FoldedRow({ fold, onOpen }: { fold: FoldedAccounts; onOpen: () => void }) {
+  const tone = fold.level === "fail" ? "red" : "amber";
+  return (
+    <li className="flex min-w-0 items-center gap-3 rounded-md px-2 py-1.5">
+      <Dot tone={tone} size={7} />
+      <span className="w-[200px] shrink-0 truncate text-sm font-medium">{fold.accounts.length} accounts</span>
+      <span className={cn("min-w-0 flex-1 text-sm text-pretty", toneText(tone))}>
+        {fold.what}: {fold.accounts.join(", ")}
+      </span>
+      <Button size="sm" onClick={onOpen}>
+        Open accounts
+      </Button>
+    </li>
   );
 }
 

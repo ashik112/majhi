@@ -53,7 +53,6 @@ function TaskHeader({
   };
   const branch = task.repos[0]?.branch;
   const facts = [
-    `${task.team.length} ${task.team.length === 1 ? "agent" : "agents"}`,
     task.priority !== undefined && task.priority !== "normal" ? `${task.priority} priority` : undefined,
     task.due === undefined ? undefined : `due ${task.due}`,
     open ? branch : undefined,

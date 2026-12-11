@@ -93,3 +93,42 @@ export function rowFix(row: CheckRow): { label: string; kind: "fix" | "open-conn
   if (row.fix === undefined) return undefined;
   return { label: row.fix.label, kind: row.id.startsWith("connection:") ? "open-connection" : "fix" };
 }
+
+/** Account rows that say the same thing, shown as one line: "Signed out: claude-acme, codex-acme". */
+export interface FoldedAccounts {
+  key: string;
+  level: "warn" | "fail";
+  /** The first sentence the rows share, like "Signed out". */
+  what: string;
+  accounts: string[];
+}
+
+/**
+ * Splits open checks into rows shown one by one and accounts folded by what they say. Two or more
+ * accounts with the same detail fold; a single one stays a row with its own fix.
+ */
+export function foldAccounts(rows: readonly CheckRow[]): { rows: CheckRow[]; folded: FoldedAccounts[] } {
+  const byDetail = new Map<string, CheckRow[]>();
+  for (const row of rows) {
+    if (!row.id.startsWith("account:")) continue;
+    const key = `${levelOf(row)}|${row.detail}`;
+    byDetail.set(key, [...(byDetail.get(key) ?? []), row]);
+  }
+  const folded: FoldedAccounts[] = [];
+  const gone = new Set<string>();
+  for (const [key, same] of byDetail) {
+    if (same.length < 2) continue;
+    const first = same[0];
+    if (first === undefined) continue;
+    const level = levelOf(first);
+    if (level === "pass") continue;
+    for (const row of same) gone.add(row.id);
+    folded.push({
+      key,
+      level,
+      what: first.detail.split(". ")[0]?.replace(/\.$/, "") ?? first.detail,
+      accounts: same.map((row) => row.id.slice("account:".length)),
+    });
+  }
+  return { rows: rows.filter((row) => !gone.has(row.id)), folded };
+}
