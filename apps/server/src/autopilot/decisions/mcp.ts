@@ -4,8 +4,8 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { Hono } from "hono";
 import { z } from "zod";
-import { isLoopbackOrigin } from "../../app/http/origin.ts";
 import { errorMessage, formatIssues } from "../../platform/errors.ts";
+import { isLoopbackOrigin } from "../../platform/http/origin.ts";
 import { bearerOf } from "../../team/admin/tokens.ts";
 import { DECIDE_PATH, DECIDE_SERVER_NAME, type DecisionService } from "./service.ts";
 import type { DecideTokens } from "./tokens.ts";

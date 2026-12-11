@@ -5,11 +5,11 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ServerEnv } from "../../env.ts";
 import type { EventHub } from "../../platform/events/hub.ts";
+import { isLoopbackOrigin, isOwnerOrigin } from "../../platform/http/origin.ts";
 import type { TerminalManager } from "../../runtime/terminal/manager.ts";
 import { tempDir, testEnv } from "../../testing/fixtures.ts";
 import { createMajhiApp } from "../server.ts";
 import { attachSockets, type UpgradeSource } from "../sockets.ts";
-import { isLoopbackOrigin, isOwnerOrigin } from "./origin.ts";
 
 describe("HTTP API", () => {
   let dir: string;

@@ -24,7 +24,6 @@ import {
   sameImage,
   type Task,
 } from "@majhi/shared";
-import type { z } from "zod";
 import { scheduleHandlers } from "../../autopilot/automation/handlers.ts";
 import { autonomyHandlers } from "../../autopilot/autonomy/handlers.ts";
 import { briefHandlers } from "../../autopilot/brief/handlers.ts";
@@ -75,6 +74,12 @@ import { resolvePath } from "../../platform/config/load.ts";
 import type { ConfigService } from "../../platform/config/service.ts";
 import { errorMessage, UserError } from "../../platform/errors.ts";
 import { isDirectory } from "../../platform/fs.ts";
+import type {
+  CommandContext,
+  CommandHandler,
+  CommandHandlers,
+  ParsedInput,
+} from "../../platform/rpc/command.ts";
 import { restoreKey } from "../../platform/secrets/restore.ts";
 import { attributionOf, orgIdentity } from "../../runtime/runs/attribution.ts";
 import { commitBy } from "../../runtime/runs/checkpoint.ts";
@@ -120,21 +125,7 @@ const REACH_TIMEOUT_MS = 20_000;
 /** Writing the key file is quick: the helper answers before it restarts majhi. */
 const KEY_RESTORE_TIMEOUT_MS = 30_000;
 
-export interface CommandContext {
-  command: CommandName;
-  meta: CommandMeta;
-}
-
-/** Input after its schema parsed it, so defaults and trimming are applied. */
-export type ParsedInput<N extends CommandName> = z.output<(typeof commands)[N]["input"]>;
-
-export type CommandHandler<N extends CommandName> = (
-  input: ParsedInput<N>,
-  ctx: CommandContext,
-) => Promise<CommandOutput<N>>;
-
-/** One handler per command. Adding a command to the shared registry without a handler fails the type check. */
-export type CommandHandlers = { [N in CommandName]: CommandHandler<N> };
+export type { CommandContext, CommandHandler, CommandHandlers, ParsedInput };
 
 export interface HandlerDeps {
   config: ConfigService;

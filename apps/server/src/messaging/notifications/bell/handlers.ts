@@ -1,4 +1,4 @@
-import type { CommandHandlers } from "../../../app/commands/handlers.ts";
+import type { CommandHandlers } from "../../../platform/rpc/command.ts";
 import { ownerOnly } from "../../inbox/handlers.ts";
 import type { NoticesService } from "./service.ts";
 

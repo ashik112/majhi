@@ -1,7 +1,7 @@
 import { PRIVATE, pageRef } from "@majhi/shared";
-import type { CommandContext, CommandHandlers } from "../../app/commands/handlers.ts";
 import { type FindingsHandlerDeps, findingActor } from "../../autopilot/findings/handlers.ts";
 import { UserError } from "../../platform/errors.ts";
+import type { CommandContext, CommandHandlers } from "../../platform/rpc/command.ts";
 import type { OutcomesService } from "./service.ts";
 
 type OutcomesCommand =

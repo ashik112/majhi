@@ -1,9 +1,9 @@
 import { pageRef, type WatchDef } from "@majhi/shared";
-import type { CommandContext, CommandHandlers } from "../../app/commands/handlers.ts";
 import { resolveActor } from "../../autopilot/captain/actor.ts";
 import { type FindingsHandlerDeps, findingActor } from "../../autopilot/findings/handlers.ts";
 import type { PlaybookService } from "../../autopilot/playbooks/service.ts";
 import { UserError } from "../../platform/errors.ts";
+import type { CommandContext, CommandHandlers } from "../../platform/rpc/command.ts";
 import type { WatchEngine } from "./anything/engine.ts";
 import type { PhoneChannel } from "./phone.ts";
 import type { OpsRepo } from "./repo.ts";

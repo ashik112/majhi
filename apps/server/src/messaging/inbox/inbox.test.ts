@@ -1,7 +1,7 @@
 import type { BudgetAsk, CommandName, RoomItem } from "@majhi/shared";
 import Database from "better-sqlite3";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { CommandContext } from "../../app/commands/handlers.ts";
+import type { CommandContext } from "../../platform/rpc/command.ts";
 import { migrate } from "../../platform/store/migrations.ts";
 import { inboxHandlers } from "./handlers.ts";
 import { RecommendationRepo } from "./recommendations.ts";

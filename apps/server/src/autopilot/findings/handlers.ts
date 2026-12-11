@@ -1,5 +1,5 @@
 import { PRIVATE } from "@majhi/shared";
-import type { CommandContext, CommandHandlers } from "../../app/commands/handlers.ts";
+import type { CommandContext, CommandHandlers } from "../../platform/rpc/command.ts";
 import type { Store } from "../../platform/store/index.ts";
 import { resolveActor } from "../captain/actor.ts";
 import type { Lanes } from "../captain/lanes.ts";

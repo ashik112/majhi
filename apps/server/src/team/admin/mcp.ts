@@ -3,7 +3,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { Hono } from "hono";
-import { isLoopbackOrigin } from "../../app/http/origin.ts";
+import { isLoopbackOrigin } from "../../platform/http/origin.ts";
 import type { AdminService } from "./service.ts";
 import { type AdminCaller, type AdminTokens, bearerOf } from "./tokens.ts";
 import { adminTools } from "./tools.ts";

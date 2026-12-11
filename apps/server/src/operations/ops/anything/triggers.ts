@@ -9,11 +9,11 @@ import {
   type WatchDef,
   type WatchView,
 } from "@majhi/shared";
-import type { CommandHandlers } from "../../../app/commands/handlers.ts";
 import { watchIdOf } from "../../../autopilot/automation/migrate.ts";
 import { resolveActor } from "../../../autopilot/captain/actor.ts";
 import type { Lanes } from "../../../autopilot/captain/lanes.ts";
 import { UserError } from "../../../platform/errors.ts";
+import type { CommandHandlers } from "../../../platform/rpc/command.ts";
 import type { WatchEngine } from "./engine.ts";
 
 /**

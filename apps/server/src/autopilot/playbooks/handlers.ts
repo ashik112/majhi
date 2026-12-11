@@ -1,6 +1,6 @@
 import { PRIVATE, pageRef } from "@majhi/shared";
-import type { CommandContext, CommandHandlers } from "../../app/commands/handlers.ts";
 import { UserError } from "../../platform/errors.ts";
+import type { CommandContext, CommandHandlers } from "../../platform/rpc/command.ts";
 import { type FindingsHandlerDeps, findingActor } from "../findings/handlers.ts";
 import type { GoalsService } from "./goals.ts";
 import type { OutboundGate } from "./outbound.ts";

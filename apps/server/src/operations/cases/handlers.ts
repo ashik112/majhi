@@ -1,5 +1,5 @@
-import type { CommandContext, CommandHandlers } from "../../app/commands/handlers.ts";
 import { UserError } from "../../platform/errors.ts";
+import type { CommandContext, CommandHandlers } from "../../platform/rpc/command.ts";
 import type { CaseService } from "./service.ts";
 
 type CaseCommand =

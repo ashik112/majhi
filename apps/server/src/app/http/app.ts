@@ -9,6 +9,7 @@ import type { ConnectService } from "../../integrations/connections/connect/serv
 import type { PhoneChannel } from "../../operations/ops/phone.ts";
 import { opsPhoneRoutes } from "../../operations/ops/routes.ts";
 import { errorMessage } from "../../platform/errors.ts";
+import { isOwnerOrigin } from "../../platform/http/origin.ts";
 import { type HostRoutesDeps, hostRoutes } from "../../system/host/routes.ts";
 import { mcpRoutes } from "../../team/admin/mcp.ts";
 import type { AdminService } from "../../team/admin/service.ts";
@@ -17,7 +18,6 @@ import { type RoomMcpDeps, roomMcpRoutes } from "../../work/rooms/mcp.ts";
 import { uploadRoutes } from "../../work/uploads/routes.ts";
 import type { UploadStore } from "../../work/uploads/store.ts";
 import type { Dispatch } from "../commands/dispatch.ts";
-import { isOwnerOrigin } from "./origin.ts";
 import { type TaskFilesDeps, taskFileRoutes } from "./taskFiles.ts";
 import { type WikiFilesDeps, wikiFileRoutes } from "./wikiFiles.ts";
 
@@ -152,7 +152,7 @@ export function createApp(deps: AppDeps): Hono {
   return app;
 }
 
-export { isLoopbackOrigin } from "./origin.ts";
+export { isLoopbackOrigin } from "../../platform/http/origin.ts";
 
 /** The peer address of a request served by @hono/node-server; undefined in tests that call `app.request`. */
 function remoteAddress(env: unknown): string | undefined {

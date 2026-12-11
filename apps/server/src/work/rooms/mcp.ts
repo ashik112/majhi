@@ -22,7 +22,6 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { Hono } from "hono";
 import { z } from "zod";
-import { isLoopbackOrigin } from "../../app/http/origin.ts";
 import type { ProjectService } from "../../code/projects/service.ts";
 import { type ConnectionsMcpDeps, connectionsServer } from "../../integrations/connections/mcp.ts";
 import { filesServer } from "../../knowledge/memory/files-mcp.ts";
@@ -35,6 +34,7 @@ import {
 } from "../../knowledge/reader/tools.ts";
 import type { ConfigService } from "../../platform/config/service.ts";
 import { errorMessage, formatIssues } from "../../platform/errors.ts";
+import { isLoopbackOrigin } from "../../platform/http/origin.ts";
 import type { Store } from "../../platform/store/index.ts";
 import { type ContainersMcpDeps, containersServer } from "../../runtime/containers/mcp.ts";
 import type { ProcessManager } from "../../runtime/processes/manager.ts";

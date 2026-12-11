@@ -9,11 +9,11 @@ import {
 } from "@majhi/shared";
 import { type WebSocket, WebSocketServer } from "ws";
 import type { EventHub } from "../platform/events/hub.ts";
+import { isOwnerOrigin } from "../platform/http/origin.ts";
 import type { TerminalManager } from "../runtime/terminal/manager.ts";
 import { serveTerminal } from "../runtime/terminal/socket.ts";
 import { bearerOf } from "../team/admin/tokens.ts";
 import { TEST_BROWSER_PATH, type ToolCaller } from "../work/rooms/access.ts";
-import { isOwnerOrigin } from "./http/origin.ts";
 
 /** What the node server gives us: an `upgrade` event. */
 export interface UpgradeSource {

@@ -1,0 +1,16 @@
+[
+  "autopilot/captain/world.ts -> app/commands/dispatch.ts",
+  "code/git-hosts/connect/handlers.ts -> app/services.ts",
+  "platform/config/migrate-levels.ts -> autopilot/captain/levels.ts",
+  "platform/config/migrate-levels.ts -> runtime/runs/shell-risk.ts",
+  "platform/config/migrate-org-merge.ts -> autopilot/captain/levels.ts",
+  "platform/store/conversations.ts -> messaging/chat/format.ts",
+  "platform/store/index.ts -> knowledge/wiki/repo.ts",
+  "platform/store/index.ts -> spend/usage/events.ts",
+  "platform/store/index.ts -> work/tasks/lifecycle/rows.ts",
+  "platform/store/tasks.ts -> work/rooms/state.ts",
+  "platform/store/tasks.ts -> work/tasks/relations.ts",
+  "system/health/checks.ts -> app/services.ts",
+  "system/health/service.ts -> app/services.ts",
+  "team/admin/service.ts -> app/commands/dispatch.ts"
+]

@@ -1,4 +1,4 @@
-import type { CommandHandlers } from "../../app/commands/handlers.ts";
+import type { CommandHandlers } from "../../platform/rpc/command.ts";
 import type { BackupService } from "./service.ts";
 
 type BackupCommand =
