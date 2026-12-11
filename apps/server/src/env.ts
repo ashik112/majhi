@@ -10,6 +10,8 @@ import { defaultHandoffMemory } from "./work/handoff/limits.ts";
 
 /** `apps/web/dist`, found from `apps/server/src` (tsx) and `apps/server/dist` (bundle) alike. */
 const DEFAULT_WEB_DIST = fileURLToPath(new URL("../../web/dist", import.meta.url));
+/** The repo's `docker/codex`, found the same way: Codex's launcher and hook for native runs. */
+const DEFAULT_CODEX_GATE = fileURLToPath(new URL("../../../docker/codex", import.meta.url));
 
 const AbsolutePath = z
   .string()
@@ -76,6 +78,13 @@ const EnvSchema = z.object({
   MAJHI_SANDBOX_HIDE: z.string().optional(),
   /** With MAJHI_RUNNER=sandbox: more folders every run may read, like a tool installed outside PATH. PATH-style list. */
   MAJHI_SANDBOX_READ: z.string().optional(),
+  /**
+   * With MAJHI_RUNNER=sandbox: the folder holding Codex's launcher and hook (`launcher.sh`, `hook.mjs`, from
+   * docker/codex). Default: the repo's docker/codex. The desktop app passes its own copy.
+   */
+  MAJHI_CODEX_GATE: AbsolutePath.optional(),
+  /** With MAJHI_RUNNER=sandbox: `@openai/codex`'s bin/codex.js. Default: the one beside the codex-acp on PATH. */
+  MAJHI_CODEX_JS: AbsolutePath.optional(),
   MAJHI_RUNNER_IMAGE: z.string().trim().min(1).default("majhi-runner:dev"),
   /** The image of a workspace's browser container (Chromium), started when a run first needs it. */
   MAJHI_BROWSER_IMAGE: z.string().trim().min(1).default("majhi-browser:dev"),
@@ -160,8 +169,11 @@ export interface ServerEnv {
 
 export interface RunnerEnv {
   mode: "local" | "container" | "sandbox";
-  /** With `sandbox`: folders to hide from every run, and to let every run read, besides the ones majhi finds. */
-  sandbox: { hide: string[]; read: string[] };
+  /**
+   * With `sandbox`: folders to hide from every run, and to let every run read, besides the ones majhi finds; and
+   * where Codex's launcher and hook are (`codexGate`), with `codexJs` when it is not found from codex-acp.
+   */
+  sandbox: { hide: string[]; read: string[]; codexGate: string; codexJs?: string };
   image: string;
   /** The browser container's image. */
   browserImage: string;
@@ -233,7 +245,12 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
     },
     runner: {
       mode: env.MAJHI_RUNNER,
-      sandbox: { hide: pathList(env.MAJHI_SANDBOX_HIDE), read: pathList(env.MAJHI_SANDBOX_READ) },
+      sandbox: {
+        hide: pathList(env.MAJHI_SANDBOX_HIDE),
+        read: pathList(env.MAJHI_SANDBOX_READ),
+        codexGate: env.MAJHI_CODEX_GATE ?? DEFAULT_CODEX_GATE,
+        ...(env.MAJHI_CODEX_JS === undefined ? {} : { codexJs: env.MAJHI_CODEX_JS }),
+      },
       image: env.MAJHI_RUNNER_IMAGE,
       browserImage: env.MAJHI_BROWSER_IMAGE,
       testBrowserImage: env.MAJHI_TEST_BROWSER_IMAGE,

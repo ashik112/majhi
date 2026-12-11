@@ -144,6 +144,11 @@ export interface LaunchDeps {
    */
   containerRunner?: boolean | undefined;
   /**
+   * Codex runs in full access with majhi's PreToolUse hook asking before each tool call: in a runner container
+   * (docker/codex) and in a native run (the launcher, runner/sandbox.ts). The hook then needs the session's token.
+   */
+  codexHook?: boolean | undefined;
+  /**
    * Makes the task's folder again, with the files a task starts with, when it is gone. True when it had to. It runs
    * before anything mounts or opens the folder: a bind mount of a missing folder fails the whole start.
    */
@@ -249,9 +254,9 @@ export async function launch(
   const dockerShim = on(CONTAINERS_SERVER_NAME) ? deps.rooms?.attachDocker(caller) : undefined;
   // A repo's own `playwright test` in this run gets the workspace's test browser (started when a test first connects).
   const testBrowser = deps.rooms?.attachTestBrowser(caller);
-  // A Codex session in a runner has no sandbox of its own (docker/codex/): its hook asks majhi before every tool call.
+  // Codex starts in full access in a runner and natively: its hook asks majhi before every tool call.
   const codexHook =
-    deps.containerRunner === true && agent.account.tool === "codex"
+    deps.codexHook === true && agent.account.tool === "codex"
       ? deps.rooms?.attachCodexHook(caller)
       : undefined;
   const roomTokens = [

@@ -38,6 +38,9 @@ describe("the server's environment", () => {
     adapters: "/Applications/majhi.app/Contents/Resources/majhi/bin/adapters",
     node: "/Applications/majhi.app/Contents/Resources/majhi/bin/node",
     helper: "/Applications/majhi.app/Contents/Resources/majhi/bin/majhi-host",
+    codexGate: "/Applications/majhi.app/Contents/Resources/majhi/codex",
+    codexJs:
+      "/Applications/majhi.app/Contents/Resources/majhi/server/node_modules/@openai/codex/bin/codex.js",
     read: ["/Applications/majhi.app/Contents"],
   };
   const env = serverEnv({
