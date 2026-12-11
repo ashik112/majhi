@@ -1903,13 +1903,14 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     store,
     room,
     promptOpen: (item) => runs.promptOpen(item),
+    inputLost: (item) => admin.inputLost(item),
     changed: () => events.emit(["captain"]),
     // A closed card leaves nothing behind in memory: no held click that would fail later, no waiter, no input.
     closedCard: (item) => {
       // `inbox` is made right below; no sweep runs before then.
       inbox.held.cancel(roomDecisionId(item.task, item.id));
       if (item.type === "permission") runs.forgetPermission(item.id);
-      if (item.type === "approval") admin.forget(item.id);
+      if (item.type === "approval") admin.forget(item);
     },
   });
   const inbox = new InboxService({

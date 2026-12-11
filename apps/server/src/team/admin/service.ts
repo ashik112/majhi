@@ -124,7 +124,7 @@ export interface AdminDeps {
   secrets: SecretStore;
   tasks: TaskService;
   /** What the owner said on a card the captain does not wait on: the captain reads it with its next tool call. */
-  deferred?: Pick<DeferredResults, "take"> | undefined;
+  deferred?: Pick<DeferredResults, "take" | "add"> | undefined;
 }
 
 /**
@@ -244,10 +244,25 @@ export class AdminService {
   private readonly tools = new Map(adminTools().map((t) => [t.name, t]));
   private autonomy: AutonomyGate | undefined;
 
-  /** The card was closed without the owner's answer: its kept input goes with it. */
-  forget(itemId: string): void {
-    this.pending.delete(itemId);
-    this.ownerCards.delete(itemId);
+  /**
+   * The card was closed without the owner's answer: its kept input goes with it. When a restart had already lost
+   * its secret, the agent finds a note on its next call or turn that it should ask again; it is not woken for it.
+   */
+  forget(item: ApprovalItem): void {
+    const lost = this.inputLost(item);
+    this.pending.delete(item.id);
+    this.ownerCards.delete(item.id);
+    if (lost)
+      this.deps.deferred?.add(
+        item.task,
+        item.agent,
+        `Your request \`${item.command}\` was closed: majhi restarted and no longer has the secret it held. Make the call again if it is still needed.`,
+      );
+  }
+
+  /** A restart dropped the secret this card's command needs, so approving it can never run. */
+  inputLost(item: ApprovalItem): boolean {
+    return !this.pending.has(item.id) && item.input.includes("[redacted]");
   }
   private strays:
     | ((command: CommandName, input: Record<string, unknown>) => Promise<string | undefined>)

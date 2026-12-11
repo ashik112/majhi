@@ -18,6 +18,8 @@ export interface StaleFacts {
   status: (task: string) => string | undefined;
   /** Whether a permission card's prompt is still open in a run. Absent: the prompt is not looked at. */
   promptOpen?: ((item: Extract<RoomItem, { type: "permission" }>) => boolean) | undefined;
+  /** Whether a restart lost the secret an approval's command needs, so approving it can never run. */
+  inputLost?: ((item: Extract<RoomItem, { type: "approval" }>) => boolean) | undefined;
 }
 
 /** The task an approval's command acts on, from its stored input, or undefined when it names none. */
@@ -60,6 +62,9 @@ export function staleReason(item: RoomItem, facts: StaleFacts): string | undefin
       }
     }
   }
+  if (item.type === "approval" && facts.inputLost?.(item) === true) {
+    return "majhi restarted and no longer has the secret this request held. The agent will ask again if it still needs it.";
+  }
   if (item.type === "permission" && facts.promptOpen?.(item) === false) {
     return "The agent is no longer waiting for this answer.";
   }
@@ -99,6 +104,7 @@ export interface StaleCardsDeps {
   room: Pick<RoomService, "post">;
   /** The prompt of a permission card is still open in a run. */
   promptOpen?: StaleFacts["promptOpen"];
+  inputLost?: StaleFacts["inputLost"];
   /** Something was closed: screens and counts read again. */
   changed?: (() => void) | undefined;
   /**
@@ -118,6 +124,7 @@ export class StaleCards {
     const facts: StaleFacts = {
       status: (id) => store.tasks.subjectInfo(id)?.status,
       promptOpen: this.deps.promptOpen,
+      inputLost: this.deps.inputLost,
     };
     let count = 0;
     for (const item of store.room.waitingDecisions()) {

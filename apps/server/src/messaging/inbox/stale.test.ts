@@ -26,11 +26,12 @@ const push = (task: string, about: string, command = "tasks.push"): Approval => 
   state: "pending",
 });
 
-function world(statuses: Record<string, string>, items: RoomItem[]) {
+function world(statuses: Record<string, string>, items: RoomItem[], lost: string[] = []) {
   const posted: { task: string; id: string; payload: Record<string, unknown> }[] = [];
   const forgotten: string[] = [];
   const stale = new StaleCards({
     closedCard: (item) => forgotten.push(item.id),
+    inputLost: (item) => lost.includes(item.id),
     store: {
       room: { waitingDecisions: () => items.filter((i) => "state" in i && i.state === "pending") },
       tasks: {
@@ -97,5 +98,17 @@ describe("a card that waits for nobody", () => {
     ]);
     // What memory kept for the closed cards goes with them, so a held click or a waiter never outlives its card.
     expect(forgotten).toEqual(["ap-ACM-6", "ap-ACM-9"]);
+  });
+
+  it("closes an approval whose secret a restart lost, instead of failing on every click", async () => {
+    const items: RoomItem[] = [push("ACM-LANE", "ACM-6"), push("ACM-LANE", "ACM-7")];
+    const { inbox, posted, forgotten } = world(
+      { "ACM-LANE": "running", "ACM-6": "review", "ACM-7": "review" },
+      items,
+      ["ap-ACM-6"],
+    );
+    expect((await inbox.list()).map((d) => d.id)).toEqual(["room:ACM-LANE:ap-ACM-7"]);
+    expect(posted.find((p) => p.id === "ap-ACM-6")?.payload).toMatchObject({ state: "rejected" });
+    expect(forgotten).toEqual(["ap-ACM-6"]);
   });
 });
