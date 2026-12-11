@@ -88,6 +88,17 @@ for (const file of findFiles(
   rmSync(file);
 }
 
+// onnxruntime-node (memory search) ships every system's build; keep this machine's only.
+const onnx = join(out, "server", "node_modules", "onnxruntime-node", "bin");
+for (const napi of subdirs(onnx)) {
+  for (const os of subdirs(napi)) {
+    if (!os.endsWith(`/${process.platform}`)) rmSync(os, { recursive: true, force: true });
+    else
+      for (const arch of subdirs(os))
+        if (!arch.endsWith(`/${process.arch}`)) rmSync(arch, { recursive: true, force: true });
+  }
+}
+
 // On Linux the sandbox finds its seccomp helper next to the bundle: server/vendor/seccomp.
 const acp = createRequire(join(repo, "packages", "acp", "package.json"));
 const srt = packageRoot(acp.resolve("@anthropic-ai/sandbox-runtime"));
