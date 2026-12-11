@@ -35,8 +35,6 @@ export interface AcpProviderDeps {
   rooms?: RoomAccess | undefined;
   /** Sessions run in runner containers, where Codex's hook must be answered. */
   containerRunner?: boolean | undefined;
-  /** Codex starts in full access with majhi's hook (a runner, or a native run), which must be answered. */
-  codexHook?: boolean | undefined;
 }
 
 /** What the agent reads when the stand-in tries a tool: it only answers. */
@@ -92,12 +90,10 @@ export class AcpProvider implements DecisionProvider {
     const prompt = buildPrompt({ ...request, state });
     const model = fm.model === "auto" ? undefined : fm.model;
     const effort = fm.effort === "auto" ? undefined : fm.effort;
-    // A Codex stand-in in a runner has its hook asked on every tool call: the session's own rule answers, with a reason.
+    // A Codex stand-in has its hook asked on every tool call: the session's own rule answers, with a reason.
     const rule = refuseAll(REFUSAL);
     const bound =
-      account.tool === "codex" && deps.codexHook === true
-        ? deps.rooms?.attachSession({ decide: rule, hook: true })
-        : undefined;
+      account.tool === "codex" ? deps.rooms?.attachSession({ decide: rule, hook: true }) : undefined;
     let session: AgentSession;
     try {
       session = await deps.runtime.startSession({

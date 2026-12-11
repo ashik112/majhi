@@ -92,12 +92,15 @@ export async function openSession(start: SessionStart, log: DebugLog = () => {})
   const capEnv = start.contextCap === undefined ? undefined : tool.capEnv?.(start.contextCap);
   // A tool that takes its MCP servers on its command line gets their secret values by environment.
   const mcp = tool.mcpOnArgv === true ? mcpValuesToEnv(start.mcpServers ?? []) : undefined;
+  // Codex outside a runner starts through majhi's launcher, with its hook. Last, so nothing else can replace it.
+  const gate = account.tool === "codex" ? await options.codexGate?.() : undefined;
   const env = withToolsPath({
     ...start.env,
     ...capEnv,
     ...(options.spawner === undefined ? undefined : tool.containerEnv),
     ...buildEnv(account, options.base, start.git),
     ...mcp?.env,
+    ...gate,
   });
   const adapter = options.adapters?.[account.tool] ?? tool.adapter;
 

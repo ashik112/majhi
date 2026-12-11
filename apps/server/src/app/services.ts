@@ -921,8 +921,6 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       usage: usageRecorder,
       rooms: roomAccess,
       containerRunner: env.runner.mode === "container",
-      // Codex starts in full access in a runner and natively, with majhi's hook asking before each tool call.
-      codexHook: env.runner.mode !== "local",
     }),
     rules: rulesProvider,
     secrets,
@@ -1130,8 +1128,6 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     connections: { addTool: (...args) => connections.addTool(...args) },
     skills: skillStore,
     containerRunner: env.runner.mode === "container",
-    // Codex starts in full access in a runner and natively, with majhi's hook asking before each tool call.
-    codexHook: env.runner.mode !== "local",
     ...(env.runner.mode === "container" ? { serena: { command: SERENA_COMMAND } } : {}),
     onTasksChanged: (task, rows) => events.emitTask(task, rows ? true : undefined),
     onCardChange: () => events.emit(["captain"]),
@@ -1273,8 +1269,6 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     guardSignIn: (account) => accounts.guardStart(account),
     rooms: roomAccess,
     containerRunner: env.runner.mode === "container",
-    // Codex starts in full access in a runner and natively, with majhi's hook asking before each tool call.
-    codexHook: env.runner.mode !== "local",
   });
   // The wiki folder: each project's source export, facts and code graph, read in a runner container with no
   // network. In the tasks folder: runners can mount it, and it is never inside majhi's config folder.

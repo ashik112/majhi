@@ -38,40 +38,6 @@ describe("PC access per workspace", () => {
     expect(used).toEqual(["full", "sandboxed", "sandboxed", "sandboxed"]);
   });
 
-  it("starts every Codex session, full or sandboxed, through majhi's hook, and none when the hook cannot load", async () => {
-    const envs: Record<string, string>[] = [];
-    const keep: Spawner = async (req) => {
-      envs.push(req.env);
-      return undefined as never;
-    };
-    let gateWorks = true;
-    const gate = async () => {
-      if (!gateWorks) throw new Error("Codex loads majhi's safety hook as untrusted");
-      return { CODEX_PATH: "/opt/majhi/codex/launcher.sh" };
-    };
-    const spawn = nativeSpawner(
-      { access: async (task: string) => (task === "PRV-1" ? "full" : "sandboxed") } as NativeRunnerInput,
-      keep,
-      keep,
-      gate,
-    );
-    const codex = { tool: "codex", home: "/h/ws", accountHome: "/h/acct" } as SpawnRequest["account"];
-    await spawn(request({ task: "PRV-1", account: codex }));
-    await spawn(request({ task: "ACM-1", account: codex }));
-    // A sign-in or a probe uses the account's own folder: no session, so Codex there runs no tools.
-    await spawn(request({ account: { tool: "codex", home: "/h/acct" } as SpawnRequest["account"] }));
-    await spawn(request({ task: "ACM-1", account: { ...codex, tool: "claude" } as SpawnRequest["account"] }));
-    expect(envs.map((e) => e.CODEX_PATH)).toEqual([
-      "/opt/majhi/codex/launcher.sh",
-      "/opt/majhi/codex/launcher.sh",
-      undefined,
-      undefined,
-    ]);
-    gateWorks = false;
-    await expect(spawn(request({ task: "PRV-1", account: codex }))).rejects.toThrow(/untrusted/);
-    expect(envs).toHaveLength(4);
-  });
-
   it("gives Private full access and sandboxes clients, unless a workspace says otherwise", () => {
     expect(pcAccess(PRIVATE, undefined)).toBe("full");
     expect(pcAccess("acme", { name: "Acme" })).toBe("sandboxed");

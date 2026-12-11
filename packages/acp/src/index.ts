@@ -57,6 +57,13 @@ export interface RuntimeOptions {
    * usage reads stay next to majhi: they touch only the account's home.
    */
   spawner?: Spawner;
+  /**
+   * The environment that makes a Codex session start through majhi's launcher with its PreToolUse hook
+   * (`prepareCodexGate`, runner/codex-gate.ts). The server sets it wherever Codex runs outside a runner container,
+   * whose image installs the hook itself. It throws when the hook cannot be made to load, and the session then
+   * does not start.
+   */
+  codexGate?: () => Promise<Record<string, string>>;
 }
 
 /** One account as the runtime needs it. */
@@ -138,10 +145,11 @@ export {
   CODEX_HOOK_KEY,
   type CodexBinary,
   type CodexGateInput,
+  type CodexProbe,
   codexGateArgs,
   codexHookCommand,
-  listCodexHooks,
   prepareCodexGate,
+  probeCodex,
 } from "./runner/codex-gate.ts";
 export {
   dockerRunArgs,

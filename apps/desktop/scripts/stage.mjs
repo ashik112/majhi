@@ -56,7 +56,9 @@ for (const name of externals) {
     throw new Error(`stage: ${name} is external in the server build but not a dependency.`);
   dependencies[name] = version;
 }
-Object.assign(dependencies, app.bundled);
+// `pinned`: what the adapters depend on by a range, held at one exact version (no command on PATH). Codex is one:
+// majhi's hook for it was checked with this version (below), and a new one ships only once that check passes.
+Object.assign(dependencies, app.bundled, app.pinned);
 writeFileSync(
   join(out, "server", "package.json"),
   `${JSON.stringify({ name: "majhi-server", private: true, type: "module", dependencies }, null, 2)}\n`,
@@ -130,6 +132,34 @@ for (const file of ["launcher.sh", "hook.mjs"]) {
 chmodSync(join(out, "codex", "launcher.sh"), 0o755);
 const codexJs = join(out, "server", "node_modules", "@openai", "codex", "bin", "codex.js");
 if (!existsSync(codexJs)) throw new Error(`stage: Codex is not where codex-acp finds it (${codexJs}).`);
+for (const [name, version] of Object.entries(app.pinned)) {
+  // One copy, at the pinned version: codex-acp must not have taken a newer one of its own.
+  const copies = [
+    join(out, "server", "node_modules", name),
+    ...subdirs(join(out, "server", "node_modules", "@agentclientprotocol")).map((d) =>
+      join(d, "node_modules", name),
+    ),
+  ].filter((p) => existsSync(join(p, "package.json")));
+  const versions = copies.map((p) => readJson(join(p, "package.json")).version);
+  if (versions.length !== 1 || versions[0] !== version) {
+    throw new Error(`stage: ${name} must be ${version} once, found ${versions.join(", ") || "none"}.`);
+  }
+}
+// The app's Codex must load majhi's hook trusted, with hooks on and unified_exec off. Otherwise no Codex session
+// could start in the app: fail the build instead, so a Codex that breaks the gate never ships.
+console.log("stage: checking majhi's hook with the bundled Codex");
+run(
+  process.execPath,
+  [
+    "--experimental-strip-types",
+    "--no-warnings",
+    join(desktop, "scripts", "check-codex-gate.mts"),
+    process.execPath,
+    codexJs,
+    join(out, "codex"),
+  ],
+  desktop,
+);
 
 // The host helper, built as the Dockerfile builds it, for this machine.
 const go = findGo();
