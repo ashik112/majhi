@@ -1,0 +1,23 @@
+# electron-builder: the app is the main process; majhi itself (server, web build, adapters, node) comes
+# from stage/majhi, which `pnpm stage` builds for this machine's system and processor.
+appId: app.majhi.desktop
+productName: majhi
+directories:
+  output: release
+files:
+  - dist/main.cjs
+  - package.json
+extraResources:
+  - from: stage/majhi
+    to: majhi
+npmRebuild: false
+mac:
+  target: dmg
+  category: public.app-category.developer-tools
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+linux:
+  target: AppImage
+  executableName: majhi
+  category: Development

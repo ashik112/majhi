@@ -3,6 +3,10 @@ packages:
   - packages/*
 allowBuilds:
   better-sqlite3: true
+  # The desktop app's Electron is downloaded by electron-builder when it packages, not on every install.
+  electron: false
+  # electron-builder's Windows installer tool; majhi builds no Windows app yet.
+  electron-winstaller: false
   esbuild: true
   node-pty: true
   onnxruntime-node: false

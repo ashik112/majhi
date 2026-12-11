@@ -3368,3 +3368,30 @@ Left: the room is empty above its card for sample tasks; the chat pane repeats t
 - Chat header: dropped the agent count; the team is in the room.
 
 Left: the SSH agent check tells the owner to run `make up`; the Electron app (step 5) will start majhi itself and should replace that advice.
+## Desktop app (Electron), 2026-12-11 (branch feat/desktop)
+
+**Plan.**
+1. `apps/desktop`: the Electron main process. One copy at a time. It reads the login shell's PATH (an app opened from the Finder gets a bare one), starts majhi's server with Electron's own Node on loopback with `MAJHI_RUNNER=sandbox`, waits until it answers, and opens it in a window with no Node in the page. Links that leave majhi open in the browser. Quitting stops the server.
+2. Nothing to install by hand: the app carries the server, the web build, both ACP adapters (with their CLIs) and a `node` command that runs Electron as Node, last on PATH so a project's own Node wins.
+3. Packaging: a stage script builds the server and web, installs the server's native modules and the adapters with npm, rebuilds them for Electron, and electron-builder makes a macOS dmg (arm64, x64) and a Linux AppImage. Signing and notarizing need the owner's Apple account.
+4. Check: launch the real app on Linux under a virtual display, screenshot it, quit, and see the server stop.
+
+Tests: only the rules that guard something: which addresses the window may load, and the server's environment.
+
+**Done.**
+- `apps/desktop` (main process, pure rules in `rules.ts` with 9 tests), `scripts/stage.mjs`, `electron-builder.yml`.
+- The app also starts majhi's host helper (`bin/majhi-host`, built by the stage script with Go 1.27), so folder picking, sign-ins and the Keychain work without `make up`. It restarts the helper 5 s after it stops on its own, and stops it on quit.
+- Fixed a crash on main: the built server declared `createRequire` twice (the build banner and bundled sandbox-runtime), so `dist/main.js` never started. The banner now uses its own name.
+- The stage keeps only this machine's onnxruntime build: the Linux app went from 1.9 GB to 1.6 GB. Most of the rest is the Codex (424 MB) and Claude (232 MB) CLIs inside the adapters.
+
+**Checked** on Linux (WSL, under xvfb, empty home with one sample repo): the window opens majhi's setup; setup suggests `~/code` with "1 git repo inside"; an outside link stays out of the window; quitting stops the server and the helper and leaves no process.
+
+**Try it** (macOS or Linux, Go 1.27 on PATH): `pnpm install`, then `cd apps/desktop && pnpm run pack`. The app is in `apps/desktop/release`. The stage builds for this machine's architecture only.
+
+**Left for the owner (Mac only):** build the dmg, sign and notarize it with the Apple account, and run a real agent task from the app.
+
+**Known gaps.**
+- Codex on the Mac needs the `/etc/codex` hook setup, which only the Docker image does today.
+- The helper's self-update would replace a binary inside a signed app; it must be turned off for the app.
+- A helper started earlier by `make up` (LaunchAgent) could run next to the app's own.
+- The SSH check on Usage still tells the owner to run `make up`.
