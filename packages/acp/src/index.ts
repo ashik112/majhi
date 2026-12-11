@@ -135,6 +135,15 @@ export { type LimitFailure, limitFailure, limitLine, parseReset } from "./limit-
 export { loginCommand } from "./login.ts";
 export { cliVersion, probeAccount } from "./probe.ts";
 export {
+  CODEX_HOOK_KEY,
+  type CodexBinary,
+  type CodexGateInput,
+  codexGateArgs,
+  codexHookCommand,
+  listCodexHooks,
+  prepareCodexGate,
+} from "./runner/codex-gate.ts";
+export {
   dockerRunArgs,
   dockerSpawner,
   dockerTty,
@@ -150,15 +159,6 @@ export {
   runMounts,
   type TtyLaunch,
 } from "./runner/docker.ts";
-export {
-  CODEX_HOOK_KEY,
-  type CodexBinary,
-  type CodexGateInput,
-  codexGateArgs,
-  codexHookCommand,
-  listCodexHooks,
-  prepareCodexGate,
-} from "./runner/codex-gate.ts";
 export {
   baseConfig,
   PRIVATE_RANGES,
