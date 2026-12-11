@@ -1,4 +1,4 @@
-import type { CommandHandlers } from "../../commands/handlers.ts";
+import type { CommandHandlers } from "../../app/commands/handlers.ts";
 import { UserError } from "../../platform/errors.ts";
 import { type FindingsHandlerDeps, findingActor } from "../findings/handlers.ts";
 import type { BriefService } from "./service.ts";

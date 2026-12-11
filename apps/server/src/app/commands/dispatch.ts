@@ -6,9 +6,9 @@ import {
   commands,
 } from "@majhi/shared";
 import type { z } from "zod";
-import { ConfigConflictError } from "../platform/config/write.ts";
-import { errorMessage, formatIssues, UserError } from "../platform/errors.ts";
-import { HostJobError, HostOfflineError } from "../system/host/link.ts";
+import { ConfigConflictError } from "../../platform/config/write.ts";
+import { errorMessage, formatIssues, UserError } from "../../platform/errors.ts";
+import { HostJobError, HostOfflineError } from "../../system/host/link.ts";
 import type { CommandHandler, CommandHandlers, ParsedInput } from "./handlers.ts";
 
 /** The `error` of a 503 answer: the command needs the host helper and none is connected. */

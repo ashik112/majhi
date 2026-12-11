@@ -9,17 +9,17 @@ import {
   type RoomItem,
   type TaskId,
 } from "@majhi/shared";
+import type { Dispatch } from "../../app/commands/dispatch.ts";
 import { defaultBranch } from "../../code/git/git.ts";
 import { HOST_LABEL, type MrService } from "../../code/mrs/service.ts";
 import type { RepoScanner } from "../../code/scan/scanner.ts";
 import { basesOf, branchTip, headsOf } from "../../code/ship/heads.ts";
 import type { ShipPlanner } from "../../code/ship/plan.ts";
-import type { Dispatch } from "../../commands/dispatch.ts";
-import type { ConfigService } from "../../platform/config/service.ts";
 import type { MemoryService } from "../../knowledge/memory/service.ts";
 import { repoFacts } from "../../knowledge/memory/task-git.ts";
 import type { WikiService } from "../../knowledge/wiki/service.ts";
 import type { WikiEnabled } from "../../knowledge/wiki/switch.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
 import type { Store } from "../../platform/store/index.ts";
 import type { AccountService } from "../../team/accounts/service.ts";
 import type { AdminService } from "../../team/admin/service.ts";

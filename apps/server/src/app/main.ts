@@ -1,11 +1,11 @@
 import { createServer } from "node:http";
 import { serve } from "@hono/node-server";
-import { parseEnv, type ServerEnv } from "./env.ts";
-import { errorMessage } from "./platform/errors.ts";
+import { parseEnv, type ServerEnv } from "../env.ts";
+import { errorMessage } from "../platform/errors.ts";
+import { prepareStart } from "../system/backup/boot.ts";
+import { HostLink } from "../system/host/link.ts";
+import { removeLeftoverFolders } from "../system/updates/removed-folders.ts";
 import { createMajhi } from "./server.ts";
-import { prepareStart } from "./system/backup/boot.ts";
-import { HostLink } from "./system/host/link.ts";
-import { removeLeftoverFolders } from "./system/updates/removed-folders.ts";
 
 const SHUTDOWN_GRACE_MS = 5_000;
 

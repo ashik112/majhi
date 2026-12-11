@@ -90,7 +90,7 @@ Tests (vitest, next to the code), with each OS faked through `run`, `find`, `exi
 
 ## Part 2: install, update, compose and docs (@acme-claude-install)
 
-You own `scripts/`, `Makefile`, `docker-compose.yml`, `docker/laya.Dockerfile`, `apps/server/src/cli/genOverride.ts` and its CLI entry, `apps/host/src/remount.ts` (only the `-e` flags), `apps/server/src/runtime/runner/check.ts` (one path), `README.md`, `SPEC.md`, `docs/DECISIONS.md` rows for these.
+You own `scripts/`, `Makefile`, `docker-compose.yml`, `docker/laya.Dockerfile`, `apps/server/src/app/cli/genOverride.ts` and its CLI entry, `apps/host/src/remount.ts` (only the `-e` flags), `apps/server/src/runtime/runner/check.ts` (one path), `README.md`, `SPEC.md`, `docs/DECISIONS.md` rows for these.
 
 Build:
 

@@ -8,12 +8,12 @@ import {
   ServerEventSchema,
 } from "@majhi/shared";
 import { type WebSocket, WebSocketServer } from "ws";
-import type { EventHub } from "./platform/events/hub.ts";
+import type { EventHub } from "../platform/events/hub.ts";
+import type { TerminalManager } from "../runtime/terminal/manager.ts";
+import { serveTerminal } from "../runtime/terminal/socket.ts";
+import { bearerOf } from "../team/admin/tokens.ts";
+import { TEST_BROWSER_PATH, type ToolCaller } from "../work/rooms/access.ts";
 import { isOwnerOrigin } from "./http/origin.ts";
-import type { TerminalManager } from "./runtime/terminal/manager.ts";
-import { serveTerminal } from "./runtime/terminal/socket.ts";
-import { bearerOf } from "./team/admin/tokens.ts";
-import { TEST_BROWSER_PATH, type ToolCaller } from "./work/rooms/access.ts";
 
 /** What the node server gives us: an `upgrade` event. */
 export interface UpgradeSource {

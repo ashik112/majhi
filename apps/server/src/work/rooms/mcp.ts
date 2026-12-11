@@ -22,10 +22,8 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { Hono } from "hono";
 import { z } from "zod";
+import { isLoopbackOrigin } from "../../app/http/origin.ts";
 import type { ProjectService } from "../../code/projects/service.ts";
-import type { ConfigService } from "../../platform/config/service.ts";
-import { errorMessage, formatIssues } from "../../platform/errors.ts";
-import { isLoopbackOrigin } from "../../http/origin.ts";
 import { type ConnectionsMcpDeps, connectionsServer } from "../../integrations/connections/mcp.ts";
 import { filesServer } from "../../knowledge/memory/files-mcp.ts";
 import { type MemoryMcpDeps, memoryServer } from "../../knowledge/memory/mcp.ts";
@@ -35,10 +33,12 @@ import {
   CodeGraphInputSchema,
   type CodeGraphTools,
 } from "../../knowledge/reader/tools.ts";
+import type { ConfigService } from "../../platform/config/service.ts";
+import { errorMessage, formatIssues } from "../../platform/errors.ts";
+import type { Store } from "../../platform/store/index.ts";
 import { type ContainersMcpDeps, containersServer } from "../../runtime/containers/mcp.ts";
 import type { ProcessManager } from "../../runtime/processes/manager.ts";
 import { processesServer } from "../../runtime/processes/mcp.ts";
-import type { Store } from "../../platform/store/index.ts";
 import { redactText } from "../../team/admin/policy.ts";
 import type { AdminService } from "../../team/admin/service.ts";
 import { bearerOf } from "../../team/admin/tokens.ts";

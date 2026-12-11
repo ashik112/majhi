@@ -9,8 +9,8 @@ import {
   wikiPageId,
   wikiPageKind,
 } from "@majhi/shared";
+import type { CommandContext, CommandHandlers } from "../../app/commands/handlers.ts";
 import { type FindingsHandlerDeps, findingActor } from "../../autopilot/findings/handlers.ts";
-import type { CommandContext, CommandHandlers } from "../../commands/handlers.ts";
 import { UserError } from "../../platform/errors.ts";
 import { redactText } from "../../team/admin/policy.ts";
 import type { WikiAsk } from "./ask.ts";

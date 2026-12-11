@@ -1,7 +1,7 @@
 import { isAbsolute, normalize } from "node:path";
 import type { ConfigState } from "@majhi/shared";
 import { Document } from "yaml";
-import { isBelow } from "../platform/fs.ts";
+import { isBelow } from "../../platform/fs.ts";
 
 /** Service in docker-compose.yml that gets the workspace mounts. */
 export const SERVER_SERVICE = "server";

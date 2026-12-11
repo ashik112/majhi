@@ -1,4 +1,4 @@
-import type { CommandHandlers } from "../../commands/handlers.ts";
+import type { CommandHandlers } from "../../app/commands/handlers.ts";
 import type { McpService } from "./service.ts";
 
 type McpCommand = "mcp.search" | "mcp.install" | "mcp.enable" | "mcp.disable";

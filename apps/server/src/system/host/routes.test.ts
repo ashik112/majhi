@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { HOST_INFO_HEADER, HOST_TOKEN_FILE, type HostInfo } from "@majhi/shared";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createMajhiApp } from "../../app/server.ts";
 import type { ServerEnv } from "../../env.ts";
-import { createMajhiApp } from "../../server.ts";
 import { tempDir, testEnv } from "../../testing/fixtures.ts";
 import { HostLink } from "./link.ts";
 

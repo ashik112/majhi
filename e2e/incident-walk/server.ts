@@ -131,4 +131,4 @@ globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
   return realFetch(input, init);
 }) as typeof fetch;
 // WALK_SERVER_ENTRY: another file to start instead (the memory pass runs the built server from dist/ this way).
-await import(process.env.WALK_SERVER_ENTRY ?? "../../apps/server/src/main.ts");
+await import(process.env.WALK_SERVER_ENTRY ?? "../../apps/server/src/app/main.ts");

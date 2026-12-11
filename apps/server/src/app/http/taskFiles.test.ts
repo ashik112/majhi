@@ -2,7 +2,7 @@ import { mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { tempDir } from "../testing/fixtures.ts";
+import { tempDir } from "../../testing/fixtures.ts";
 import { taskFileRoutes } from "./taskFiles.ts";
 
 describe("task files", () => {

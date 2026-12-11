@@ -15,8 +15,8 @@ import {
 } from "@majhi/shared";
 import { Encrypter, identityToRecipient } from "age-encryption";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createMajhiApp } from "../../app/server.ts";
 import { generateKey } from "../../platform/secrets/store.ts";
-import { createMajhiApp } from "../../server.ts";
 import { git, makeRepo, tempDir, testEnv } from "../../testing/fixtures.ts";
 import { hostBinary } from "../../testing/hostBinary.ts";
 import { HostJobError, HostLink, type HostParams, type HostResult } from "./link.ts";

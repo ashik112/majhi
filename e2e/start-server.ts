@@ -136,7 +136,7 @@ Object.assign(process.env, gitEnv, {
 
 // Dynamic on purpose: main.ts reads process.env as it loads, and a static import would run
 // before the assignments above.
-await import("../apps/server/src/main.ts");
+await import("../apps/server/src/app/main.ts");
 
 // The helper is the Go binary of this computer's OS and CPU (apps/host/dist), built when it is missing or older than
 // its sources (scripts/build-host.sh runs Go in a container). `MAJHI_HOST_BIN` names another.

@@ -1,4 +1,4 @@
-import type { CommandHandlers } from "../../commands/handlers.ts";
+import type { CommandHandlers } from "../../app/commands/handlers.ts";
 import type { SkillService } from "./service.ts";
 
 type SkillCommand =

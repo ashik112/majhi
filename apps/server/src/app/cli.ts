@@ -1,11 +1,11 @@
 import { statSync } from "node:fs";
+import { parseEnv, type ServerEnv } from "../env.ts";
+import { loadConfig } from "../platform/config/load.ts";
+import { errorMessage } from "../platform/errors.ts";
+import { generateKey } from "../platform/secrets/store.ts";
+import { restoreUpdateDatabases, snapshotUpdateDatabases } from "../system/backup/updateDatabases.ts";
 import { formatChecks, runDoctor } from "./cli/doctor.ts";
 import { InvalidConfigError, isPublicKeyPath, renderOverride } from "./cli/genOverride.ts";
-import { loadConfig } from "./platform/config/load.ts";
-import { parseEnv, type ServerEnv } from "./env.ts";
-import { errorMessage } from "./platform/errors.ts";
-import { generateKey } from "./platform/secrets/store.ts";
-import { restoreUpdateDatabases, snapshotUpdateDatabases } from "./system/backup/updateDatabases.ts";
 
 /** Newline-separated paths from the host. Anything that is not a `.pub` path is dropped, so a private key is never mounted. */
 function publicKeysFromEnv(value: string | undefined): string[] {
