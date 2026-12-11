@@ -6,8 +6,8 @@ import {
   isDestructiveCommand,
   shipSteps,
 } from "@majhi/shared";
-import { askedSentence, authorityOf, incidentShipsOf, levelOf } from "../captain/levels.ts";
 import { type ShipPlan, shipAsked } from "../../code/ship/plan.ts";
+import { askedSentence, authorityOf, incidentShipsOf, levelOf } from "../captain/levels.ts";
 import { holdCovering } from "./spend.ts";
 
 /**

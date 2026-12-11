@@ -8,8 +8,8 @@ import {
   type Task,
   type TaskSize,
 } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
 import { readDecisionSettings } from "../../autopilot/decisions/settings.ts";
+import type { ConfigService } from "../../config/service.ts";
 import { readPrices } from "../../spend/usage/prices.ts";
 import type { Store } from "../../store/index.ts";
 import type { AccountService } from "../../team/accounts/service.ts";

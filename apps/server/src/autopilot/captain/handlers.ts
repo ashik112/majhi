@@ -1,7 +1,7 @@
 import type { TaskId } from "@majhi/shared";
-import type { AutonomyService } from "../autonomy/service.ts";
 import type { CommandContext, CommandHandlers } from "../../commands/handlers.ts";
 import { UserError } from "../../errors.ts";
+import type { AutonomyService } from "../autonomy/service.ts";
 import type { Lanes } from "./lanes.ts";
 import type { CaptainService } from "./service.ts";
 

@@ -1,7 +1,7 @@
 import type { TaskId } from "@majhi/shared";
 import type { FindingsService } from "../../autopilot/findings/service.ts";
-import type { RoomService } from "../../work/room/service.ts";
 import type { Store } from "../../store/index.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import type { ChatDesk } from "./desk.ts";
 import type { ChatHistory } from "./history.ts";
 import { type ClientItem, clip } from "./read.ts";

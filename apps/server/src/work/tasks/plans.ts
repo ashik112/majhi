@@ -1,9 +1,9 @@
 import type { PlanAgentTokens, PlanMember, PlanOutcome, Task, TeamPlan } from "@majhi/shared";
 import { UserError } from "../../errors.ts";
-import type { RoomService } from "../room/service.ts";
 import type { UsageRepo } from "../../spend/usage/repo.ts";
 import type { Store } from "../../store/index.ts";
 import type { PlanRow } from "../../store/plans.ts";
+import type { RoomService } from "../room/service.ts";
 import { agentsText } from "./team-facts.ts";
 
 export interface PlansDeps {

@@ -2,8 +2,8 @@ import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { PermissionAsk } from "@majhi/acp";
 import { isInside } from "../../fs.ts";
-import { type Decider, handlerOf, type SessionDecision } from "../../work/rooms/session-decision.ts";
 import { mcpToolOf } from "../../runs/permissions.ts";
+import { type Decider, handlerOf, type SessionDecision } from "../../work/rooms/session-decision.ts";
 
 /**
  * The ACP tool kinds a read-only session may use: looking at a file and searching files. Everything

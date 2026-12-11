@@ -10,10 +10,10 @@ import {
 import { type WebSocket, WebSocketServer } from "ws";
 import type { EventHub } from "./events/hub.ts";
 import { isOwnerOrigin } from "./http/origin.ts";
-import { TEST_BROWSER_PATH, type ToolCaller } from "./work/rooms/access.ts";
 import { bearerOf } from "./team/admin/tokens.ts";
 import type { TerminalManager } from "./terminal/manager.ts";
 import { serveTerminal } from "./terminal/socket.ts";
+import { TEST_BROWSER_PATH, type ToolCaller } from "./work/rooms/access.ts";
 
 /** What the node server gives us: an `upgrade` event. */
 export interface UpgradeSource {

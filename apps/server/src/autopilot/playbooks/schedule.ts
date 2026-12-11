@@ -1,6 +1,6 @@
 import { type Cadence, onceInstant, type QuietHours } from "@majhi/shared";
-import { clockAt, withinHours } from "../captain/rules.ts";
 import { addDays, localDay } from "../../spend/usage/ranges.ts";
+import { clockAt, withinHours } from "../captain/rules.ts";
 
 /**
  * When a playbook is due. Pure and clock-safe: a day is the workspace's local day, a daily slot is

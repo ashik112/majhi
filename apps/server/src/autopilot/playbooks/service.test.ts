@@ -1,11 +1,11 @@
 import { type Authority, type AutonomyMode, type Playbook, PlaybookSchema, PRIVATE } from "@majhi/shared";
 import { describe, expect, it, vi } from "vitest";
+import { Store } from "../../store/index.ts";
 import { RUNS } from "../captain/authority-fixtures.ts";
 import { CaptainRepo } from "../captain/repo.ts";
 import type { ChoreRunner, Workspace } from "../captain/runner.ts";
 import { FindingsRepo } from "../findings/repo.ts";
 import { FindingsService } from "../findings/service.ts";
-import { Store } from "../../store/index.ts";
 import { BUILTIN, Catalog } from "./catalog.ts";
 import { GoalsService } from "./goals.ts";
 import { PlaybookRepo } from "./repo.ts";

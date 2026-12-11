@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import type { Task, TaskSize } from "@majhi/shared";
 import type Database from "better-sqlite3";
-import type { TaskRating } from "../decisions/api.ts";
 import type { Difficulty } from "../../runs/difficulty.ts";
+import type { TaskRating } from "../decisions/api.ts";
 
 /**
  * How much work a task is, for autonomous mode's pick rules (PRV-74 follow-up). The decision provider

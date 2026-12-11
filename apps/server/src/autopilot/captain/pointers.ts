@@ -1,6 +1,6 @@
 import { PRIVATE, type Task, type TaskId } from "@majhi/shared";
-import type { RoomService } from "../../work/room/service.ts";
 import type { Store } from "../../store/index.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import type { Lanes } from "./lanes.ts";
 
 export interface PointerDeps {

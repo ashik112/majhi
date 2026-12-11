@@ -26,10 +26,10 @@ import { logShip } from "../../audit.ts";
 import type { ConfigService } from "../../config/service.ts";
 import { errorMessage, UserError } from "../../errors.ts";
 import type { EventHub } from "../../events/hub.ts";
-import type { RoomService } from "../../work/room/service.ts";
 import { DEFAULT_IDENTITY } from "../../runs/checkpoint.ts";
 import type { SecretStore } from "../../secrets/store.ts";
 import type { Store } from "../../store/index.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import {
   mergeSubject,
   readRepoStyle,

@@ -3,9 +3,9 @@ import { join } from "node:path";
 import type { Task } from "@majhi/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EventHub } from "../../events/hub.ts";
-import { RoomService } from "../room/service.ts";
 import { Store } from "../../store/index.ts";
 import { git, makeRepo, tempDir } from "../../testing/fixtures.ts";
+import { RoomService } from "../room/service.ts";
 import { CleanupService } from "./cleanup.ts";
 
 const NOW = new Date("2026-09-30T12:00:00.000Z");

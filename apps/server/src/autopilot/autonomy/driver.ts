@@ -1,10 +1,10 @@
 import { type AutonomyMode, type Job, PRIVATE, type RoomItem, type Task } from "@majhi/shared";
-import { authorityOf } from "../captain/levels.ts";
 import type { EventHub } from "../../events/hub.ts";
-import type { RoomService } from "../../work/room/service.ts";
 import type { RunManager } from "../../runs/manager.ts";
 import type { Store } from "../../store/index.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import type { TaskService } from "../../work/tasks/service.ts";
+import { authorityOf } from "../captain/levels.ts";
 import { answerableText, type DigestInput, digest, factsKey } from "./digest.ts";
 import type { AutonomyService } from "./service.ts";
 

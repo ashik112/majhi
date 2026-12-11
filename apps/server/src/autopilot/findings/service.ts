@@ -17,8 +17,8 @@ import {
   PRIVATE,
   type TaskStatus,
 } from "@majhi/shared";
-import { warnFence } from "../decisions/uses/injection.ts";
 import { UserError } from "../../errors.ts";
+import { warnFence } from "../decisions/uses/injection.ts";
 import type { FindingsRepo } from "./repo.ts";
 import { opportunityKey, overlap, SAME_IDEA, titleWords } from "./similar.ts";
 import type { TriageResult } from "./triage.ts";

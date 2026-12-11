@@ -26,7 +26,6 @@ import type { ProjectService } from "../../code/projects/service.ts";
 import type { ConfigService } from "../../config/service.ts";
 import { type ContainersMcpDeps, containersServer } from "../../containers/mcp.ts";
 import { errorMessage, formatIssues } from "../../errors.ts";
-import type { HandoffService } from "../handoff/service.ts";
 import { isLoopbackOrigin } from "../../http/origin.ts";
 import { type ConnectionsMcpDeps, connectionsServer } from "../../integrations/connections/mcp.ts";
 import { filesServer } from "../../knowledge/memory/files-mcp.ts";
@@ -39,17 +38,18 @@ import {
 } from "../../knowledge/reader/tools.ts";
 import type { ProcessManager } from "../../processes/manager.ts";
 import { processesServer } from "../../processes/mcp.ts";
-import type { RoomService } from "../room/service.ts";
 import type { Store } from "../../store/index.ts";
-import { reachFromChat } from "../tasks/chat-link.ts";
-import type { Crew } from "../tasks/crew-run.ts";
-import type { TaskService } from "../tasks/service.ts";
 import { redactText } from "../../team/admin/policy.ts";
 import type { AdminService } from "../../team/admin/service.ts";
 import { bearerOf } from "../../team/admin/tokens.ts";
 import { OWNER_ONLY_INPUTS, toolName } from "../../team/admin/tools.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import { type SkillsMcpDeps, skillsServer } from "../../team/skills/mcp.ts";
+import type { HandoffService } from "../handoff/service.ts";
+import type { RoomService } from "../room/service.ts";
+import { reachFromChat } from "../tasks/chat-link.ts";
+import type { Crew } from "../tasks/crew-run.ts";
+import type { TaskService } from "../tasks/service.ts";
 import {
   CODEX_HOOK_PATH,
   CONNECTIONS_PATH,

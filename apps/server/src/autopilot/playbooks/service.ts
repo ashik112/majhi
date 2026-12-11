@@ -21,12 +21,12 @@ import {
   type QuietHours,
   READ_ONLY_CHORES,
 } from "@majhi/shared";
+import { errorMessage, UserError } from "../../errors.ts";
 import type { ScheduleService } from "../automation/service.ts";
 import { choresNow } from "../captain/levels.ts";
 import type { CaptainRepo } from "../captain/repo.ts";
 import { pausedToday } from "../captain/rules.ts";
 import type { ChoreRunner, Workspace } from "../captain/runner.ts";
-import { errorMessage, UserError } from "../../errors.ts";
 import type { FindingsService } from "../findings/service.ts";
 import { Catalog } from "./catalog.ts";
 import { type ChorePlaybooks, choreDue, type LastRuns } from "./chore-plays.ts";

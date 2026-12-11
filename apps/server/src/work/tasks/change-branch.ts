@@ -11,9 +11,9 @@ import {
 } from "@majhi/shared";
 import { git } from "../../code/git/git.ts";
 import { UserError } from "../../errors.ts";
+import { type CommitBy, commitPaths } from "../../runs/checkpoint.ts";
 import type { RoomService } from "../room/service.ts";
 import type { WorktreeLocks } from "../rooms/locks.ts";
-import { type CommitBy, commitPaths } from "../../runs/checkpoint.ts";
 
 /**
  * `tasks.changeBranch`: a change to another task's branch, made inside that task's own worktree.

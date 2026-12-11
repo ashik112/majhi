@@ -1,6 +1,6 @@
 import type { Thread } from "@majhi/shared";
-import type { ChoreRun } from "../captain/runner.ts";
 import { cosine } from "../../knowledge/memory/embedder.ts";
+import type { ChoreRun } from "../captain/runner.ts";
 import type { FindingsService } from "./service.ts";
 
 /**

@@ -27,11 +27,9 @@ import {
   type Thread,
 } from "@majhi/shared";
 import { z } from "zod";
-import type { ConfigService } from "../../config/service.ts";
 import { ask } from "../../autopilot/decisions/acp.ts";
+import type { ConfigService } from "../../config/service.ts";
 import { errorMessage, UserError } from "../../errors.ts";
-import { FILES_SERVER_NAME, type RoomAccess } from "../../work/rooms/access.ts";
-import { handlerOf, refuseAll } from "../../work/rooms/session-decision.ts";
 import { itemLine, trimMiddle } from "../../runs/handoff.ts";
 import { modelForTier, normalizeOffered } from "../../runs/model-options.ts";
 import type { AcpRuntime } from "../../runtime.ts";
@@ -40,6 +38,8 @@ import { readPrices } from "../../spend/usage/prices.ts";
 import { costTurn, type UsageRecorder } from "../../spend/usage/recorder.ts";
 import { secretName, sessionRuntime } from "../../team/accounts/homes.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
+import { FILES_SERVER_NAME, type RoomAccess } from "../../work/rooms/access.ts";
+import { handlerOf, refuseAll } from "../../work/rooms/session-decision.ts";
 import { Background } from "./background.ts";
 import type { CurationTask } from "./curator.ts";
 import { readOnlyDecider } from "./read-only.ts";

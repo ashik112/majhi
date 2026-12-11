@@ -9,8 +9,8 @@ import {
   type Task,
   type TaskId,
 } from "@majhi/shared";
-import type { RoomService } from "../room/service.ts";
 import type { RoomPayload, Store } from "../../store/index.ts";
+import type { RoomService } from "../room/service.ts";
 
 type Card = Extract<RoomItem, { type: "review" | "paused" }>;
 type CardType = Card["type"];

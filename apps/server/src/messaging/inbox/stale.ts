@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RoomItem, TaskId } from "@majhi/shared";
-import type { RoomService } from "../../work/room/service.ts";
 import type { RoomPayload, Store } from "../../store/index.ts";
+import type { RoomService } from "../../work/room/service.ts";
 
 /**
  * Cards that wait for nobody. A card waits for the owner only while what it is about still exists and still

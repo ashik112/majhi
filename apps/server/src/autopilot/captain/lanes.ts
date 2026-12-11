@@ -12,8 +12,8 @@ import {
 import type { ConfigService } from "../../config/service.ts";
 import { errorMessage, UserError } from "../../errors.ts";
 import type { Store } from "../../store/index.ts";
-import type { TaskService } from "../../work/tasks/service.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
+import type { TaskService } from "../../work/tasks/service.ts";
 import type { CaptainRepo } from "./repo.ts";
 import { providerAllowed } from "./rules.ts";
 

@@ -15,11 +15,11 @@ import {
   type RoomItem,
   type TaskId,
 } from "@majhi/shared";
-import { errorMessage, UserError } from "../../errors.ts";
 import type { OutboundGate, OutboundTransport } from "../../autopilot/playbooks/outbound.ts";
-import type { RoomService } from "../../work/room/service.ts";
+import { errorMessage, UserError } from "../../errors.ts";
 import type { RoomRow } from "../../store/client.ts";
 import type { Store } from "../../store/index.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import { ChatSendError } from "./adapter.ts";
 import { type People, parseBody, renderPlain } from "./format.ts";
 import type { ChatHistory } from "./history.ts";

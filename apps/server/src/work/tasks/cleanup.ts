@@ -13,8 +13,8 @@ import { dirtyWorktrees, removeWorktree } from "../../code/git/worktrees.ts";
 import { mrRemoteName } from "../../code/mrs/remote.ts";
 import { errorMessage, UserError } from "../../errors.ts";
 import type { EventHub } from "../../events/hub.ts";
-import type { RoomService } from "../room/service.ts";
 import type { Store } from "../../store/index.ts";
+import type { RoomService } from "../room/service.ts";
 import { dependencyCaches, removeDependencyCache } from "./dependency-caches.ts";
 
 const DAY_MS = 86_400_000;

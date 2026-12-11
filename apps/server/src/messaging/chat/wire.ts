@@ -8,16 +8,16 @@ import {
   PRIVATE,
   type ServerEvent,
 } from "@majhi/shared";
-import type { ConfigService } from "../../config/service.ts";
 import { CLIENT_MESSAGE_QUESTION, readClientMessage } from "../../autopilot/decisions/uses/client-message.ts";
 import type { LayaDecisions } from "../../autopilot/decisions/uses/common.ts";
 import { classifyInjection } from "../../autopilot/decisions/uses/injection.ts";
 import type { FindingsService } from "../../autopilot/findings/service.ts";
+import type { OutboundGate } from "../../autopilot/playbooks/outbound.ts";
+import type { ConfigService } from "../../config/service.ts";
 import type { Housekeeper } from "../../knowledge/memory/housekeeper.ts";
 import type { IncidentFacts } from "../../operations/incident/facts.ts";
-import type { OutboundGate } from "../../autopilot/playbooks/outbound.ts";
-import type { RoomService } from "../../work/room/service.ts";
 import type { Store } from "../../store/index.ts";
+import type { RoomService } from "../../work/room/service.ts";
 import type { ChatAdapter } from "./adapter.ts";
 import { CaptainChat } from "./captain.ts";
 import { Contacts } from "./contacts.ts";

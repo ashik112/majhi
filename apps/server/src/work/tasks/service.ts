@@ -74,6 +74,7 @@ import {
 } from "@majhi/shared";
 import { auditActor, auditDetail, logShip } from "../../audit.ts";
 import { accountsOf } from "../../autopilot/autonomy/spend.ts";
+import type { Decisions } from "../../autopilot/decisions/api.ts";
 import { repoDiff } from "../../code/git/diff.ts";
 import { git, localBranchExists, remoteBranchExists, remoteOf, uncommitted } from "../../code/git/git.ts";
 import {
@@ -99,7 +100,6 @@ import { orgKeys } from "../../code/orgs/keys.ts";
 import type { ProjectInfo, ProjectService } from "../../code/projects/service.ts";
 import { connectionScopes } from "../../config/sections.ts";
 import type { ConfigService } from "../../config/service.ts";
-import type { Decisions } from "../../autopilot/decisions/api.ts";
 import { errorMessage, UserError } from "../../errors.ts";
 import type { EventHub } from "../../events/hub.ts";
 import { isBelow, isDirectory, writeFileAtomic } from "../../fs.ts";
@@ -110,8 +110,6 @@ import type { TaskScopes } from "../../knowledge/memory/wiring.ts";
 import { pendingNotices, type Subject } from "../../messaging/notify/attention.ts";
 import type { ProcessManager } from "../../processes/manager.ts";
 import { endItemId, supersededBy } from "../../processes/notices.ts";
-import { type FileHit, FileIndex } from "../room/files.ts";
-import type { RoomService } from "../room/service.ts";
 import { attributionOf } from "../../runs/attribution.ts";
 import { commitAll, commitBy, DEFAULT_IDENTITY } from "../../runs/checkpoint.ts";
 import type { RunManager } from "../../runs/manager.ts";
@@ -122,6 +120,8 @@ import { isBossChat } from "../../team/admin/boss.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
 import type { TerminalManager } from "../../terminal/manager.ts";
 import { taskTerminalKey } from "../../terminal/task-terminal.ts";
+import { type FileHit, FileIndex } from "../room/files.ts";
+import type { RoomService } from "../room/service.ts";
 import {
   type AttachSource,
   openChecked,

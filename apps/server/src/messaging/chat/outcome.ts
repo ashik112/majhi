@@ -1,6 +1,6 @@
 import type { ClientOutcome, RoomItem, TaskId } from "@majhi/shared";
-import type { RoomService } from "../../work/room/service.ts";
 import type { Store } from "../../store/index.ts";
+import type { RoomService } from "../../work/room/service.ts";
 
 type ClientItem = Extract<RoomItem, { type: "client" }>;
 
