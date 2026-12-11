@@ -3317,3 +3317,16 @@ Try it: open two tasks of one project with a compose file, run `docker compose u
 Tests: `containers/environment.test.ts` (two tasks share one stack), `git/warm-deps.test.ts`.
 
 Known: the second task may not start or stop the shared services; it asks the task that holds them. Copy-on-write needs APFS or a reflink file system (btrfs, XFS); on others the folder is installed as before.
+
+## Readable structure, 2026-12-11 (branches refactor/structure, fix/green-checks, refactor/cleanup)
+
+What works:
+- `apps/server/src` is grouped into areas: `app/` (wiring, entry points, commands, HTTP), `platform/` (store, config, events, secrets, rpc types), and `work`, `runtime`, `autopilot`, `code`, `team`, `knowledge`, `messaging`, `integrations`, `operations`, `spend`, `system`. Near-duplicate folders sit under one parent (`rooms/feed`, `notifications/`, `cases/incident`, `projects/card` and `env`, `git-hosts/`, `connections/connect`).
+- `packages/shared/src` follows the same areas, plus `common/`; `index.ts`, `commands.ts`, `markdown.ts` and `lifecycle/` stay at its root.
+- Layers point one way: `scripts/check-layers.ts --check` runs in CI; 14 known crossings sit in `scripts/layers-baseline.json` and may only shrink.
+- `scripts/move-modules.ts` moves folders and rewrites imports and plain path mentions (configs, docs, comments).
+- Every check is green on Linux with official Node 22: 711 tests pass, none fail.
+
+Left: split `app/services.ts` and `work/tasks/service.ts` while working in those areas; regroup `apps/web` with the UI cleanup.
+
+Known: on a Linux whose GCC is newer than Node's own (Ubuntu 26), `node-pty` built there aborts the test process on exit after every test passed. majhi's image (Debian bookworm, official Node 22) is the supported build. On Windows, about a dozen tests fail on line endings and locked folders; Linux and macOS are the supported hosts for development checks.
