@@ -154,14 +154,11 @@ describe.skipIf(!enabled)("native runner on this machine", () => {
   it("reaches public hosts and majhi's one port, never another local port or a private address", async () => {
     expect((await run(fetchFrom("https://example.com"))).out).toContain("GOT");
     expect((await run(fetchFrom(`http://127.0.0.1:${portOf(majhi)}/mcp`))).out).toContain("GOT MAJHI-MCP");
-    const local = (await run(fetchFrom(`http://127.0.0.1:${portOf(other)}/`))).out;
-    expect(local).not.toContain("OTHER-LOCAL-SERVICE");
+    // Another local port, by address and by name.
+    for (const host of ["127.0.0.1", "localhost"]) {
+      const local = (await run(fetchFrom(`http://${host}:${portOf(other)}/`))).out;
+      expect(local, host).not.toContain("OTHER-LOCAL-SERVICE");
+    }
     expect((await run(fetchFrom("http://192.168.1.1/"))).out).toContain("BLOCKED");
-  });
-
-  it("an isolated run reaches nothing, not even majhi", async () => {
-    expect((await run(fetchFrom("https://example.com"), { isolated: true })).out).toContain("BLOCKED");
-    const own = (await run(fetchFrom(`http://127.0.0.1:${portOf(majhi)}/mcp`), { isolated: true })).out;
-    expect(own).not.toContain("MAJHI-MCP");
   });
 });

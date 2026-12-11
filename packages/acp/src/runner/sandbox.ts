@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
+import { BlockList, isIP, isIPv6 } from "node:net";
+import { networkInterfaces } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { SandboxManager, type SandboxRuntimeConfig } from "@anthropic-ai/sandbox-runtime";
 import { killTree } from "../exec.ts";
@@ -17,7 +19,7 @@ import { MountRefused, runMounts } from "./docker.ts";
  * everywhere but the run's writable mounts.
  *
  * The network is the runner container's (netguard): the public internet, majhi's own port, and no private,
- * LAN, VPN, link-local or loopback address. An isolated run has no network.
+ * LAN, VPN, link-local or loopback address. A run that must have no network needs a runner container.
  */
 export interface SandboxRunnerConfig {
   /** majhi's config folder. Never readable, but for the mounts `runMounts` allows inside it. */
@@ -32,10 +34,9 @@ export interface SandboxRunnerConfig {
   list?: ((dir: string) => string[]) | undefined;
 }
 
-/** The part of sandbox-runtime's config that differs per run. `network` only for an isolated run: none. */
+/** The part of sandbox-runtime's config that differs per run. The network is the same for every run. */
 export interface RunPolicy {
   filesystem: { allowWrite: string[]; denyWrite: string[]; denyRead: string[]; allowRead: string[] };
-  network?: { allowedDomains: string[]; deniedDomains: string[] };
 }
 
 /**
@@ -65,11 +66,45 @@ export function baseConfig(server: { host: string; port: number } | undefined): 
   };
 }
 
+/** Never public: what sandbox-runtime refuses for a name, which it does not check for an address. */
+const LOCAL_RANGES = [
+  "0.0.0.0/8",
+  "127.0.0.0/8",
+  "169.254.0.0/16",
+  "224.0.0.0/4",
+  "240.0.0.0/4",
+  "::/128",
+  "::1/128",
+  "fe80::/10",
+  "ff00::/8",
+];
+
 /**
- * Asked about every host no list decides: any public host is allowed, as in a runner container.
- * sandbox-runtime refuses an allow list of `*`, and still refuses the private ranges after this answer.
+ * Asked about every host no list decides: any public host is allowed, as in a runner container
+ * (sandbox-runtime refuses an allow list of `*`). A name that resolves to a private address is refused by
+ * sandbox-runtime after this answer; an address given as such is refused here, as is this machine's own.
  */
-export const allowPublicHost = async (): Promise<boolean> => true;
+export function allowPublicHost(ownAddresses: string[]): (target: { host: string }) => Promise<boolean> {
+  const blocked = new BlockList();
+  for (const range of [...LOCAL_RANGES, ...PRIVATE_RANGES]) {
+    const [net, prefix] = range.split("/");
+    if (net !== undefined) blocked.addSubnet(net, Number(prefix), isIPv6(net) ? "ipv6" : "ipv4");
+  }
+  for (const address of ownAddresses) blocked.addAddress(address, isIPv6(address) ? "ipv6" : "ipv4");
+  return async ({ host }) => {
+    const address = host.replace(/^\[(.*)\]$/, "$1").replace(/%.*$/, "");
+    const family = isIP(address);
+    if (family === 0) return true;
+    // IPv4 carried in IPv6. Not a range in the list: BlockList would match every IPv4 address against it.
+    if (family === 6 && /^::ffff:/i.test(address)) return false;
+    return !blocked.check(address, family === 6 ? "ipv6" : "ipv4");
+  };
+}
+
+/** This machine's addresses: a run reaches none of them, as from a runner container. */
+function machineAddresses(): string[] {
+  return Object.values(networkInterfaces()).flatMap((list) => (list ?? []).map((i) => i.address));
+}
 
 function inside(child: string, parent: string): boolean {
   const rel = relative(parent, child);
@@ -124,9 +159,16 @@ function listDir(dir: string): string[] {
 
 /**
  * The sandbox policy of one run. Throws `MountRefused` when the run's mounts are refused (`runMounts`), or
- * when it needs what only a runner container gives: a mount shown at another path.
+ * when it needs what only a runner container gives: a mount shown at another path, or no network at all.
  */
 export function runPolicy(req: SpawnRequest, cfg: SandboxRunnerConfig): RunPolicy {
+  // Every run shares sandbox-runtime's one proxy, which cannot tell one run from another when it allows a
+  // host. The isolated readers (the map's extraction, PDF export) also run tools of majhi's own image.
+  if (req.isolated === true) {
+    throw new MountRefused(
+      "This step runs in a runner container, with no network: turn the container runner on.",
+    );
+  }
   const checked = runMounts(req, cfg);
   for (const m of checked) {
     if (m.target !== undefined && resolve(m.target) !== resolve(m.path)) {
@@ -153,7 +195,6 @@ export function runPolicy(req: SpawnRequest, cfg: SandboxRunnerConfig): RunPolic
       denyRead: unique([...cfg.hidden, ...secret]),
       allowRead: unique([...readOnly, ...cfg.readable]),
     },
-    ...(req.isolated === true ? { network: { allowedDomains: [], deniedDomains: [] } } : {}),
   };
 }
 
@@ -162,7 +203,7 @@ const shellQuote = (arg: string) => `'${arg.replaceAll("'", `'\\''`)}'`;
 
 /** What the spawner needs of sandbox-runtime. Tests pass a fake. */
 export interface SandboxRuntime {
-  initialize(config: SandboxRuntimeConfig, ask?: typeof allowPublicHost): Promise<void>;
+  initialize(config: SandboxRuntimeConfig, ask?: ReturnType<typeof allowPublicHost>): Promise<void>;
   wrapWithSandbox(
     command: string,
     binShell?: string,
@@ -191,10 +232,12 @@ export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntim
     const [hidden, readable] = await Promise.all([cfg.hidden(), cfg.readable()]);
     const policy = runPolicy(req, { ...cfg, hidden, readable });
     // A failed setup is tried again by the next run.
-    ready ??= runtime.initialize(baseConfig(cfg.server()), allowPublicHost).catch((err: unknown) => {
-      ready = undefined;
-      throw err;
-    });
+    ready ??= runtime
+      .initialize(baseConfig(cfg.server()), allowPublicHost(machineAddresses()))
+      .catch((err: unknown) => {
+        ready = undefined;
+        throw err;
+      });
     await ready;
     const line = [req.command.command, ...req.command.args].map(shellQuote).join(" ");
     const wrapped = await runtime.wrapWithSandbox(line, undefined, policy);

@@ -4,7 +4,13 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { SpawnRequest } from "../spawn.ts";
 import { MountRefused } from "./docker.ts";
-import { baseConfig, runPolicy, type SandboxRunnerConfig, sandboxSpawner } from "./sandbox.ts";
+import {
+  allowPublicHost,
+  baseConfig,
+  runPolicy,
+  type SandboxRunnerConfig,
+  sandboxSpawner,
+} from "./sandbox.ts";
 
 let root: string;
 let home: string;
@@ -142,17 +148,36 @@ describe("native run policy", () => {
     ).toThrow(MountRefused);
   });
 
-  it("shares one network for every run, majhi's one port and no private range; an isolated run has none", () => {
-    expect(runPolicy(request(), cfg).network).toBeUndefined();
-    expect(runPolicy(request({ isolated: true }), cfg).network).toEqual({
-      allowedDomains: [],
-      deniedDomains: [],
-    });
+  it("leaves a run that must have no network to a runner container", () => {
+    expect(() => runPolicy(request({ isolated: true }), cfg)).toThrow(MountRefused);
+  });
+
+  it("reaches majhi's one port and public hosts, never a private, local or own address", async () => {
     const base = baseConfig({ host: "127.0.0.1", port: 7070 }).network;
     expect(base.allowedDomains).toEqual(["127.0.0.1:7070"]);
     expect(base.deniedResolvedAddresses).toEqual(expect.arrayContaining(["10.0.0.0/8", "192.168.0.0/16"]));
     // An empty list would turn the network off for every run.
     expect(baseConfig(undefined).network.allowedDomains).toEqual(["majhi.invalid"]);
+    const ask = allowPublicHost(["203.0.113.7"]);
+    for (const host of ["api.anthropic.com", "93.184.215.14", "[2606:4700::1]"]) {
+      expect(await ask({ host }), host).toBe(true);
+    }
+    for (const host of [
+      "127.0.0.1",
+      "0.0.0.0",
+      "[::1]",
+      "::ffff:127.0.0.1",
+      "169.254.169.254",
+      "10.1.2.3",
+      "172.20.0.1",
+      "192.168.1.1",
+      "100.100.1.1",
+      "fd00::1",
+      "fe80::1%eth0",
+      "203.0.113.7",
+    ]) {
+      expect(await ask({ host }), host).toBe(false);
+    }
   });
 });
 
@@ -175,7 +200,7 @@ describe("native spawner", () => {
       const spawner = sandboxSpawner(spawnerCfg, {
         initialize: async (_config, ask) => {
           calls.init += 1;
-          calls.asks.push((await ask?.()) === true);
+          calls.asks.push((await ask?.({ host: "api.anthropic.com" })) === true);
         },
         wrapWithSandbox: async (line, _shell, custom) => {
           calls.lines.push(line);
