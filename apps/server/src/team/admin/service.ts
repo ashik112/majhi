@@ -262,7 +262,8 @@ export class AdminService {
 
   /** A restart dropped the secret this card's command needs, so approving it can never run. */
   inputLost(item: ApprovalItem): boolean {
-    return !this.pending.has(item.id) && item.input.includes("[redacted]");
+    // While a decision runs, `pending` no longer holds the input but the card is not settled yet: not lost.
+    return !this.deciding.has(item.id) && !this.pending.has(item.id) && item.input.includes("[redacted]");
   }
   private strays:
     | ((command: CommandName, input: Record<string, unknown>) => Promise<string | undefined>)

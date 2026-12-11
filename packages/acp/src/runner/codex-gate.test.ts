@@ -132,7 +132,7 @@ describe("Codex's hook in a native run", () => {
     }
   });
 
-  it("the launcher refuses to start the app server without the hook, and passes each override as one argument", async () => {
+  it("the launcher starts only the app server, only with the hook, and passes each override as one argument", async () => {
     const dir = await mkdtemp(join(tmpdir(), "majhi-gate-"));
     try {
       // Stands in for Node: prints the arguments it got, one per line.
@@ -152,9 +152,14 @@ describe("Codex's hook in a native run", () => {
         "--listen",
         "stdio://",
       ]);
-      // Other commands (a login) pass through untouched.
-      const login = await run("/bin/sh", [LAUNCHER, "login", "--device-auth"], { env });
-      expect(login.stdout.trimEnd().split("\n")).toEqual(["/codex.js", "login", "--device-auth"]);
+      const gated = { ...env, MAJHI_CODEX_ARGS: args.join("\n") };
+      // A flag before the subcommand: the overrides still follow `app-server`.
+      const flagged = await run("/bin/sh", [LAUNCHER, "--verbose", "app-server"], { env: gated });
+      expect(flagged.stdout.trimEnd().split("\n")).toEqual(["/codex.js", "--verbose", "app-server", ...args]);
+      // Anything but the app server would run in full access unasked: refused.
+      for (const other of [["exec", "rm -rf /"], ["login"], ["-c", "x=1", "exec", "ls"]]) {
+        await expect(run("/bin/sh", [LAUNCHER, ...other], { env: gated })).rejects.toThrow(/only as/);
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

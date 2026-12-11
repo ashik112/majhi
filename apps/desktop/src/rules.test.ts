@@ -121,6 +121,12 @@ describe("reading the shell and the server", () => {
     );
     expect(parseShellPath("no markers")).toBeUndefined();
     expect(parseShellPath("__MAJHI_PATH____MAJHI_PATH__")).toBeUndefined();
+    // What `printenv` prints, between the lines `echo` prints, in any shell.
+    expect(parseShellPath("motd\n__MAJHI_PATH__\n/usr/local/bin:/usr/bin\n__MAJHI_PATH__\n")).toBe(
+      "/usr/local/bin:/usr/bin",
+    );
+    // fish's list joined with spaces is not a PATH: the app falls back rather than lose every tool.
+    expect(parseShellPath("__MAJHI_PATH__/usr/local/bin /usr/bin__MAJHI_PATH__")).toBeUndefined();
   });
 
   it("knows the line the server prints when it listens", () => {

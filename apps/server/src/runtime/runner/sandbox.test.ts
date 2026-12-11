@@ -5,6 +5,7 @@ import type { Spawner, SpawnRequest } from "@majhi/acp";
 import { PRIVATE, pcAccess } from "@majhi/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  codexGate,
   driveRoots,
   hiddenFolders,
   type NativeRunnerInput,
@@ -61,6 +62,31 @@ beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "majhi-native-folders-"));
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
+
+describe("Codex's hook gate", () => {
+  it("checks the hook once per Codex install, and again after Codex is updated", async () => {
+    const pkg = join(root, "codex");
+    await mkdir(join(pkg, "bin"), { recursive: true });
+    await writeFile(join(pkg, "bin", "codex.js"), "");
+    await writeFile(join(pkg, "package.json"), '{"version":"0.158.0"}');
+    await writeFile(join(root, "node"), "");
+    let checks = 0;
+    const gate = codexGate(
+      { base: { PATH: "/usr/bin" } },
+      { gate: "/opt/majhi/codex", js: join(pkg, "bin", "codex.js"), node: join(root, "node") },
+      async () => {
+        checks++;
+        return { CODEX_PATH: "/opt/majhi/codex/launcher.sh" };
+      },
+    );
+    await gate();
+    await gate();
+    expect(checks).toBe(1);
+    await writeFile(join(pkg, "package.json"), '{"version":"0.172.0"}');
+    await gate();
+    expect(checks).toBe(2);
+  });
+});
 
 describe("native runner folders", () => {
   it("hides other drives, and on WSL the Windows drives wherever they are mounted", async () => {

@@ -127,22 +127,46 @@ export async function hiddenFolders(
   return [...new Set(present.filter((p) => p !== undefined))];
 }
 
+/** Where Codex's launcher and hook are, and when given, which Codex and which Node (MAJHI_CODEX_*). */
+export interface CodexPlaces {
+  gate: string;
+  js?: string | undefined;
+  node?: string | undefined;
+}
+
 /**
- * Node and `@openai/codex`'s `bin/codex.js`: the Codex codex-acp would start itself. `given` (MAJHI_CODEX_JS) wins;
- * otherwise it is the one codex-acp's own package resolves, found from the `codex-acp` on PATH.
+ * Node and `@openai/codex`'s `bin/codex.js`: the Codex codex-acp would start itself. The given ones (MAJHI_CODEX_JS,
+ * MAJHI_CODEX_NODE) win; otherwise Codex is the one codex-acp's own package resolves, found from the `codex-acp` on
+ * PATH, and Node the first on PATH.
  */
 export async function codexBinary(
   path: string,
   adapter: string,
-  given?: string,
+  given: Pick<CodexPlaces, "js" | "node"> = {},
 ): Promise<{ node: string; codexJs: string }> {
-  const node = (await which("node", path)) ?? (await which("node.exe", path));
+  const node = given.node ?? (await which("node", path)) ?? (await which("node.exe", path));
   if (node === undefined) throw new Error("Node is not on PATH, so Codex cannot start.");
-  if (given !== undefined) return { node, codexJs: given };
+  if (given.js !== undefined) return { node, codexJs: given.js };
   const found = await which(adapter, path);
   const root = found === undefined ? undefined : packageRoot(await realpath(found).catch(() => found));
   if (root === undefined) throw new Error(`Cannot find Codex beside ${adapter}: set MAJHI_CODEX_JS.`);
   return { node, codexJs: createRequire(join(root, "package.json")).resolve("@openai/codex/bin/codex.js") };
+}
+
+/**
+ * What the gate's check depends on: where Codex and Node really are, and Codex's package as installed (its version
+ * and when it was written). An update of either changes it, and the hook's trust is checked again.
+ */
+async function codexFingerprint(binary: { node: string; codexJs: string }): Promise<string> {
+  const js = await realpath(binary.codexJs).catch(() => binary.codexJs);
+  const node = await realpath(binary.node).catch(() => binary.node);
+  const pkg = join(dirname(dirname(js)), "package.json");
+  const [info, text] = await Promise.all([
+    stat(pkg).catch(() => undefined),
+    readFile(pkg, "utf8").catch(() => ""),
+  ]);
+  const version = /"version"\s*:\s*"([^"]+)"/.exec(text)?.[1] ?? "";
+  return [js, node, version, info?.mtimeMs ?? 0, info?.size ?? 0].join("\u0000");
 }
 
 /**
@@ -169,32 +193,36 @@ export function nativeSpawner(
 /**
  * Every Codex session outside a runner container (MAJHI_RUNNER=sandbox or local, full access or sandboxed) starts
  * through majhi's launcher with its PreToolUse hook (packages/acp/src/runner/codex-gate.ts): codex-acp starts Codex
- * in full access, so the hook is what asks majhi. Built once per server; a failure is tried again by the next
- * session, which does not start until the hook loads.
+ * in full access, so the hook is what asks majhi. Checked again whenever Codex or Node changes (an update while majhi
+ * runs may change how Codex trusts the hook); a failure is tried again by the next session, which does not start
+ * until the hook loads.
  */
 export function codexGate(
   runtime: Pick<RuntimeOptions, "base" | "adapters">,
-  codex: { gate: string; js?: string | undefined },
+  codex: CodexPlaces,
+  prepare: typeof prepareCodexGate = prepareCodexGate,
 ): () => Promise<Record<string, string>> {
-  let gate: Promise<Record<string, string>> | undefined;
-  return () => {
-    gate ??= codexBinary(
+  let cached: { fingerprint: string; gate: Promise<Record<string, string>> } | undefined;
+  return async () => {
+    const binary = await codexBinary(
       runtime.base.PATH,
       runtime.adapters?.codex?.command ?? tools.codex.adapter.command,
-      codex.js,
-    )
-      .then((binary) =>
-        prepareCodexGate({
-          ...binary,
-          launcher: join(codex.gate, "launcher.sh"),
-          hookScript: join(codex.gate, "hook.mjs"),
-        }),
-      )
-      .catch((err: unknown) => {
-        gate = undefined;
-        throw err;
+      codex,
+    );
+    const fingerprint = await codexFingerprint(binary);
+    if (cached?.fingerprint !== fingerprint) {
+      const gate = prepare({
+        ...binary,
+        launcher: join(codex.gate, "launcher.sh"),
+        hookScript: join(codex.gate, "hook.mjs"),
       });
-    return gate;
+      const entry = { fingerprint, gate };
+      cached = entry;
+      gate.catch(() => {
+        if (cached === entry) cached = undefined;
+      });
+    }
+    return cached.gate;
   };
 }
 

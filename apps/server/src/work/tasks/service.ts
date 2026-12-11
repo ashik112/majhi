@@ -3464,7 +3464,14 @@ export class TaskService {
     // (the task cannot start, it has no agent) leaves the card open, so it never says answered for nothing.
     try {
       if (captain !== undefined)
-        await this.tellAgent({ task, agent, text: said, settled: "The captain answered", by: captain });
+        await this.tellAgent({
+          task,
+          agent,
+          text: said,
+          settled: "The captain answered",
+          by: captain,
+          card: true,
+        });
       else
         await this.send({
           task,
@@ -3621,6 +3628,7 @@ export class TaskService {
         text: captain === undefined ? `The owner chose: ${choice}` : `The captain chose: ${choice}`,
         settled: didWords(captain === undefined ? OWNER : CAPTAIN, "answered"),
         by: captain ?? "owner",
+        card: true,
       });
     } catch (err) {
       this.deps.room.post(current.id, item, fields);
@@ -4664,12 +4672,24 @@ export class TaskService {
     settled: string;
     /** Who answered: `owner` (default), the captain's agent id, or `majhi`. */
     by?: string;
+    /**
+     * The answer to a card that already says answered: when the agent cannot get it now (the task waits for the
+     * owner), throw, so the card opens again. A note held for later would be lost with a restart, and the card
+     * would say answered for nothing.
+     */
+    card?: boolean;
   }): Promise<void> {
     const task = this.get(input.task);
     if (task.status === "done") throw new UserError(`Task ${task.id} is done.`, 409);
     if (!task.team.includes(input.agent)) throw new UserError(`@${input.agent} is not on this task.`);
     // Only the owner takes a task with a merge request open back to work. Anyone else leaves a note.
     if (task.status === "mr" && this.lifterOf(input.by ?? "owner") !== "owner") {
+      if (input.card === true) {
+        throw new UserError(
+          `${taskNameOf(task)} has a merge request open: only the owner answers for it now.`,
+          409,
+        );
+      }
       this.note(task.id, mrNotRestarted(task.id, input.agent));
       return;
     }
@@ -4681,11 +4701,11 @@ export class TaskService {
       try {
         await this.start(task.id, by, { wake: false });
       } catch (err) {
-        if (by === "owner" || !(err instanceof UserError)) throw err;
+        if (by === "owner" || input.card === true || !(err instanceof UserError)) throw err;
         this.deps.runs.note(task.id, input.agent, input.text);
         this.note(
           task.id,
-          `${input.settled}. ${taskNameOf(task)} stays paused; @${input.agent} reads the answer when it runs again.`,
+          `${input.settled}. ${taskNameOf(task)} did not start (${err.message}); @${input.agent} reads this when it runs again.`,
         );
         return;
       }

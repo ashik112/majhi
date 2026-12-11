@@ -88,6 +88,8 @@ const EnvSchema = z.object({
    * PATH. The desktop app passes the Codex it carries; tests a fake one.
    */
   MAJHI_CODEX_JS: AbsolutePath.optional(),
+  /** With MAJHI_RUNNER=sandbox or local: the Node that runs Codex and its hook. Default: the first `node` on PATH. */
+  MAJHI_CODEX_NODE: AbsolutePath.optional(),
   MAJHI_RUNNER_IMAGE: z.string().trim().min(1).default("majhi-runner:dev"),
   /** The image of a workspace's browser container (Chromium), started when a run first needs it. */
   MAJHI_BROWSER_IMAGE: z.string().trim().min(1).default("majhi-browser:dev"),
@@ -178,7 +180,7 @@ export interface RunnerEnv {
    * With `sandbox` and `local`: where Codex's launcher and hook are (`gate`), and Codex itself (`js`) when it is
    * not the one beside codex-acp. Every Codex session there starts through them.
    */
-  codex: { gate: string; js?: string };
+  codex: { gate: string; js?: string; node?: string };
   image: string;
   /** The browser container's image. */
   browserImage: string;
@@ -254,6 +256,7 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
       codex: {
         gate: env.MAJHI_CODEX_GATE ?? DEFAULT_CODEX_GATE,
         ...(env.MAJHI_CODEX_JS === undefined ? {} : { js: env.MAJHI_CODEX_JS }),
+        ...(env.MAJHI_CODEX_NODE === undefined ? {} : { node: env.MAJHI_CODEX_NODE }),
       },
       image: env.MAJHI_RUNNER_IMAGE,
       browserImage: env.MAJHI_BROWSER_IMAGE,

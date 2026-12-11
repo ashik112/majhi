@@ -102,15 +102,18 @@ for (const napi of subdirs(onnx)) {
   }
 }
 
-// On Linux the sandbox finds its seccomp helper next to the bundle: server/vendor/seccomp.
-const acp = createRequire(join(repo, "packages", "acp", "package.json"));
-const srt = packageRoot(acp.resolve("@anthropic-ai/sandbox-runtime"));
-cpSync(join(srt, "vendor", "seccomp"), join(out, "server", "vendor", "seccomp"), {
-  recursive: true,
-  filter: (src) => !src.endsWith(".ts"),
-});
+// On Linux the sandbox finds its seccomp helper next to the bundle: server/vendor/seccomp. A Mac needs none, and
+// Linux binaries in a Mac app would only trouble its signing.
+if (process.platform === "linux") {
+  const acp = createRequire(join(repo, "packages", "acp", "package.json"));
+  const srt = packageRoot(acp.resolve("@anthropic-ai/sandbox-runtime"));
+  cpSync(join(srt, "vendor", "seccomp"), join(out, "server", "vendor", "seccomp"), {
+    recursive: true,
+    filter: (src) => !src.endsWith(".ts"),
+  });
+}
 
-// One command per adapter bin, run with whichever `node` PATH finds first.
+// One command per adapter bin, run with the app's own Node: the owner's may be too old for the adapters.
 for (const name of Object.keys(app.bundled)) {
   const root = join(out, "server", "node_modules", name);
   const pkg = readJson(join(root, "package.json"));
@@ -119,7 +122,7 @@ for (const name of Object.keys(app.bundled)) {
     const from = relative(join(out, "bin", "adapters"), join(root, target));
     writeScript(
       join(out, "bin", "adapters", bin),
-      `#!/bin/sh\nd=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\nexec node "$d/${from}" "$@"\n`,
+      `#!/bin/sh\nd=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\nexec "$d/../node/node" "$d/${from}" "$@"\n`,
     );
   }
 }
@@ -180,6 +183,9 @@ writeScript(
     'for e in "$d/../../../../MacOS/majhi" "$d/../../../../majhi"; do',
     '  if [ -x "$e" ]; then ELECTRON_RUN_AS_NODE=1 exec "$e" "$@"; fi',
     "done",
+    "# Run from source (stage/ has no app around it): another Node on PATH, never this one.",
+    "IFS=:",
+    'for p in $PATH; do [ "$p" != "$d" ] && [ -x "$p/node" ] && exec "$p/node" "$@"; done',
     'echo "majhi: cannot find the app to run as node" >&2',
     "exit 127",
     "",

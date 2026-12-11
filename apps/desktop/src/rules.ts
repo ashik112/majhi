@@ -88,6 +88,8 @@ export function serverEnv(input: {
     MAJHI_SANDBOX_READ: input.bundle.read.join(":"),
     MAJHI_CODEX_GATE: input.bundle.codexGate,
     MAJHI_CODEX_JS: input.bundle.codexJs,
+    // The app's own Node runs Codex and its hook: the owner's may be too old.
+    MAJHI_CODEX_NODE: `${input.bundle.node}/node`,
     MAJHI_VERSION: input.version,
     MAJHI_INSTALL: "desktop",
     MAJHI_SECRETS_KEY_FILE: `${input.home}/${SECRETS_KEY}`,
@@ -128,14 +130,21 @@ export function helperEnv(input: {
 /** Markers around the PATH a login shell prints, so whatever its startup files print is ignored. */
 export const PATH_MARK = "__MAJHI_PATH__";
 
-/** The PATH between the markers, or undefined when the shell printed none. */
+/**
+ * The login shell command that prints PATH between the markers: plain commands and `;`, which sh, bash, zsh and
+ * fish all read alike (fish's own `$PATH` is a list, so `printenv` prints the exported one, colon-joined).
+ */
+export const PRINT_PATH = `echo ${PATH_MARK}; printenv PATH; echo ${PATH_MARK}`;
+
+/** The PATH between the markers, or undefined when the shell printed none or not a colon-joined list. */
 export function parseShellPath(output: string): string | undefined {
   const start = output.indexOf(PATH_MARK);
   if (start === -1) return undefined;
   const end = output.indexOf(PATH_MARK, start + PATH_MARK.length);
   if (end === -1) return undefined;
   const path = output.slice(start + PATH_MARK.length, end).trim();
-  return path === "" ? undefined : path;
+  if (path === "" || path.includes("\n") || (path.includes(" ") && !path.includes(":"))) return undefined;
+  return path;
 }
 
 /** The folders tools usually live in, added when the login shell could not be read. */

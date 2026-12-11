@@ -555,7 +555,7 @@ function checkLowDisk(services: Services): Check[] {
     {
       ...base,
       status: "warn",
-      detail: `${free}. It removes: ${plan.lines.join("; ")}. The Docker build cache stays.`,
+      detail: `${free}. It removes: ${plan.lines.join("; ")}.${services.install === "docker" ? " The Docker build cache stays." : ""}`,
       fix: { label: `Free ${sizeText(plan.bytes)}` },
     },
   ];
