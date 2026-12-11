@@ -76,7 +76,7 @@ function request(extra: Partial<SpawnRequest> = {}): SpawnRequest {
 describe("native run policy", () => {
   it("writes only the task folder, the account home and the repo's own parts; config, hooks, other worktrees and other refs stay read-only", () => {
     const git = join(work, "api", ".git");
-    const { allowWrite, denyWrite } = runPolicy(request(), cfg).filesystem;
+    const { allowWrite, denyWrite, allowRead } = runPolicy(request(), cfg).filesystem;
     expect(allowWrite.sort()).toEqual(
       [
         join(work, ".majhi", "ACM-1"),
@@ -88,22 +88,20 @@ describe("native run policy", () => {
         join(git, "refs", "heads", "task"),
       ].sort(),
     );
-    // Denials only where nothing writable is inside: a write denial always wins in sandbox-runtime.
-    expect(denyWrite.sort()).toEqual(
-      [
-        join(git, "config"),
-        join(git, "hooks"),
-        join(git, "refs", "remotes"),
-        join(git, "refs", "tags"),
-      ].sort(),
-    );
-    for (const path of [
-      git,
-      join(git, "worktrees"),
+    // Read-only pieces hold nothing writable: a write denial always wins in sandbox-runtime, and on
+    // Linux a read-only path is bound over what is inside it.
+    const readOnly = [
+      join(git, "config"),
+      join(git, "hooks"),
       join(git, "worktrees", "OTHER"),
-      join(git, "refs", "heads"),
-    ]) {
+      join(git, "refs", "remotes"),
+      join(git, "refs", "tags"),
+    ].sort();
+    expect(denyWrite.sort()).toEqual(readOnly);
+    expect(allowRead.filter((p) => p.startsWith(git)).sort()).toEqual(readOnly);
+    for (const path of [git, join(git, "worktrees"), join(git, "refs"), join(git, "refs", "heads")]) {
       expect(allowWrite).not.toContain(path);
+      expect(allowRead).not.toContain(path);
     }
   });
 
@@ -112,7 +110,6 @@ describe("native run policy", () => {
     expect(denyRead).toEqual(
       expect.arrayContaining([home, join(root, "Clients"), majhiHome, join(root, "keys", "secrets.key")]),
     );
-    expect(allowRead).toContain(join(work, ".majhi", "ACM-1"));
     expect(allowRead).toContain(join(home, ".local", "bin"));
     // Nothing that holds or sits inside majhi's folder, but the run's own account folder.
     for (const path of allowRead) {

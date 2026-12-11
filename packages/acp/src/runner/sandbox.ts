@@ -51,35 +51,35 @@ function unique(paths: string[]): string[] {
 }
 
 /**
- * Which paths a run may write. Docker lets a deeper mount win, so a writable `.git` can hold a read-only
- * `worktrees` that holds the run's own writable entry again. In sandbox-runtime a write denial always wins,
- * so a read-only mount that holds a writable one cannot be denied. Instead, each writable folder that holds
- * such a mount is split into its entries, and that mount's entries are never granted: only the writable
- * mounts inside it are. A file that appears later right inside a split folder is not writable.
+ * Which paths a run may write and which it may only read. Docker lets a deeper mount win, so a writable
+ * `.git` can hold a read-only `worktrees` that holds the run's own writable entry again. sandbox-runtime
+ * does not: a write denial always wins, and on Linux a read-only path is bound over the writable ones inside
+ * it. So no granted path may hold one of the other kind. A mount that holds a mount of the other kind is
+ * split into its entries, each taking the mount's kind unless it is a mount itself, down to where nothing
+ * of the other kind is inside. A file that appears later right inside a split folder is neither.
+ * The same path mounted both ways is read-only.
  */
-function writeRules(mounts: RunMount[], list: (dir: string) => string[]) {
-  const writable = unique(mounts.filter((m) => m.readOnly !== true).map((m) => m.path));
-  const readOnly = unique(mounts.filter((m) => m.readOnly === true).map((m) => m.path));
-  // Read-only mounts with a writable mount inside: they cannot be denied, so they must never be granted.
-  const holding = readOnly.filter((r) => writable.some((w) => strictlyInside(w, r)));
+function fileRules(mounts: RunMount[], list: (dir: string) => string[]) {
+  const writable = new Map<string, boolean>();
+  for (const m of mounts) {
+    const path = resolve(m.path);
+    writable.set(path, (writable.get(path) ?? true) && m.readOnly !== true);
+  }
+  const paths = [...writable.keys()];
   const allowWrite: string[] = [];
-  const grant = (dir: string): void => {
-    if (!holding.some((h) => strictlyInside(h, dir))) {
-      allowWrite.push(dir);
+  const readOnly: string[] = [];
+  const place = (path: string, inherited: boolean): void => {
+    const own = writable.get(path) ?? inherited;
+    if (!paths.some((p) => strictlyInside(p, path) && writable.get(p) !== own)) {
+      (own ? allowWrite : readOnly).push(path);
       return;
     }
-    for (const entry of list(dir)) {
-      const path = join(dir, entry);
-      if (holding.includes(path) || readOnly.includes(path)) continue;
-      grant(path);
-    }
+    for (const entry of list(path)) place(join(path, entry), own);
   };
-  // A writable mount is never inside a read-only one that holds nothing writable: that one would be holding it.
-  for (const w of writable) grant(w);
-  return {
-    allowWrite: unique(allowWrite),
-    denyWrite: readOnly.filter((r) => !holding.includes(r)),
-  };
+  for (const path of paths) {
+    if (!paths.some((p) => strictlyInside(path, p))) place(path, writable.get(path) === true);
+  }
+  return { allowWrite: unique(allowWrite), readOnly: unique(readOnly) };
 }
 
 function listDir(dir: string): string[] {
@@ -112,14 +112,15 @@ export function runPolicy(req: SpawnRequest, cfg: SandboxRunnerConfig): RunPolic
       throw new MountRefused(`A run cannot read ${path}: it holds or is inside majhi's own files.`);
     }
   }
-  const { allowWrite, denyWrite } = writeRules(mounts, cfg.list ?? listDir);
+  const { allowWrite, readOnly } = fileRules(mounts, cfg.list ?? listDir);
   const server = req.isolated === true ? undefined : cfg.server?.();
   return {
     filesystem: {
+      // Writable paths are readable too: sandbox-runtime binds them back over the hidden folders.
       allowWrite,
-      denyWrite,
+      denyWrite: readOnly,
       denyRead: unique([...cfg.hidden, ...secret]),
-      allowRead: unique([...mounts.map((m) => m.path), ...cfg.readable]),
+      allowRead: unique([...readOnly, ...cfg.readable]),
     },
     network: {
       allowedDomains:
