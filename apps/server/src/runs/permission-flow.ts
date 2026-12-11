@@ -18,8 +18,8 @@ import {
   ruleCovers,
   withRule,
 } from "@majhi/shared";
-import { incidentShipsOf, levelOf } from "../captain/levels.ts";
-import { isRootChat } from "../captain/tell.ts";
+import { incidentShipsOf, levelOf } from "../autopilot/captain/levels.ts";
+import { isRootChat } from "../autopilot/captain/tell.ts";
 import type { ConfigService } from "../config/service.ts";
 import { UserError } from "../errors.ts";
 import type { DeferredResult, DeferredResults } from "../integrations/connections/deferred.ts";

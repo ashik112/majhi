@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { MemoryScope, RoomItem } from "@majhi/shared";
-import { decider, Laya } from "../../../decisions/eval/laya.ts";
+import { decider, Laya } from "../../../autopilot/decisions/eval/laya.ts";
 import { chatLines, chatPrompt, parseChatReply } from "../housekeeper.ts";
 import {
   combine,

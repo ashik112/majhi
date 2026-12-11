@@ -1,5 +1,5 @@
 import type { Answer, DecideRequestInput, ProviderId } from "@majhi/shared";
-import type { Decisions } from "../../decisions/api.ts";
+import type { Decisions } from "../../autopilot/decisions/api.ts";
 
 /**
  * Memory escalation (SPEC 5.12 and 5.6). When Laya is not sure about a waiting memory (its verdict, its

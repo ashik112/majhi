@@ -1688,7 +1688,7 @@ On Linux (Debian 12, arm64, with no Docker and no systemd), on `2cf75320`:
 
 ### What works
 
-**The choice** (`packages/shared/src/settings.ts`, `captain.ts`; `apps/server/src/captain/levels.ts`)
+**The choice** (`packages/shared/src/settings.ts`, `captain.ts`; `apps/server/src/autopilot/captain/levels.ts`)
 - One choice per workspace in `autonomy.orgs.<org>.level`: `ask` (Only when I ask), `tidy` (Keeps things tidy), `runs` (Runs it). Defaults: Private `tidy`, every other workspace `ask`. The daily budget is the same entry's `cap`.
 - "More rules" in the same entry: working hours and freeze dates in the workspace's zone (`tz`), the branches it ships to, merge and push, allowed AI providers, and the account that pays for its decisions. All set through `autonomy.configure`, owner only; `null` clears a field. An account of another workspace is refused.
 - Autonomous mode stays the master switch: "Runs it" acts as "Keeps things tidy" unless the mode is on. "Only when I ask" runs nothing, in any mode.
@@ -1825,7 +1825,7 @@ Only the owner can check a real captain account running lanes overnight with rea
 
 ### What works
 
-**Server** (`apps/server/src/autonomy/`)
+**Server** (`apps/server/src/autopilot/autonomy/`)
 - **The mode.** Off, on, paused and stopping, kept in SQLite (migration 112) across restarts. Turning on is refused without a captain. Pause holds autonomous runs at their next turn boundary, and Resume restarts exactly the tasks it held. Stop gracefully lets the current turns finish, stops what would wake again, then turns off. Stop now cancels the captain's turn first, then stops every autonomous run.
 - **The autonomy chat.** A chat task of the captain with the brief `Autonomous mode`, made on the first start and reused. It is not the Cmd J chat. Its sessions start with a short preamble on how to run the desk.
 - **Autonomous tasks.** Tasks the captain creates, splits or starts from that chat, and tasks agents of autonomous tasks create, join for good. `tasks.list` marks them `autonomous`, with the owner's `priority` and `due`.
@@ -2252,7 +2252,7 @@ Branch `task/prv-63-scheduler-and-watch-triggers`, from `main`. Choices: the `do
 ### What works
 
 - Shared: `automation.ts` (specs, actions, run records, overlap, the phrase parser), `schedule-time.ts` (next runs with croner, used by server and UI), `triggers.ts` (eight watch kinds, poll defaults, `describeWatch`). Commands `schedules.*` and `triggers.*` (list, get, runs: read; create, update, pause, resume, runNow: change; delete: destructive), so the captain gets `majhi_schedules_*` and `majhi_triggers_*`.
-- Server, `apps/server/src/automation/`: `ActionRunner` (org checks on save and on every run, overlap, secret refusal, how a run ends), `RunHistory` (`automation_runs`, shared), the scheduler loop (one timer, catch-up runs a missed schedule once), the trigger engine (baseline, settle, cooldown, one firing per change after a restart). Migrations 101 and 102.
+- Server, `apps/server/src/autopilot/automation/`: `ActionRunner` (org checks on save and on every run, overlap, secret refusal, how a run ends), `RunHistory` (`automation_runs`, shared), the scheduler loop (one timer, catch-up runs a missed schedule once), the trigger engine (baseline, settle, cooldown, one firing per change after a restart). Migrations 101 and 102.
 - Actions: start a task from a template, post to a task's room (wakes its lead), run a command as a process of a task.
 - Web: the Automations page (`/automations`, sidebar, `g t`) with Schedules and Triggers tabs, forms with a live next-runs preview and an explicit time zone, row actions and a run history drawer.
 
@@ -2733,7 +2733,7 @@ Done when: a fake agent pushed past 80% context gets compacted with the event sh
 - **Laya on the Mac.** The host helper installs `laya-mlx` in `~/.majhi/laya/venv` and runs a local service that loads the model on the first question and unloads it after 10 idle minutes.
 - **`majhi-decide`** at `/mcp/decide`, with its own tokens and a per-run call limit. `pickModel` for `auto` agents, with a confidence floor, is built behind the run manager interface; wave 2 calls it.
 - **Hub setup** has a Decisions section: install, provider order, an "Ask the decision model" box and recent decisions.
-- **Tests.** `apps/server/src/decisions/*.test.ts` (Laya through a fake helper, the fallback chain, order changes, model picks, the decide tool limit) and `e2e/phase2b-decisions.spec.ts`.
+- **Tests.** `apps/server/src/autopilot/decisions/*.test.ts` (Laya through a fake helper, the fallback chain, order changes, model picks, the decide tool limit) and `e2e/phase2b-decisions.spec.ts`.
 
 ### No manual work outside majhi (built)
 

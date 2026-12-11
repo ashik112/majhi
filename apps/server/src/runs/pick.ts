@@ -12,7 +12,7 @@ import {
   type Tier,
   type TiersPatch,
 } from "@majhi/shared";
-import type { Decisions, TaskRating } from "../decisions/api.ts";
+import type { Decisions, TaskRating } from "../autopilot/decisions/api.ts";
 import { errorMessage } from "../errors.ts";
 import { tierForDifficulty } from "./difficulty.ts";
 import { checkEfforts, type EffortCheck } from "./effort-check.ts";

@@ -25,7 +25,7 @@ import {
   type WatchTestResult,
   type WatchView,
 } from "@majhi/shared";
-import { refuseSecrets, withEvent } from "../../../automation/actions.ts";
+import { refuseSecrets, withEvent } from "../../../autopilot/automation/actions.ts";
 import { errorMessage, UserError } from "../../../errors.ts";
 import { urlProblem } from "../probes.ts";
 import { type IncidentTaskNote, incidentWakeLines, type OpsWatch, type Subject } from "../watch.ts";

@@ -8,7 +8,7 @@ import {
   parseScope,
   projectScope,
 } from "@majhi/shared";
-import type { Decisions } from "../../decisions/api.ts";
+import type { Decisions } from "../../autopilot/decisions/api.ts";
 import { bulletsOf, parseBrief } from "./brief-doc.ts";
 
 /**

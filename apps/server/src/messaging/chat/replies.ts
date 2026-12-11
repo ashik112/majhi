@@ -16,7 +16,7 @@ import {
   type TaskId,
 } from "@majhi/shared";
 import { errorMessage, UserError } from "../../errors.ts";
-import type { OutboundGate, OutboundTransport } from "../../playbooks/outbound.ts";
+import type { OutboundGate, OutboundTransport } from "../../autopilot/playbooks/outbound.ts";
 import type { RoomService } from "../../room/service.ts";
 import type { RoomRow } from "../../store/client.ts";
 import type { Store } from "../../store/index.ts";

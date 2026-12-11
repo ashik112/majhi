@@ -1,5 +1,5 @@
 import type { AgentFrontmatter } from "@majhi/shared";
-import { DECIDE_SERVER_NAME } from "../decisions/service.ts";
+import { DECIDE_SERVER_NAME } from "../autopilot/decisions/service.ts";
 import { ADMIN_TOOL_ID, getsAdminTools } from "../team/admin/access.ts";
 import {
   CONNECTIONS_SERVER_NAME,

@@ -4,7 +4,7 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { type ApiError, type CaptainPlace, COMMAND_META_HEADER, type Health } from "@majhi/shared";
 import { Hono } from "hono";
 import type { Dispatch } from "../commands/dispatch.ts";
-import { type DecideMcpDeps, decideMcpRoutes } from "../decisions/mcp.ts";
+import { type DecideMcpDeps, decideMcpRoutes } from "../autopilot/decisions/mcp.ts";
 import { errorMessage } from "../errors.ts";
 import { connectRoutes } from "../integrations/connect/routes.ts";
 import type { ConnectService } from "../integrations/connect/service.ts";

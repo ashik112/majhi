@@ -4,8 +4,8 @@ import {
   externalKeyText,
   type FindingReportInput,
 } from "@majhi/shared";
-import type { ClientMessageRead } from "../../decisions/uses/client-message.ts";
-import type { FindingsService } from "../../findings/service.ts";
+import type { ClientMessageRead } from "../../autopilot/decisions/uses/client-message.ts";
+import type { FindingsService } from "../../autopilot/findings/service.ts";
 import type { RoomService } from "../../room/service.ts";
 import type { RoomRow } from "../../store/client.ts";
 import type { Store } from "../../store/index.ts";

@@ -10,7 +10,7 @@ import type {
 import { OWNER } from "@majhi/shared";
 import type Database from "better-sqlite3";
 import { errorMessage } from "../../errors.ts";
-import type { FindingsService } from "../../findings/service.ts";
+import type { FindingsService } from "../../autopilot/findings/service.ts";
 import type { ConnectionTester } from "../../integrations/connections/tester.ts";
 import { inQuietHours } from "../../messaging/notify/attention.ts";
 import type { Notifier } from "../../messaging/notify/service.ts";

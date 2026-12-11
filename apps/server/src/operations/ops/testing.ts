@@ -1,8 +1,8 @@
 import { type OwnerDecision, PRIVATE } from "@majhi/shared";
 import type Database from "better-sqlite3";
 import { vi } from "vitest";
-import { FindingsRepo } from "../../findings/repo.ts";
-import { FindingsService } from "../../findings/service.ts";
+import { FindingsRepo } from "../../autopilot/findings/repo.ts";
+import { FindingsService } from "../../autopilot/findings/service.ts";
 import type { Notifier } from "../../messaging/notify/service.ts";
 import { Store } from "../../store/index.ts";
 import type { ConnInfo } from "./anything/checks.ts";

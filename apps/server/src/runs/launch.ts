@@ -20,8 +20,8 @@ import { lockWorktree, type RepairResult, repairWorktree, samePath } from "../co
 import { combineFacts, type ProjectEnvs } from "../code/project-env/service.ts";
 import { resolvePath } from "../config/load.ts";
 import type { ConfigService } from "../config/service.ts";
-import type { Decisions } from "../decisions/api.ts";
-import { DECIDE_SERVER_NAME } from "../decisions/service.ts";
+import type { Decisions } from "../autopilot/decisions/api.ts";
+import { DECIDE_SERVER_NAME } from "../autopilot/decisions/service.ts";
 import { UserError } from "../errors.ts";
 import { isDirectory } from "../fs.ts";
 import {

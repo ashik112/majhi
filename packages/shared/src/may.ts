@@ -23,7 +23,7 @@ export type Job = "reacting" | "backlog";
 export type Act = AuthorityRow | "read";
 
 /**
- * The one typed value `may` reads. `captainPolicyOf` (apps/server/src/captain/policy.ts) builds it from the
+ * The one typed value `may` reads. `captainPolicyOf` (apps/server/src/autopilot/captain/policy.ts) builds it from the
  * settings in one place, so a caller never reads the settings itself and a later change of where the
  * settings live replaces that adapter only.
  */

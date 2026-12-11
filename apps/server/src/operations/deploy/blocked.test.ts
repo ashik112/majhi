@@ -1,10 +1,10 @@
 import type { Task } from "@majhi/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { FULL } from "../../captain/authority-fixtures.ts";
-import { createChores } from "../../captain/chores.ts";
-import type { CaptainPorts, DeployPorts } from "../../captain/ports.ts";
-import { CaptainRepo } from "../../captain/repo.ts";
-import { ChoreRunner, type Workspace } from "../../captain/runner.ts";
+import { FULL } from "../../autopilot/captain/authority-fixtures.ts";
+import { createChores } from "../../autopilot/captain/chores.ts";
+import type { CaptainPorts, DeployPorts } from "../../autopilot/captain/ports.ts";
+import { CaptainRepo } from "../../autopilot/captain/repo.ts";
+import { ChoreRunner, type Workspace } from "../../autopilot/captain/runner.ts";
 import { Store } from "../../store/index.ts";
 import { BLOCKS, type BlockKind } from "./blocked.ts";
 import { waitingDeployDecisions } from "./decisions.ts";

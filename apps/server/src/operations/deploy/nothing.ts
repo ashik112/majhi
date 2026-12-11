@@ -1,5 +1,5 @@
 import { CAPTAIN, didWords, OWNER, PRIVATE, type Task } from "@majhi/shared";
-import type { CaptainRepo } from "../../captain/repo.ts";
+import type { CaptainRepo } from "../../autopilot/captain/repo.ts";
 import { headsOf } from "../../code/ship/heads.ts";
 
 /**

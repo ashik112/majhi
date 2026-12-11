@@ -13,7 +13,7 @@ import {
 /**
  * Watch triggers: a condition majhi checks now and then, and an action it runs when the condition
  * matches. The action, the overlap rule and the run records are the ones schedules use (see
- * `automation.ts`). The engine is in `apps/server/src/automation/triggers`.
+ * `automation.ts`). The engine is in `apps/server/src/autopilot/automation/triggers`.
  */
 
 /** What a watch looks at. Each kind says in `describeWatch` what counts as a match. */

@@ -1,5 +1,5 @@
 import { caseOf } from "@majhi/shared";
-import type { ShipCheck } from "../captain/ports.ts";
+import type { ShipCheck } from "../autopilot/captain/ports.ts";
 import { git, operationInProgress } from "../code/git/git.ts";
 import { mergeConflicts } from "../code/git/merge.ts";
 import { changeBase } from "../code/git/since-start.ts";

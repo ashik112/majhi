@@ -6,7 +6,7 @@ import {
   type ProjectDeployView,
 } from "@majhi/shared";
 import { auditActor, auditDetail } from "../../audit.ts";
-import type { DeployHeld, DeployNext, DeployPorts } from "../../captain/ports.ts";
+import type { DeployHeld, DeployNext, DeployPorts } from "../../autopilot/captain/ports.ts";
 import { git } from "../../code/git/git.ts";
 import type { Fetch } from "../../code/git-connect/http.ts";
 import { remoteUrl } from "../../code/mrs/push.ts";

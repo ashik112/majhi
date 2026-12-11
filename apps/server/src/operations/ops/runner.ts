@@ -1,4 +1,4 @@
-import type { RulesRunner } from "../../playbooks/rules.ts";
+import type { RulesRunner } from "../../autopilot/playbooks/rules.ts";
 import type { OpsWatch } from "./watch.ts";
 
 /**

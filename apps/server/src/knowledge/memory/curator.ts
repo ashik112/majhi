@@ -9,7 +9,7 @@ import {
   type ProviderId,
   parseScope,
 } from "@majhi/shared";
-import type { Decisions } from "../../decisions/api.ts";
+import type { Decisions } from "../../autopilot/decisions/api.ts";
 import { errorMessage } from "../../errors.ts";
 import { escalateReview, unsureQuestions } from "./escalate.ts";
 import type { Candidate } from "./housekeeper.ts";

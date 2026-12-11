@@ -24,8 +24,8 @@ import type {
 import { type CodexHookPayload, type CodexHookVerdict, durationMs } from "@majhi/shared";
 import { type ProjectEnvs, preparingLine } from "../code/project-env/service.ts";
 import type { ConfigService } from "../config/service.ts";
-import type { Decisions } from "../decisions/api.ts";
-import { readDecisionSettings } from "../decisions/settings.ts";
+import type { Decisions } from "../autopilot/decisions/api.ts";
+import { readDecisionSettings } from "../autopilot/decisions/settings.ts";
 import { errorMessage, UserError } from "../errors.ts";
 import type { DeferredResults } from "../integrations/connections/deferred.ts";
 import type { GateWrite } from "../integrations/connections/gate.ts";

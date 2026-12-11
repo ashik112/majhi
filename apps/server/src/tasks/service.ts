@@ -73,7 +73,7 @@ import {
   WORKERS_MAX,
 } from "@majhi/shared";
 import { auditActor, auditDetail, logShip } from "../audit.ts";
-import { accountsOf } from "../autonomy/spend.ts";
+import { accountsOf } from "../autopilot/autonomy/spend.ts";
 import { repoDiff } from "../code/git/diff.ts";
 import { git, localBranchExists, remoteBranchExists, remoteOf, uncommitted } from "../code/git/git.ts";
 import {
@@ -99,7 +99,7 @@ import { orgKeys } from "../code/orgs/keys.ts";
 import type { ProjectInfo, ProjectService } from "../code/projects/service.ts";
 import { connectionScopes } from "../config/sections.ts";
 import type { ConfigService } from "../config/service.ts";
-import type { Decisions } from "../decisions/api.ts";
+import type { Decisions } from "../autopilot/decisions/api.ts";
 import { errorMessage, UserError } from "../errors.ts";
 import type { EventHub } from "../events/hub.ts";
 import { isBelow, isDirectory, writeFileAtomic } from "../fs.ts";

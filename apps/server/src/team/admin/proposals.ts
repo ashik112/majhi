@@ -10,7 +10,7 @@ import {
   HOLD_LABEL,
   SetEnvironmentsInputSchema,
 } from "@majhi/shared";
-import { mergePatch } from "../../autonomy/configure.ts";
+import { mergePatch } from "../../autopilot/autonomy/configure.ts";
 import { environmentsProblem } from "../../operations/deploy/rails.ts";
 
 /**

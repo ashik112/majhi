@@ -1,7 +1,7 @@
 import { PRIVATE } from "@majhi/shared";
 import type { CommandContext, CommandHandlers } from "../../commands/handlers.ts";
 import { UserError } from "../../errors.ts";
-import { type FindingsHandlerDeps, findingActor } from "../../findings/handlers.ts";
+import { type FindingsHandlerDeps, findingActor } from "../../autopilot/findings/handlers.ts";
 import type { ToolInstaller } from "./installer.ts";
 
 type ToolsCommand = "toolbox.list" | "toolbox.install" | "toolbox.remove";

@@ -10,8 +10,8 @@ import {
   shipSteps,
   type Task,
 } from "@majhi/shared";
-import { incidentShipsOf, levelOf, askedSentence as rowSentence } from "../../captain/levels.ts";
-import { captainPolicyOf } from "../../captain/policy.ts";
+import { incidentShipsOf, levelOf, askedSentence as rowSentence } from "../../autopilot/captain/levels.ts";
+import { captainPolicyOf } from "../../autopilot/captain/policy.ts";
 import { changedLinesOfTask } from "./lines.ts";
 
 /**

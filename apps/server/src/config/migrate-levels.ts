@@ -15,7 +15,7 @@ import {
   type SavedRule,
 } from "@majhi/shared";
 import { z } from "zod";
-import { levelOf } from "../captain/levels.ts";
+import { levelOf } from "../autopilot/captain/levels.ts";
 import { shellRisk } from "../runs/shell-risk.ts";
 
 /**

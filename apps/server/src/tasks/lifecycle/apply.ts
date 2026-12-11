@@ -1,5 +1,5 @@
 import { lifecycle, type PausedReason } from "@majhi/shared";
-import { TASK_BUDGET } from "../../autonomy/repo.ts";
+import { TASK_BUDGET } from "../../autopilot/autonomy/repo.ts";
 import type { LifecycleRows, LoadedRow } from "./rows.ts";
 import { DURABLE, type EffectContext, type EffectKind, type OutboxItem } from "./types.ts";
 

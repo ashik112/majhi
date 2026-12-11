@@ -1,6 +1,6 @@
 import type { AccountConfig } from "@majhi/shared";
 import { describe, expect, it } from "vitest";
-import { Lanes } from "../captain/lanes.ts";
+import { Lanes } from "../autopilot/captain/lanes.ts";
 import { type ResolvedAgent, withAccount } from "./launch.ts";
 
 /** The captain's lane on the account its workspace names (5.18): never another workspace's credentials. */

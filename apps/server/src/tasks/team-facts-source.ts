@@ -1,6 +1,6 @@
 import { type AccountModels, type AgentFrontmatter, canWorkIn, resolveTier, type Task } from "@majhi/shared";
 import type { ConfigService } from "../config/service.ts";
-import { readDecisionSettings } from "../decisions/settings.ts";
+import { readDecisionSettings } from "../autopilot/decisions/settings.ts";
 import { modelForTier } from "../runs/model-options.ts";
 import { readPrices } from "../spend/usage/prices.ts";
 import type { Store } from "../store/index.ts";

@@ -5,7 +5,7 @@ Branch `feat/ship-rules`, from main after phase A merged. The approved design is
 ## Read first
 
 - `CLAUDE.md`, `docs/briefs/quality-bar.md`, `docs/design/task-lifecycle.md` (approved; steps G "policy table" and H "authority and capability on CommandDef" are not built yet: do not build them, and do not add anything that H would have to undo; leave command-level authority alone).
-- The code survey of today's merge and push authority: `packages/shared/src/authority.ts` (rows), `apps/server/src/captain/levels.ts` (`authorityOf`, `effectiveAuthority`), `apps/server/src/autonomy/policy.ts` (155-180), `apps/server/src/captain/chores.ts` (ship chore 325-434, openMr 134-182), `apps/server/src/captain/world.ts` (shipCheck 228-244, 411-415), `apps/server/src/autonomy/limits.ts` (146-165), `apps/server/src/code/mrs/policy.ts` and `mrs/service.ts` (org merge policy never/approve/auto-if-green, poller 1654-1665), phase A's task type and trail.
+- The code survey of today's merge and push authority: `packages/shared/src/authority.ts` (rows), `apps/server/src/autopilot/captain/levels.ts` (`authorityOf`, `effectiveAuthority`), `apps/server/src/autopilot/autonomy/policy.ts` (155-180), `apps/server/src/autopilot/captain/chores.ts` (ship chore 325-434, openMr 134-182), `apps/server/src/autopilot/captain/world.ts` (shipCheck 228-244, 411-415), `apps/server/src/autopilot/autonomy/limits.ts` (146-165), `apps/server/src/code/mrs/policy.ts` and `mrs/service.ts` (org merge policy never/approve/auto-if-green, poller 1654-1665), phase A's task type and trail.
 
 ## Rules
 

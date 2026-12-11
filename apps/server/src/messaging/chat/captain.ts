@@ -6,7 +6,7 @@ import type {
   ClientOutcome,
 } from "@majhi/shared";
 import { UserError } from "../../errors.ts";
-import type { FindingsService } from "../../findings/service.ts";
+import type { FindingsService } from "../../autopilot/findings/service.ts";
 import type { RoomService } from "../../room/service.ts";
 import type { RoomRow } from "../../store/client.ts";
 import type { Store } from "../../store/index.ts";

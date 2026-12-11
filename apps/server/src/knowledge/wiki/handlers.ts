@@ -11,7 +11,7 @@ import {
 } from "@majhi/shared";
 import type { CommandContext, CommandHandlers } from "../../commands/handlers.ts";
 import { UserError } from "../../errors.ts";
-import { type FindingsHandlerDeps, findingActor } from "../../findings/handlers.ts";
+import { type FindingsHandlerDeps, findingActor } from "../../autopilot/findings/handlers.ts";
 import { redactText } from "../../team/admin/policy.ts";
 import type { WikiAsk } from "./ask.ts";
 import type { DriftOf } from "./drift.ts";

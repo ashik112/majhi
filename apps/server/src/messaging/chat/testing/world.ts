@@ -7,7 +7,7 @@ import {
   type ReplyFlags,
   type RoomItem,
 } from "@majhi/shared";
-import { OutboundGate } from "../../../playbooks/outbound.ts";
+import { OutboundGate } from "../../../autopilot/playbooks/outbound.ts";
 import { RoomService } from "../../../room/service.ts";
 import { Store } from "../../../store/index.ts";
 import type { ChatConnection, ChatMessage } from "../adapter.ts";

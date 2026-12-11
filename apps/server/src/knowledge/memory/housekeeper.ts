@@ -28,7 +28,7 @@ import {
 } from "@majhi/shared";
 import { z } from "zod";
 import type { ConfigService } from "../../config/service.ts";
-import { ask } from "../../decisions/acp.ts";
+import { ask } from "../../autopilot/decisions/acp.ts";
 import { errorMessage, UserError } from "../../errors.ts";
 import { FILES_SERVER_NAME, type RoomAccess } from "../../rooms/access.ts";
 import { handlerOf, refuseAll } from "../../rooms/session-decision.ts";

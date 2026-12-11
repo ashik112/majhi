@@ -1,5 +1,5 @@
 import type { DecideRequestInput, OptionValue } from "@majhi/shared";
-import type { Decisions } from "../decisions/api.ts";
+import type { Decisions } from "../autopilot/decisions/api.ts";
 
 /**
  * Some efforts change how the agent works, not how hard it thinks: one that hands work to the
