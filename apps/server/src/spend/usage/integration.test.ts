@@ -1,7 +1,7 @@
 import { fakeAdapter } from "@majhi/acp/testing";
 import type { TurnRow, UsageTotals } from "@majhi/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { type BossWorld, bossWorld } from "../testing/boss.ts";
+import { type BossWorld, bossWorld } from "../../testing/boss.ts";
 
 let w: BossWorld;
 afterEach(() => w?.cleanup());

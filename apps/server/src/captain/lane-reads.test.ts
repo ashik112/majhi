@@ -1,8 +1,8 @@
 import { AGENT_BLOCKED_COMMANDS, type CommandName, commands, type Task } from "@majhi/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { toolName } from "../admin/tools.ts";
+import { UsageRepo } from "../spend/usage/repo.ts";
 import { type BossWorld, bossWorld } from "../testing/boss.ts";
-import { UsageRepo } from "../usage/repo.ts";
 
 /**
  * A captain lane reads one workspace only (5.18). Globex is filled with a task, a project, an

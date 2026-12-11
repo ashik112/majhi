@@ -15,7 +15,7 @@ import {
 } from "@majhi/shared";
 import type Database from "better-sqlite3";
 import { errorMessage, UserError } from "../errors.ts";
-import { addDays, localDay } from "../usage/ranges.ts";
+import { addDays, localDay } from "../spend/usage/ranges.ts";
 
 /**
  * The outbound gate (SPEC 5.18, "One gate for every output that leaves the machine"). Whatever would

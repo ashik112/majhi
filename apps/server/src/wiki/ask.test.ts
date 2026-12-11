@@ -8,9 +8,9 @@ import { mergeSettings } from "../config/settings.ts";
 import { openMemoryDb } from "../memory/db.ts";
 import { HashEmbedder } from "../memory/embedder.ts";
 import { Housekeeper } from "../memory/housekeeper.ts";
+import type { UsageRecorder } from "../spend/usage/recorder.ts";
 import { Store } from "../store/index.ts";
 import { fakeRuntime } from "../testing/fakeRuntime.ts";
-import type { UsageRecorder } from "../usage/recorder.ts";
 import { WikiAsk } from "./ask.ts";
 import { WikiIndex } from "./search.ts";
 

@@ -13,8 +13,8 @@ import type { AgentStore } from "../agents/store.ts";
 import type { ConfigService } from "../config/service.ts";
 import { readDecisionSettings } from "../decisions/settings.ts";
 import type { SkillStore } from "../skills/store.ts";
+import { readPrices } from "../spend/usage/prices.ts";
 import type { Store } from "../store/index.ts";
-import { readPrices } from "../usage/prices.ts";
 import {
   type StaffAccount,
   type StaffAgent,

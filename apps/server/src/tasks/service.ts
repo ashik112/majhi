@@ -118,6 +118,7 @@ import type { RoomService } from "../room/service.ts";
 import { attributionOf } from "../runs/attribution.ts";
 import { commitAll, commitBy, DEFAULT_IDENTITY } from "../runs/checkpoint.ts";
 import type { RunManager } from "../runs/manager.ts";
+import type { UsageRepo } from "../spend/usage/repo.ts";
 import type { Store } from "../store/index.ts";
 import type { TerminalManager } from "../terminal/manager.ts";
 import { taskTerminalKey } from "../terminal/task-terminal.ts";
@@ -129,7 +130,6 @@ import {
   takePlanned,
 } from "../uploads/attach.ts";
 import type { UploadStore } from "../uploads/store.ts";
-import type { UsageRepo } from "../usage/repo.ts";
 import { pickDefaultAgent, roleIn } from "./agents.ts";
 import {
   branchName,

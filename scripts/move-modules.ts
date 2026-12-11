@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Moves source folders or files and rewrites every relative import that points at them or out of them.
  *
  *   pnpm exec tsx scripts/move-modules.ts apps/server/src/rooms=apps/server/src/work/rooms [...more]
@@ -9,7 +9,15 @@
  * `git mv`, so history follows them.
  */
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -54,11 +62,59 @@ function walk(dir: string, out: string[]): string[] {
   return out;
 }
 
+/** Files that name source paths as plain text from the repo root: configs, scripts, docs and comments. */
+const TEXT = /\.(ts|tsx|mts|cts|js|mjs|json|sh|md|ya?ml)$|^(Dockerfile|Makefile)$|\.Dockerfile$/;
+const NOT_TEXT = new Set(["pnpm-lock.yaml"]);
+
+/** Repo-relative path prefixes, longest first: `apps/server/src/spend/budgets/` -> `apps/server/src/spend/budgets/`. */
+const prefixes = moves
+  .map((m) => {
+    const dir = statSync(m.from).isDirectory();
+    const from = posix(relative(ROOT, m.from)) + (dir ? "/" : "");
+    const to = posix(relative(ROOT, m.to)) + (dir ? "/" : "");
+    return { from, to };
+  })
+  .sort((a, b) => b.from.length - a.from.length);
+
+function renamePaths(text: string): string {
+  let out = text;
+  for (const p of prefixes) {
+    // Not inside a longer path: `x/apps/server/src/disk/` is someone else's.
+    out = out.replace(
+      new RegExp(`(^|[^\\w/.-])${literal(p.from)}`, "gm"),
+      (_m, lead: string) => `${lead}${p.to}`,
+    );
+  }
+  return out;
+}
+
+function literal(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function walkText(dir: string, out: string[]): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP.has(entry.name) || NOT_TEXT.has(entry.name)) continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walkText(path, out);
+    else if (TEXT.test(entry.name)) out.push(path);
+  }
+  return out;
+}
+
 const files = walk(ROOT, []);
 const rewrites = new Map<string, string>();
 let changed = 0;
-for (const file of files) {
+for (const file of walkText(ROOT, [])) {
   const text = readFileSync(file, "utf8");
+  const next = renamePaths(text);
+  if (next !== text) {
+    rewrites.set(file, next);
+    changed++;
+  }
+}
+for (const file of files) {
+  const text = rewrites.get(file) ?? readFileSync(file, "utf8");
   const here = moved(file);
   const next = text.replace(SPEC, (whole, lead: string, quote: string, spec: string) => {
     const target = resolve(dirname(file), spec);
@@ -71,7 +127,7 @@ for (const file of files) {
     changed++;
     return `${lead}${quote}${rel}${quote}`;
   });
-  if (next !== text) rewrites.set(file, next);
+  if (next !== rewrites.get(file) && next !== text) rewrites.set(file, next);
 }
 
 console.log(`${moves.length} moves, ${rewrites.size} files with ${changed} import changes.`);

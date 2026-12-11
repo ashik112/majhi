@@ -1,7 +1,7 @@
 import { startSession } from "@majhi/acp";
 import { fakeAdapter } from "@majhi/acp/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { taskWorld, type World } from "../testing/world.ts";
+import { taskWorld, type World } from "../../testing/world.ts";
 
 let w: World;
 afterEach(() => w?.cleanup());

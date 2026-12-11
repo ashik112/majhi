@@ -6,7 +6,7 @@ import {
   type OwnerDecision,
   PRIVATE,
 } from "@majhi/shared";
-import { localDay } from "../usage/ranges.ts";
+import { localDay } from "../spend/usage/ranges.ts";
 import type { Overnight } from "./overnight.ts";
 import type { BriefRepo } from "./repo.ts";
 import { briefDue, ownerZone } from "./time.ts";

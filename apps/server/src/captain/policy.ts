@@ -1,5 +1,5 @@
 import type { AutonomyMode, AutonomySettings, CaptainPolicy } from "@majhi/shared";
-import { zoneOr } from "../usage/ranges.ts";
+import { zoneOr } from "../spend/usage/ranges.ts";
 import { authorityOf } from "./levels.ts";
 
 /**

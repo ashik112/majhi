@@ -1,5 +1,5 @@
 import { failingMinutes } from "../chat/failing.ts";
-import { addDays } from "../usage/ranges.ts";
+import { addDays } from "../spend/usage/ranges.ts";
 
 /**
  * The weekly client report (docs/briefs/captain.md): the facts of one workspace's previous Monday to Sunday, all

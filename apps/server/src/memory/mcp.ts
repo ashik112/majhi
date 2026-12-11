@@ -21,7 +21,7 @@ import { z } from "zod";
 import { errorMessage, formatIssues } from "../errors.ts";
 import { MEMORY_SERVER_NAME, type ToolCaller } from "../rooms/access.ts";
 import { estimateText } from "../runs/context.ts";
-import type { UsageEvents } from "../usage/events.ts";
+import type { UsageEvents } from "../spend/usage/events.ts";
 import { WIKI_TOOL_DESCRIPTION, type WikiTools } from "../wiki/tools.ts";
 import { capFacts, factLine, TASK_MEMORY_CHARS } from "./recall.ts";
 import type { MemoryService } from "./service.ts";

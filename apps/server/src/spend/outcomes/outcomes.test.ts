@@ -1,9 +1,9 @@
 import { ALL_ASK, type Authority, type Cadence } from "@majhi/shared";
 import type Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
-import { CaptainRepo } from "../captain/repo.ts";
-import { OutboundGate } from "../playbooks/outbound.ts";
-import { Store } from "../store/index.ts";
+import { CaptainRepo } from "../../captain/repo.ts";
+import { OutboundGate } from "../../playbooks/outbound.ts";
+import { Store } from "../../store/index.ts";
 import { OutcomesService } from "./service.ts";
 
 /**

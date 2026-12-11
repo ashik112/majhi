@@ -30,7 +30,7 @@ import {
   trustDecisionId,
 } from "@majhi/shared";
 import type Database from "better-sqlite3";
-import { UserError } from "../errors.ts";
+import { UserError } from "../../errors.ts";
 import { addDays, dayStart, localDay, weekStart } from "../usage/ranges.ts";
 import { deriveAll, KEEP_AFTER_MS } from "./derive.ts";
 import { shouldMute, shouldPropose, windowOf } from "./ladder.ts";

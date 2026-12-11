@@ -1,5 +1,5 @@
 import { type AutonomyOrg, type CaptainChore, READ_ONLY_CHORES } from "@majhi/shared";
-import { localDay } from "../usage/ranges.ts";
+import { localDay } from "../spend/usage/ranges.ts";
 
 /**
  * The rules that always hold for the captain (SPEC 5.18), never shown as settings, and the caps that

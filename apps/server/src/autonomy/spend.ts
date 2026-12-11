@@ -9,8 +9,8 @@ import type {
   Spend,
   UsageWindow,
 } from "@majhi/shared";
-import { budgetUse } from "../budgets/thresholds.ts";
-import { addDays, dayStart, localDay } from "../usage/ranges.ts";
+import { budgetUse } from "../spend/budgets/thresholds.ts";
+import { addDays, dayStart, localDay } from "../spend/usage/ranges.ts";
 
 /**
  * Today's spend of autonomous mode against its caps, the account floors, and what holds new work

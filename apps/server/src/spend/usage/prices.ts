@@ -8,8 +8,8 @@ import {
   PricesConfigSchema,
 } from "@majhi/shared";
 import { parseDocument } from "yaml";
-import { ConfigConflictError } from "../config/write.ts";
-import { errorCode, formatIssues } from "../errors.ts";
+import { ConfigConflictError } from "../../config/write.ts";
+import { errorCode, formatIssues } from "../../errors.ts";
 
 /** The owner's rows (`prices` in majhi.yaml). Throws ConfigConflictError when they do not parse. */
 export async function readPrices(file: string): Promise<PricesConfig> {

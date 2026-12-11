@@ -129,7 +129,7 @@ const TRACKED: Tracked[] = [
   },
   { label: "AgentRun.paused", file: "apps/server/src/runs/run.ts", name: "paused", within: "AgentRun" },
   { label: "AgentRun.held", file: "apps/server/src/runs/run.ts", name: "held", within: "AgentRun" },
-  { label: "budget alert resumedAt()", file: "apps/server/src/budgets/repo.ts", name: "resumedAt" },
+  { label: "budget alert resumedAt()", file: "apps/server/src/spend/budgets/repo.ts", name: "resumedAt" },
 ];
 
 function nameOf(node: ast.Node): string | undefined {

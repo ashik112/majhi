@@ -1,4 +1,4 @@
-import { addDays, dayStart, localDay, weekStart } from "../usage/ranges.ts";
+import { addDays, dayStart, localDay, weekStart } from "../spend/usage/ranges.ts";
 import { quietWeek, reportFacts, reportTexts } from "./report.ts";
 import type { ReportRepo } from "./report-repo.ts";
 import { briefDue, ownerZone } from "./time.ts";

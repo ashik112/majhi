@@ -9,7 +9,7 @@ import type { RoomAccess } from "../rooms/access.ts";
 import { handlerOf, refuseAll } from "../rooms/session-decision.ts";
 import type { AcpRuntime } from "../runtime.ts";
 import type { SecretStore } from "../secrets/store.ts";
-import type { UsageRecorder } from "../usage/recorder.ts";
+import type { UsageRecorder } from "../spend/usage/recorder.ts";
 import { buildPrompt, parseReply } from "./acpParse.ts";
 import type { DecisionProvider, ProviderOutcome } from "./providers.ts";
 import { trimText } from "./trim.ts";
