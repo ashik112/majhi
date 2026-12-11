@@ -7,6 +7,7 @@ import { MountRefused } from "./docker.ts";
 import {
   allowPublicHost,
   baseConfig,
+  runLine,
   runPolicy,
   type SandboxRunnerConfig,
   sandboxSpawner,
