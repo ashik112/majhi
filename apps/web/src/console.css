@@ -681,9 +681,9 @@
 .cs-card {
   --cc: var(--c-line-control);
   --cc-bg: var(--c-card);
-  margin: 0 12px 10px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  margin: 0 12px 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
   border: 1px solid var(--cc);
   background: var(--cc-bg);
   position: relative;
@@ -727,7 +727,7 @@
   min-width: 0;
 }
 .cs-card-t {
-  font: 600 15px / 21px var(--font-sans);
+  font: 600 14px / 20px var(--font-sans);
   color: var(--c-fg);
   flex: 1;
   min-width: 0;
@@ -745,7 +745,7 @@
   font-feature-settings: "tnum";
 }
 .cs-tag {
-  font: 600 11px / 18px var(--font-sans);
+  font: 600 10px / 16px var(--font-sans);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 0 8px;
@@ -767,7 +767,7 @@
   color: var(--c-blue-soft);
 }
 .cs-card-l {
-  margin-top: 6px;
+  margin-top: 3px;
   font: 13.5px / 20px var(--font-sans);
   color: var(--c-fg-soft);
   display: flex;
@@ -817,7 +817,7 @@
   flex: none;
 }
 .cs-card-acts {
-  margin-top: 10px;
+  margin-top: 6px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
