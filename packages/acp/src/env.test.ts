@@ -21,6 +21,7 @@ describe("buildEnv", () => {
       CLAUDE_CONFIG_DIR: "/h/a",
       ENABLE_CLAUDEAI_MCP_SERVERS: "false",
       CLAUDE_CODE_SKIP_PLUGIN_MCP_SERVERS: "1",
+      CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
       GIT_TERMINAL_PROMPT: "0",
       GCM_INTERACTIVE: "false",
       GIT_CONFIG_COUNT: "2",

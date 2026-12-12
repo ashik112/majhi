@@ -237,7 +237,13 @@ export const claude: ToolDef = {
   mcpOnArgv: true,
   // The owner's claude.ai connectors (Drive, Docs...) and synced plugins' MCP servers would
   // otherwise reach every agent, in every org. majhi attaches the tools an agent may use.
-  runEnv: { ENABLE_CLAUDEAI_MCP_SERVERS: "false", CLAUDE_CODE_SKIP_PLUGIN_MCP_SERVERS: "1" },
+  // Claude Code's own auto-memory keeps notes per working folder, so a task's worktree would remember what no other
+  // task or agent ever sees: majhi's memory (the majhi-memory tools) is the one memory of an agent.
+  runEnv: {
+    ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+    CLAUDE_CODE_SKIP_PLUGIN_MCP_SERVERS: "1",
+    CLAUDE_CODE_DISABLE_AUTO_MEMORY: "1",
+  },
   versionArgs: ["--cli", "--version"],
   authStatusArgs: ["--cli", "auth", "status", "--json"],
   loginArgs: ["--cli", "auth", "login", "--claudeai"],

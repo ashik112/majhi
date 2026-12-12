@@ -147,7 +147,8 @@ export function renderTaskMd(
   else if (task.typing?.type === "incident") lines.push(...incidentLines(), "");
   if (connections.length > 0) lines.push(...connectionLines(connections, task.kind === "ops"), "");
   if (wiki.length > 0) lines.push(...wikiLines(wiki), "");
-  if (task.kind === "chat") lines.push(...rememberLines(), "", ...chatTaskLines(), "");
+  lines.push(...rememberLines(), "");
+  if (task.kind === "chat") lines.push(...chatTaskLines(), "");
   if (task.attachments.length > 0) {
     lines.push("## Attachments", "", ...task.attachments.map(attachmentLine), "");
   }
@@ -250,12 +251,12 @@ function chatTaskLines(): string[] {
   ];
 }
 
-/** What a chat agent does when the owner says to remember something. */
+/** What any agent does when the owner says to remember something, or corrects how it works. */
 function rememberLines(): string[] {
   return [
     "## Remembering",
     "",
-    'When the owner says to remember or note something ("remember this", "note that", "keep in mind"), save it right away with the majhi-memory propose tool: one short fact in plain words, in the narrowest scope that holds (a project, the org, or global only when it is true everywhere). Then say in one line that you saved it. Never save a secret or personal data. majhi also reads quiet chats for lasting facts, which wait for the owner to review.',
+    'When the owner says to remember or note something ("remember this", "note that", "keep in mind"), or corrects how you work in a way that should hold next time ("comment it out, don\'t delete it"), save it right away with the majhi-memory propose tool: one short fact in plain words, in the narrowest scope that holds (a project, the org, or global only when it is true everywhere). Then say in one line that you saved it. majhi\'s memory is the only memory: never write memory or preference files of your own (MEMORY.md, a CLI\'s memory folder), which no other task or agent reads. Never save a secret or personal data. majhi also reads quiet chats for lasting facts, which wait for the owner to review.',
   ];
 }
 
