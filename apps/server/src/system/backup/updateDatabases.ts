@@ -49,11 +49,14 @@ export async function snapshotUpdateDatabases(home: string): Promise<void> {
     await writeFile(manifest, JSON.stringify(SnapshotSchema.parse({ version: 1, present })), { mode: 0o600 });
     await syncFile(manifest);
     await rename(stage, target);
-    const dir = await open(home, "r");
-    try {
-      await dir.sync();
-    } finally {
-      await dir.close();
+    // Windows cannot flush a folder (EPERM); NTFS journals the rename itself.
+    if (process.platform !== "win32") {
+      const dir = await open(home, "r");
+      try {
+        await dir.sync();
+      } finally {
+        await dir.close();
+      }
     }
   } finally {
     await rm(stage, { recursive: true, force: true });
