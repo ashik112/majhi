@@ -1,4 +1,4 @@
-import type { CaptainOrg, TaskSummary } from "@majhi/shared";
+import type { CaptainOrg } from "@majhi/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { History, RotateCcw, SquarePen } from "lucide-react";
 import { useState } from "react";
