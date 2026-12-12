@@ -320,7 +320,8 @@ export const AutonomyAnswerInputSchema = z
 /** `autonomy.guide`: the owner's message from the chat box. `keep` saves it as a standing instruction. */
 export const AutonomyGuideInputSchema = z
   .object({
-    text: z.string().trim().max(2000),
+    /** Room for a pasted client thread. A kept instruction stays short: it goes into every turn. */
+    text: z.string().trim().max(20000),
     /** Upload ids, the same as `room.send`. A kept instruction is its text only. */
     attachments: z.array(z.string()).max(20).default([]),
     keep: z.boolean().default(false),
@@ -330,7 +331,10 @@ export const AutonomyGuideInputSchema = z
     urgent: z.boolean().optional(),
   })
   .refine((v) => v.text !== "" || v.attachments.length > 0, { message: "Write a message or attach a file" })
-  .refine((v) => !v.keep || v.text !== "", { message: "A standing instruction needs text" });
+  .refine((v) => !v.keep || v.text !== "", { message: "A standing instruction needs text" })
+  .refine((v) => !v.keep || v.text.length <= 2000, {
+    message: "A standing instruction is at most 2000 characters",
+  });
 export const AutonomyGuideResultSchema = z.object({
   /** The autonomy chat the message went to. */
   chat: TaskIdSchema,

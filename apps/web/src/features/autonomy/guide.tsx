@@ -155,7 +155,7 @@ export function ChatBox({
         <Textarea
           aria-label="Message to the captain"
           rows={2}
-          maxLength={2000}
+          maxLength={20000}
           value={text}
           placeholder="Ask what it is doing, or tell it what to favour"
           onChange={(e) => setText(e.target.value)}
@@ -172,7 +172,7 @@ export function ChatBox({
             e.preventDefault();
             attachments.add(pasted);
           }}
-          className="min-w-0 flex-1 resize-none font-sans"
+          className="field-sizing-content max-h-[45vh] min-h-14 min-w-0 flex-1 resize-none font-sans"
         />
       </div>
       {secret && (
