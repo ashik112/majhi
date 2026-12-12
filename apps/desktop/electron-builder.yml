@@ -2,6 +2,10 @@
 # from stage/majhi, which `pnpm stage` builds for this machine's system and processor.
 appId: app.majhi.desktop
 productName: majhi
+# The packaged app's name. The workspace package is @majhi/desktop, and the Windows installer names its folder
+# after it (`Programs\@majhidesktop`) without this.
+extraMetadata:
+  name: majhi
 directories:
   output: release
 files:
