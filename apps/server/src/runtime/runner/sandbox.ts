@@ -12,6 +12,7 @@ import {
 import type { PcAccess, ToolId } from "@majhi/shared";
 import { resolvePath } from "../../platform/config/load.ts";
 import type { ConfigService } from "../../platform/config/service.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /**
  * Folders and commands for the native runner (MAJHI_RUNNER=sandbox, docs/briefs/native-runtime.md). A sandboxed
@@ -100,8 +101,11 @@ export interface NativeRunnerInput {
   /** Extra folders to hide and to let back in (MAJHI_SANDBOX_HIDE, MAJHI_SANDBOX_READ). */
   hide: string[];
   read: string[];
-  /** The folder with Codex's launcher and hook (MAJHI_CODEX_GATE): every run may read it, none may write it. */
-  codexGate: string;
+  /**
+   * The folder with Codex's launcher and hook (MAJHI_CODEX_GATE), and those of a Codex and Node set by hand
+   * (MAJHI_CODEX_JS, MAJHI_CODEX_NODE): every run may read them, none may write them.
+   */
+  codexGate: string[];
   /** Where majhi answers on loopback, once it listens. */
   server: () => { host: string; port: number } | undefined;
   /**
@@ -201,9 +205,17 @@ export function codexGate(
   runtime: Pick<RuntimeOptions, "base" | "adapters">,
   codex: CodexPlaces,
   prepare: typeof prepareCodexGate = prepareCodexGate,
+  platform = process.platform,
 ): () => Promise<Record<string, string>> {
   let cached: { fingerprint: string; gate: Promise<Record<string, string>> } | undefined;
   return async () => {
+    // The launcher is a shell script: Windows cannot start it, and Codex without it would not ask majhi.
+    if (platform === "win32") {
+      throw new UserError(
+        "Codex runs only in the runner container on Windows, so its tool calls ask majhi. Set MAJHI_RUNNER=container, or give the agent a Claude account.",
+        409,
+      );
+    }
     const binary = await codexBinary(
       runtime.base.PATH,
       runtime.adapters?.codex?.command ?? tools.codex.adapter.command,
@@ -234,7 +246,7 @@ function sandboxedSpawner(input: NativeRunnerInput): Spawner {
     readable: async () => [
       ...(await toolFolders(agentCommands(input.runtime.adapters), input.runtime.base.PATH)),
       // Codex's launcher and hook. Readable, never writable: no run may change what asks majhi.
-      input.codexGate,
+      ...input.codexGate,
       ...input.read,
     ],
     server: input.server,

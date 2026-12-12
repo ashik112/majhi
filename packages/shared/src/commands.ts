@@ -1972,13 +1972,6 @@ export const commands = {
     input: z.object({ id: IdSchema, model: z.string().trim().min(1), hidden: z.boolean() }),
     output: AccountViewSchema,
   },
-  "accounts.setClients": {
-    risk: "change",
-    summary:
-      "Keep a Private account for client workspaces, or for Private's own work. In the desktop app the two never share an account",
-    input: z.object({ id: IdSchema, clients: z.boolean() }),
-    output: AccountViewSchema,
-  },
   "accounts.models": {
     risk: "read",
     summary: "List the models and effort levels the account offers, read over ACP",

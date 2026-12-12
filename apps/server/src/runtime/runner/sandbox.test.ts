@@ -78,6 +78,7 @@ describe("Codex's hook gate", () => {
         checks++;
         return { CODEX_PATH: "/opt/majhi/codex/launcher.sh" };
       },
+      "linux",
     );
     await gate();
     await gate();
@@ -85,6 +86,21 @@ describe("Codex's hook gate", () => {
     await writeFile(join(pkg, "package.json"), '{"version":"0.172.0"}');
     await gate();
     expect(checks).toBe(2);
+  });
+
+  it("refuses Codex on Windows, where the launcher cannot run", async () => {
+    let checks = 0;
+    const gate = codexGate(
+      { base: { PATH: "" } },
+      { gate: "C:\\majhi\\codex" },
+      async () => {
+        checks++;
+        return {};
+      },
+      "win32",
+    );
+    await expect(gate()).rejects.toThrow(/runner container/);
+    expect(checks).toBe(0);
   });
 });
 

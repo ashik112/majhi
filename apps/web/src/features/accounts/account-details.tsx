@@ -3,7 +3,6 @@ import {
   type AgentEntry,
   currentOrgId,
   type OrgView,
-  PRIVATE,
   type ToolInfo,
   type UsageTotals,
 } from "@majhi/shared";
@@ -21,7 +20,7 @@ import { CostText } from "@/features/usage/cost";
 import { cn } from "@/lib/cn";
 import { describeError } from "@/lib/errors";
 import { badgeLetters, formatAgo, formatTokens, plural } from "@/lib/format";
-import { useAccountModels, useHideModel, useRefreshUsage, useSetAccountClients } from "@/lib/studio-queries";
+import { useAccountModels, useHideModel, useRefreshUsage } from "@/lib/studio-queries";
 import { HealthSteps } from "./health-steps";
 import { authInfo, limitUntilText, orgLabel, statusText } from "./model";
 import { agentsByAccount, usedByGroups, whereLabel } from "./used-by-model";
@@ -268,7 +267,6 @@ export function AccountDetail({
         <p className="text-sm text-fg-faint text-pretty">
           To use another workspace or sign-in, add a new account there and move the agents over.
         </p>
-        {account.org === PRIVATE && <ClientsSwitch account={account} />}
       </DetailSection>
     </DetailPane>
   );
@@ -355,29 +353,6 @@ function Limits({
         </p>
       )}
     </DetailSection>
-  );
-}
-
-/**
- * Keeps a Private account for client workspaces. In the app, sandboxed client agents and Private's full-access agents
- * never share one account's sign-in folder, so the owner signs in once more for the clients.
- */
-function ClientsSwitch({ account }: { account: AccountView }) {
-  const set = useSetAccountClients();
-  return (
-    <div className="flex flex-col gap-1">
-      <Switch
-        label="For client workspaces"
-        checked={account.clients}
-        disabled={set.isPending}
-        onChange={(clients) => set.mutate({ id: account.id, clients })}
-      />
-      <span className="text-sm text-fg-faint text-pretty">
-        In the app, client agents run sandboxed and Private's run with this whole computer, so they never
-        share one sign-in. Keep one account for each.
-      </span>
-      {set.isError && <span className="text-sm text-red">{describeError(set.error)}</span>}
-    </div>
   );
 }
 

@@ -90,25 +90,28 @@ function shellPath(): Promise<string> {
   });
 }
 
-/** Whether majhi already answers on this port (the Docker one, or another copy started by hand). */
-async function majhiAt(port: number): Promise<boolean> {
+/** What answers on a port: majhi (the Docker one, or a copy started by hand), another web server, or nothing yet. */
+async function answerAt(port: number): Promise<"majhi" | "other" | "silent"> {
   try {
     const res = await fetch(`${originOf(port)}/health`, { signal: AbortSignal.timeout(1_500) });
-    return res.ok && isMajhiHealth(await res.json());
+    const body: unknown = await res.json().catch(() => undefined);
+    return res.ok && isMajhiHealth(body) ? "majhi" : "other";
   } catch {
-    return false;
+    return "silent";
   }
 }
 
 /**
  * Whether majhi runs on its usual port. A port that is held but does not answer yet may be a Docker majhi still
- * starting: it gets a while, so the app does not start a second majhi on the same files next to it.
+ * starting: it gets a while, so the app does not start a second majhi on the same files next to it. Another web
+ * server there is not majhi, and the app moves on at once.
  */
 async function majhiRuns(): Promise<boolean> {
-  if (await majhiAt(DEFAULT_PORT)) return true;
-  for (let i = 0; i < HELD_PORT_TRIES && !(await portFree(DEFAULT_PORT)); i++) {
+  for (let i = 0; i <= HELD_PORT_TRIES; i++) {
+    const answer = await answerAt(DEFAULT_PORT);
+    if (answer !== "silent") return answer === "majhi";
+    if (await portFree(DEFAULT_PORT)) return false;
     await new Promise((r) => setTimeout(r, 1_000));
-    if (await majhiAt(DEFAULT_PORT)) return true;
   }
   return false;
 }
@@ -254,14 +257,18 @@ async function startServer(port: number): Promise<void> {
     });
     child.once("exit", (code, signal) => {
       clearTimeout(timer);
+      // A server that timed out may end after the next start began: that one's helper stays.
+      const current = server === child || server === undefined;
       if (server === child) server = undefined;
       if (!stopping) {
         const why = `majhi stopped (${signal ?? `exit ${code}`}).`;
         // Its helper has nothing left to do.
-        void stopChild(helper);
-        // Before it was ready, the start's own error page says so; after, the window says it stopped.
+        if (current) void stopChild(helper);
+        // Before it was ready, the start's own error page says so; after, the window says it stopped, and a
+        // window opened again starts majhi anew rather than loading the stopped one.
         if (ready) {
           log(why);
+          if (current) starting = undefined;
           void showProblem(why);
         } else reject(new Error(why));
       }

@@ -119,6 +119,12 @@ function programName(word: string): string {
   return word.slice(word.lastIndexOf("/") + 1);
 }
 
+/** The Codex CLI by name, its package's script, or the launcher's own variables for them. */
+function startsCodex(word: string): boolean {
+  const name = programName(word);
+  return name === "codex" || name === "codex.js" || word.includes("MAJHI_CODEX_");
+}
+
 /** `NAME=value` before the program, as the shell reads it: a name of letters, digits and `_`, then `=`. */
 function isAssignment(word: string): boolean {
   const eq = word.indexOf("=");
@@ -255,6 +261,9 @@ function classifyCommand(cmd: SimpleCommand, scope: RiskScope, depth: number): R
   const [first, ...args] = words;
   if (first === undefined) return heaviest(kinds);
   const program = programName(first);
+  // Another Codex started from a session's shell runs without majhi's hook, so every call it makes skips the
+  // approvals: as heavy as handing out a key. The words are read unexpanded, so `$MAJHI_CODEX_JS` counts too.
+  if ([first, ...args].some(startsCodex)) kinds.push("secret");
 
   if (WRAPPERS.has(program)) {
     // The wrapped command starts after the wrapper's own options and their values, which differ by program:

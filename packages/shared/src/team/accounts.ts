@@ -269,13 +269,6 @@ export const AccountConfigSchema = z
     key: SecretRefSchema.optional(),
     /** Model ids the owner hid: left out of `auto` picks and fallback tiers. An agent that names one still gets it. */
     hidden_models: z.array(z.string().trim().min(1)).optional(),
-    /**
-     * A Private account kept for sandboxed workspaces (clients). Where majhi runs agents natively (the desktop app),
-     * one account's folder is the home of every session on it, so a sandboxed agent could leave a hook there that a
-     * full-access session then runs: there a sandboxed session only uses an account with this set (or its own
-     * workspace's), and a full-access session never one with it (`homeRefusal`). Only the owner sets it.
-     */
-    clients: z.boolean().optional(),
   })
   .refine((a) => (a.auth === "api-key") === (a.key !== undefined), {
     message: "API-key accounts need `key: secret:<name>`; login accounts must not have one",
@@ -493,8 +486,6 @@ export const AccountViewSchema = z.object({
   home: z.string(),
   /** Models hidden from `auto` picks. */
   hiddenModels: z.array(z.string()).default([]),
-  /** A Private account kept for client (sandboxed) workspaces (`AccountConfig.clients`). */
-  clients: z.boolean().default(false),
   agentCount: z.number().int().nonnegative(),
   status: AccountStatusSchema,
   /** From the last health check, like the signed-in email. */

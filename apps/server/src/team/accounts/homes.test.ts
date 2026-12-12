@@ -2,25 +2,27 @@ import type { AccountConfig } from "@majhi/shared";
 import { describe, expect, it } from "vitest";
 import { homeRefusal } from "./homes.ts";
 
-const own: AccountConfig = { tool: "claude", org: "private", auth: "login" };
-const forClients: AccountConfig = { ...own, clients: true };
-const acmes: AccountConfig = { tool: "codex", org: "acme", auth: "login" };
+const privates: AccountConfig = { tool: "claude", org: "private", auth: "login" };
+const acmes: AccountConfig = { tool: "claude", org: "acme", auth: "login" };
 
-describe("full-access and sandboxed sessions never share an account's folder natively", () => {
-  const check = (account: AccountConfig, session: "full" | "sandboxed", owner: "full" | "sandboxed") =>
-    homeRefusal({ accountId: "claude-x", account, session, owner, workspace: "Acme" });
+describe("natively, no two workspaces with different access, and no two clients, share an account's folder", () => {
+  const check = (
+    account: AccountConfig,
+    org: string,
+    session: "full" | "sandboxed",
+    owner: "full" | "sandboxed",
+  ) => homeRefusal({ accountId: "claude-x", account, org, session, owner, workspace: org });
 
-  it("keeps Private's own sign-in from sandboxed clients, and a clients' sign-in from Private", () => {
-    // A client on the owner's own account could leave a hook that Private's agents run with the whole computer.
-    expect(check(own, "sandboxed", "full")).toMatch(/cannot share/);
-    expect(check(forClients, "full", "full")).toMatch(/kept for client workspaces/);
+  it("keeps a sandboxed client to its own account", () => {
+    // On Private's account a client could leave a hook Private's agents run with the whole computer.
+    expect(check(privates, "acme", "sandboxed", "full")).toMatch(/own Claude account/);
+    expect(check(acmes, "acme", "sandboxed", "sandboxed")).toBeUndefined();
   });
 
-  it("lets each side use its own", () => {
-    expect(check(own, "full", "full")).toBeUndefined();
-    expect(check(forClients, "sandboxed", "full")).toBeUndefined();
-    // A client's own account serves only that client: its access is the client's.
-    expect(check(acmes, "sandboxed", "sandboxed")).toBeUndefined();
-    expect(check(acmes, "full", "full")).toBeUndefined();
+  it("keeps full-access sessions off a sandboxed workspace's account", () => {
+    expect(check(privates, "private", "full", "full")).toBeUndefined();
+    expect(check(privates, "northwind", "full", "full")).toBeUndefined();
+    // Private set to sandboxed: its account is then a sandboxed one.
+    expect(check(privates, "northwind", "full", "sandboxed")).toMatch(/belongs to a sandboxed workspace/);
   });
 });

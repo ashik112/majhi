@@ -510,6 +510,7 @@ async function runtimeAccountOf(
     const refusal = homeRefusal({
       accountId: fm.account,
       account,
+      org,
       session: await deps.sharedHomes(org),
       owner: await deps.sharedHomes(account.org),
       workspace: org === PRIVATE ? "Private" : org,
@@ -539,10 +540,14 @@ async function runtimeAccountOf(
 export async function processLaunch(
   deps: Pick<
     LaunchDeps,
-    "store" | "options" | "secrets" | "majhiHome" | "connectionFiles" | "containerRunner"
+    "store" | "options" | "secrets" | "majhiHome" | "connectionFiles" | "containerRunner" | "sharedHomes"
   > & {
     agents: AgentStore;
     config: ConfigService;
+    /** The captain's lane swaps its account, as for its session (runs/manager.ts): a process uses the same one. */
+    accountFor?:
+      | ((task: string, agent: string) => Promise<{ account?: string; refuse?: string } | undefined>)
+      | undefined;
     /** Gives a process its own `docker` token, like a session's: a test it runs may call `docker`. */
     rooms?: Pick<RoomAccess, "attachDocker" | "revoke"> | undefined;
     projectEnv?: Pick<ProjectEnvs, "facts"> | undefined;
@@ -552,7 +557,14 @@ export async function processLaunch(
 ): Promise<ProcessLaunch> {
   const task = deps.store.tasks.get(taskId);
   if (task === undefined) throw new UserError(`Task ${taskId} does not exist.`);
-  const resolved = await resolveAgent(deps, agentId);
+  const swap = await deps.accountFor?.(taskId, agentId);
+  if (swap?.refuse !== undefined) throw new UserError(swap.refuse, 409);
+  const resolved = withAccount(
+    await resolveAgent(deps, agentId),
+    swap?.account,
+    (await deps.config.sections()).accounts,
+    task.org,
+  );
   const account = await runtimeAccountOf(deps, resolved, task);
   const attribution = await gitAttribution(deps, task, agentId);
   const mounts = [

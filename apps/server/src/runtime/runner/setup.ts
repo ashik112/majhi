@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { dirname } from "node:path";
 import { promisify } from "node:util";
 import { dockerSpawner, type RunnerConfig, type RuntimeOptions, removeStaleRunners } from "@majhi/acp";
 import type { ServerEnv } from "../../env.ts";
@@ -63,7 +64,10 @@ export function runnerSetup(
       runtime: env.runtime,
       hide: r.sandbox.hide,
       read: r.sandbox.read,
-      codexGate: r.codex.gate,
+      codexGate: [
+        r.codex.gate,
+        ...[r.codex.js, r.codex.node].flatMap((p) => (p === undefined ? [] : [dirname(p)])),
+      ],
       ...native,
     });
     return {

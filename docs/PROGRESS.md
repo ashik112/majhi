@@ -3405,7 +3405,17 @@ Tests: only the rules that guard something: which addresses the window may load,
 
 ### Audit round 1, 2026-12-12
 
-- **Shared account folders in the app:** full-access and sandboxed sessions no longer share an account natively (DECISIONS 2026-12-12). A Private account gets "For client workspaces" on its page; `homeRefusal` (team/accounts/homes.ts) refuses the mix with a sentence saying what to add. Test: `homes.test.ts`.
+- **Shared account folders in the app:** a sandboxed workspace runs only on its own accounts, and full-access work never on a sandboxed workspace's (DECISIONS 2026-12-12). `homeRefusal` (team/accounts/homes.ts) refuses anything else with a sentence saying which account to add. Background processes are checked too, on the account the captain's lane swaps in. Test: `homes.test.ts`.
 - **Cards:** a captain's answer the agent cannot get now (task paused by the owner, or with a merge request open) is refused and the card stays open, instead of a note in memory a restart loses (`tellAgent` `card`). An approval whose decision is running is never closed by the stale-card sweep (`inputLost`).
 - **Desktop app:** records the server and helper it started (`~/.majhi/desktop.json`) and ends them on the next launch after a crash; one start at a time; a start timeout ends the server; quit also ends a helper whose server died, and the helper is not restarted without a server; a held but silent 7070 gets 20 s to answer as majhi; PATH is read with `printenv` (fish); log lines are read whole; adapters, Codex and its hook run on the app's own Node; no seccomp helpers in a Mac build; the low-disk line drops Docker in the app.
-- **Server:** drops MAJHI_HOST_TOKEN from its own environment once read. `MAJHI_RUNNER=local` still runs Codex without the hook, as before (no sandbox there at all). Since Codex 0.164 trust may also use `trusted_content_hash`; the check at a server's first Codex session refuses it and says so plainly if the bundled Codex moves and trust breaks.
+- **Server:** drops MAJHI_HOST_TOKEN from its own environment once read.
+
+### Audit round 2, 2026-12-12
+
+- Agents cannot propose `history.undo` or `config.restoreLast`: an undo could put back the owner's access settings behind a card that names only a commit.
+- A shell call that starts another Codex (`codex`, `codex.js`, `$MAJHI_CODEX_*`) is a `secret` risk and asks: that Codex would run without majhi's hook.
+- Native runs keep their temp folders in one parent no run may read (`majhi-runs-*`), so a run sees only its own.
+- On Windows a native Codex session refuses with a sentence (the launcher is a shell script); the container runner still runs Codex.
+- A Codex or Node set by hand (MAJHI_CODEX_JS, MAJHI_CODEX_NODE) is readable in sandboxed runs.
+- Desktop: another web server on 7070 no longer costs a 20 s wait; a timed-out server's exit no longer stops the next server's helper; after majhi stops, opening the window again starts it anew; the from-source node wrapper compares real paths so it never runs itself.
+- Known, low: the decisions stand-in and the memory housekeeper open sessions with no task, sandboxed, on their agent's account whatever its workspace; their write tools are refused, so a client cannot reach them. `MAJHI_RUNNER=local` still runs Codex without the hook, as before (no sandbox there at all). Since Codex 0.164 trust may also use `trusted_content_hash`; the check at a server's first Codex session refuses it and says so plainly if the bundled Codex moves and trust breaks.
