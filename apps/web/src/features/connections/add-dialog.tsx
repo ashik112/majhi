@@ -30,7 +30,7 @@ export function AddDialog({
 }: {
   orgs: readonly OrgView[];
   defaultOrg: string | undefined;
-  /** A service id from a link (`?add=digitalocean`): its card opens at once. */
+  /** A service id or connection kind from a link (`?add=digitalocean`, `?add=ssh`): its card opens at once. */
   service?: string | undefined;
   onClose: () => void;
   /** A connection was made: open it. */
@@ -50,7 +50,10 @@ export function AddDialog({
     if (linked.current || service === undefined || !catalog.isSuccess || cards.length === 0) return;
     linked.current = true;
     const card = cards.find(
-      (c) => c.id === service || [...c.services, ...c.others].some((s) => s.id === service),
+      (c) =>
+        c.id === service ||
+        c.id === `type-${service}` ||
+        [...c.services, ...c.others].some((s) => s.id === service),
     );
     if (card !== undefined) setPicked(card);
     else setQuery(service);
