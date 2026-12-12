@@ -173,7 +173,8 @@ export function withoutTask(header: string | undefined): string | undefined {
   try {
     const meta: unknown = JSON.parse(header);
     if (typeof meta !== "object" || meta === null || Array.isArray(meta)) return header;
-    const { task: _task, ...rest } = meta as Record<string, unknown>;
+    // `approved` is majhi's own mark for a call the owner approved on its card: never taken from a header.
+    const { task: _task, approved: _approved, ...rest } = meta as Record<string, unknown>;
     return JSON.stringify(rest);
   } catch {
     return header;

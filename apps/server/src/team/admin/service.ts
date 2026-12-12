@@ -1274,7 +1274,10 @@ export class AdminService {
       }
       const input = this.inputOf(item);
       if (always !== undefined) await this.saveRule(item, always.change);
-      const done = await this.execute(item.command as CommandName, input, this.metaOf(item));
+      const done = await this.execute(item.command as CommandName, input, {
+        ...this.metaOf(item),
+        approved: true,
+      });
       this.pending.delete(item.id);
       this.ownerCards.delete(item.id);
       this.audit(item, "allow", "owner", done.ok ? undefined : `Failed: ${done.error}`);

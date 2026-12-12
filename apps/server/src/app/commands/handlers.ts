@@ -1203,7 +1203,11 @@ export function createHandlers({
       services.mrs.open(input.id, { into: input.into, targets: input.targets }, await who(ctx)),
     "tasks.refreshMrs": (input) => services.mrs.refresh(input.id),
     "tasks.mergeMrs": (input, ctx) =>
-      services.mrs.merge(input.id, ctx.meta.actor.kind === "agent" ? "poll" : "owner"),
+      // An agent's own call merges only by the ship rule; one the owner approved on its card is the owner's merge.
+      services.mrs.merge(
+        input.id,
+        ctx.meta.actor.kind === "agent" && ctx.meta.approved !== true ? "poll" : "owner",
+      ),
     "tasks.markMerged": (input) => services.mrs.markMerged(input),
     "tasks.changeBranch": (input, ctx) =>
       changeTaskBranch(

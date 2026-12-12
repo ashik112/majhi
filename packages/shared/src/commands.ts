@@ -4474,6 +4474,8 @@ export const CommandMetaSchema = z.object({
    * route drops it from the header, so an owner's call never has one.
    */
   task: z.string().optional(),
+  /** An agent's call the owner approved on its card: it runs as the owner's decision. Set by majhi only. */
+  approved: z.boolean().optional(),
 });
 export type CommandMeta = z.infer<typeof CommandMetaSchema>;
 

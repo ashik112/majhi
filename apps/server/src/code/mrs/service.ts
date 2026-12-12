@@ -1520,8 +1520,11 @@ export class MrService {
   private async finishIfMerged(id: string): Promise<boolean> {
     const task = this.deps.tasks.get(id);
     const withMr = task.repos.filter((r) => r.mr !== undefined);
-    if (task.status !== "mr" || withMr.length === 0 || !withMr.every((r) => r.mr?.state === "merged"))
+    // An open merge request decides, not the status: an owner message sends an mr task back to work, and its
+    // merge requests stay open. While an agent works in the task, the close waits for the next pass.
+    if (task.status === "done" || withMr.length === 0 || !withMr.every((r) => r.mr?.state === "merged"))
       return false;
+    if (this.deps.working(id)) return false;
     await this.complete(task);
     return true;
   }
@@ -1535,8 +1538,7 @@ export class MrService {
    */
   async merge(id: string, trigger: "owner" | "poll"): Promise<MergeMrsResult> {
     const first = this.deps.tasks.get(id);
-    if (first.status !== "mr")
-      throw new UserError(`${id} is ${first.status}. Its merge requests are not open.`, 409);
+    if (!hasOpenMr(first)) throw new UserError(`${id} has no open merge request.`, 409);
     if (trigger === "poll") {
       const may = (await this.deps.captainMerges?.(first)) ?? {
         yes: false as const,
@@ -1659,8 +1661,7 @@ export class MrService {
     force: boolean;
   }): Promise<MarkMergedResult> {
     const task = this.deps.tasks.get(input.id);
-    if (task.status !== "mr")
-      throw new UserError(`${input.id} is ${task.status}. Its merge requests are not open.`, 409);
+    if (!hasOpenMr(task)) throw new UserError(`${input.id} has no open merge request.`, 409);
     const chosen = task.repos.filter(
       (r) => r.mr !== undefined && (input.project === undefined || r.project === input.project),
     );
@@ -1795,12 +1796,16 @@ export class MrService {
 
   /** One pass over the tasks in `mr`: read their MRs, merge those the captain merges, notice merges. */
   async poll(): Promise<void> {
-    for (const id of this.deps.store.tasks.idsWithStatus("mr")) {
+    // Tasks in mr, and those an owner message sent back to work while their merge requests stayed open.
+    const reviewing = this.deps.store.tasks
+      .idsWithStatus("review")
+      .filter((id) => hasOpenMr(this.deps.tasks.get(id)));
+    for (const id of [...this.deps.store.tasks.idsWithStatus("mr"), ...reviewing]) {
       if (this.busy.has(id)) continue;
       try {
         await this.refresh(id);
         const task = this.deps.tasks.get(id);
-        if (task.status === "mr") await this.merge(id, "poll");
+        if (hasOpenMr(task)) await this.merge(id, "poll");
       } catch (err) {
         if (err instanceof CaptainDoesNotMerge) continue;
         this.problem(id, "poll", `Could not check the merge requests (${errorMessage(err)}).`);
@@ -1906,4 +1911,9 @@ function pushFailure(err: unknown, remote: string, branch: string): string {
     return `${remote}/${branch} has commits the local ${branch} does not have, so the push was refused. majhi never force-pushes: bring ${branch} up to date first.`;
   }
   return err instanceof PushProblem ? message : `the push failed: ${message}`;
+}
+
+/** A task not done with at least one merge request still open on its host. */
+function hasOpenMr(task: Task): boolean {
+  return task.status !== "done" && task.repos.some((r) => r.mr?.state === "open");
 }
