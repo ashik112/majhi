@@ -2,13 +2,15 @@ import { type OrgView, type TaskSummary, taskLabel } from "@majhi/shared";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Menu } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agentEntryOptions } from "@/features/chats/new-chat-options";
 import { ProtectionProgress } from "@/features/protection/client-protection";
 import { ComposerAutoFocus } from "@/features/room/auto-focus";
-import { useNewChat } from "@/lib/chat-queries";
+import { useFreshChat, useNewChat } from "@/lib/chat-queries";
 import { useClients } from "@/lib/client-queries";
+import { describeError } from "@/lib/errors";
 import { useAgents, useOrgs } from "@/lib/studio-queries";
 import { ChatChips } from "./chat-chips";
 import { type ChatChip, nameOf, projectOf, type WorkState, workspaceName } from "./model";
@@ -119,12 +121,60 @@ function TaskHeader({
   );
 }
 
-/** The chips that are not conversations: client chats waiting to be linked, and a way to start a chat with an agent. */
-function ChatTools({ selected, onPick }: { selected: string; onPick: (id: string) => void }) {
+/** Start fresh in the open conversation, after a confirmation. The old one stays listed with its history. */
+function FreshButton({ open, onPick }: { open: TaskSummary; onPick: (id: string) => void }) {
+  const fresh = useFreshChat();
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="cs-chip"
+        title="Clear this conversation and start a new one. The old one stays under Chats"
+        onClick={() => setAsking(true)}
+      >
+        Start fresh
+      </button>
+      {asking && (
+        <ConfirmDialog
+          title="Start fresh?"
+          body="This conversation is cleared and a new one starts. The old one is kept under Chats."
+          confirmLabel="Start fresh"
+          busy={fresh.isPending}
+          error={fresh.error ? describeError(fresh.error) : undefined}
+          onConfirm={() =>
+            fresh.mutate(open.id, {
+              onSuccess: (task) => {
+                setAsking(false);
+                onPick(task.id);
+              },
+            })
+          }
+          onCancel={() => {
+            fresh.reset();
+            setAsking(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** The chips that are not conversations: client chats waiting to be linked, Start fresh, and a way to start a chat with an agent. */
+function ChatTools({
+  selected,
+  open,
+  onPick,
+}: {
+  selected: string;
+  open: TaskSummary | undefined;
+  onPick: (id: string) => void;
+}) {
   const clients = useClients().data;
   const entries = useAgents().data;
   const orgs = useOrgs().data;
   const newChat = useNewChat();
+  const conversation = open !== undefined && (open.chat === true || open.lane === true);
   const waiting =
     (clients?.newChats.length ?? 0) +
     (clients?.accounts.filter((a) => a.trouble === "webhook" || a.trouble === "needs-token").length ?? 0);
@@ -142,6 +192,7 @@ function ChatTools({ selected, onPick }: { selected: string; onPick: (id: string
           <span className="cs-unread">{waiting}</span>
         </button>
       )}
+      {conversation && <FreshButton open={open} onPick={onPick} />}
       {agents.length > 0 && (
         <Menu
           label="New chat with an agent"
@@ -200,7 +251,7 @@ export function ChatPane(props: {
         hues={props.hues}
         orgs={props.orgs}
         onPick={props.onPick}
-        tools={<ChatTools selected={props.selected} onPick={props.onPick} />}
+        tools={<ChatTools selected={props.selected} open={open} onPick={props.onPick} />}
       />
       {open !== undefined && open.kind !== "chat" && (
         <TaskHeader task={open} hues={props.hues} orgs={props.orgs} />

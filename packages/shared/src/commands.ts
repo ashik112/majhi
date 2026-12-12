@@ -3712,6 +3712,13 @@ export const commands = {
     input: z.object({ agent: IdSchema }),
     output: TaskSchema,
   },
+  "chats.fresh": {
+    risk: "change",
+    summary:
+      "Start fresh in any conversation: a workspace's captain thread, the owner's captain chat or an agent chat. The old one is closed and archived, still listed with its history, and a new empty one opens. Owner only",
+    input: z.object({ id: IdSchema }),
+    output: TaskSchema,
+  },
   "chats.rename": {
     risk: "change",
     summary: "Rename a chat",

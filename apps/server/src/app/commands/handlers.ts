@@ -17,6 +17,7 @@ import type {
 import {
   CHAT_BRIEF,
   currentRules,
+  isClientRoom,
   isSystemFolder,
   PRIVATE,
   RESTART_COMMAND,
@@ -64,7 +65,7 @@ import { wikiEnabledFrom } from "../../knowledge/wiki/switch.ts";
 import { chatHandlers } from "../../messaging/chat/handlers.ts";
 import { incidentHandlers } from "../../messaging/chat/incident-handlers.ts";
 import { conversationsHandlers } from "../../messaging/conversations/handlers.ts";
-import { inboxHandlers } from "../../messaging/inbox/handlers.ts";
+import { inboxHandlers, ownerOnly } from "../../messaging/inbox/handlers.ts";
 import { noticesHandlers } from "../../messaging/notifications/bell/handlers.ts";
 import { caseHandlers } from "../../operations/cases/handlers.ts";
 import { stepLine } from "../../operations/deploy/blocked.ts";
@@ -1554,6 +1555,23 @@ export function createHandlers({
       return allowances(services);
     },
     "boss.chat": (input) => openBossChat(chatDeps(), input.fresh === true),
+    // Start fresh in whatever conversation is open: a workspace's captain thread, the owner's captain chat or an agent chat.
+    "chats.fresh": async (input, ctx) => {
+      ownerOnly(ctx);
+      const task = services.tasks.get(input.id);
+      if (task.kind !== "chat" || isClientRoom(task)) {
+        throw new UserError("Only a conversation can start fresh. A task keeps its room.", 409);
+      }
+      const org = services.lanes.orgOf(task.id);
+      if (org !== undefined) return services.lanes.replace(org);
+      const boss = (await config.sections()).boss;
+      if (task.team[0] === boss && task.org === undefined) return openBossChat(chatDeps(), true);
+      const agent = task.team[0];
+      if (agent === undefined) throw new UserError("That conversation has no agent.", 409);
+      await services.tasks.close(task.id, { by: "owner", whenUnshipped: "keep" });
+      services.store.conversations.archive(task.id, true);
+      return openChat(chatDeps(), agent);
+    },
     // A new chat with the captain is its New chat: the current one is archived and a clean one starts.
     "chats.create": async (input) =>
       input.agent === (await config.sections()).boss

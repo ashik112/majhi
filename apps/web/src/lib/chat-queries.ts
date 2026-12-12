@@ -15,6 +15,21 @@ export function useNewChat() {
   });
 }
 
+/** Start fresh in any conversation: the old one is archived and a new empty one comes back. */
+export function useFreshChat() {
+  const client = useQueryClient();
+  return useMutation<Task, ApiRequestError, string>({
+    mutationFn: (id) => cmd("chats.fresh", { id }, { reason: "Owner started fresh in a conversation" }),
+    onSuccess: (task) => {
+      client.setQueryData([...queryKeys.tasks, "one", task.id], task);
+      return Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.tasks }),
+        client.invalidateQueries({ queryKey: queryKeys.captain }),
+      ]);
+    },
+  });
+}
+
 export function useRenameChat() {
   const client = useQueryClient();
   return useMutation<Task, ApiRequestError, { id: string; title: string }>({

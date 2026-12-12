@@ -8,6 +8,7 @@ import { cmd } from "@/lib/api";
 import { lastAnsweredAt, useDecisionDetail } from "@/lib/decision-queries";
 import { useFeedLost } from "@/lib/feed-status";
 import { type FoldablePane, togglePane, useLook } from "@/lib/look";
+import { useOrgFilter } from "@/lib/org-filter";
 import { queryKeys } from "@/lib/queries";
 import { useProjects } from "@/lib/task-queries";
 import { useMedia } from "@/lib/use-media";
@@ -163,6 +164,14 @@ export function ConsoleScreen() {
   const selectedTask: TaskSummary | undefined = entry?.task;
   const chips: ChatChip[] = useMemo(() => data.chips(selectedTask), [data, selectedTask]);
   const chatId = chatPick ?? selectedTask?.id ?? "captain";
+  // A workspace change in the top bar opens that workspace's captain: a chat picked before stays only in its chip.
+  const { org: workspace } = useOrgFilter();
+  const lastWorkspace = useRef(workspace);
+  useEffect(() => {
+    if (lastWorkspace.current === workspace) return;
+    lastWorkspace.current = workspace;
+    setChatPick("captain");
+  }, [workspace]);
 
   const openChat = useCallback((id: string) => {
     setChatPick(id);
