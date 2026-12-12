@@ -1,5 +1,5 @@
 import type { ConnectionType, ToolAnnotations } from "@majhi/shared";
-import { cliVerb, firstVerb, KUBECTL_READ_PAIRS, KUBECTL_READS, programReads } from "./read-only.ts";
+import { cliVerb, KUBECTL_READ_PAIRS, KUBECTL_READS, programReads } from "./read-only.ts";
 import { classifyRemoteCommand } from "./remote-command.ts";
 import { parseLine, ShellParseError, type SimpleCommand } from "./shell.ts";
 
