@@ -1145,6 +1145,33 @@ export class DeployService {
    * Starts the record's runs one after the other, and waits for each to end: running to verifying, or to failed.
    * A run that was started and not ended (a restart in between) is followed, not started again.
    */
+  /**
+   * The finished build of the same commit, made by the same build run, in another environment's deploy that went live
+   * (or is being checked): the version it made, the handle to keep, and where this deploy's build run is.
+   */
+  private sharedBuild(
+    record: DeployRecord,
+    input: string,
+  ): { index: number; version: string; handle: RunHandle } | undefined {
+    if (!deployHasCommit(record)) return undefined;
+    const others = this.deps.repo
+      .ofProject(record.project, 50)
+      .filter(
+        (r) =>
+          r.id !== record.id && r.commit === record.commit && (r.state === "live" || r.state === "verifying"),
+      );
+    for (const [index, step] of record.runs.entries()) {
+      if (!isBuild(step)) continue;
+      for (const other of others) {
+        const j = other.runs.findIndex((s) => sameRun(s, step));
+        const handle = j < 0 ? undefined : other.handles[j];
+        const version = handle?.inputs?.[input];
+        if (handle?.ended === true && version !== undefined) return { index, version, handle };
+      }
+    }
+    return undefined;
+  }
+
   private async follow(record: DeployRecord, resumed: boolean): Promise<DeployRecord | undefined> {
     const ctx = await this.contextOf(record);
     if (ctx === undefined) {
@@ -1162,6 +1189,17 @@ export class DeployService {
         : recipe?.pick === undefined
           ? undefined
           : handles.map((h) => h?.inputs?.[recipe.pick?.input ?? ""]).find((v) => v !== undefined);
+    // Another environment already built this commit with the same build run (one image for several targets): its version
+    // is this deploy's too, and the build is not asked for again. A GitLab job that ran is not run again in its pipeline,
+    // so a new version sent to it would never be built.
+    if (built === undefined && recipe?.pick !== undefined && !resumed) {
+      const shared = this.sharedBuild(record, recipe.pick.input);
+      if (shared !== undefined) {
+        built = shared.version;
+        handles[shared.index] = shared.handle;
+        this.deps.repo.annotate(record.id, this.deps.now().toISOString(), { handles });
+      }
+    }
     // Only a deploy that builds the image picks a version: one that reuses the image of an earlier target has it filled in.
     if (built === undefined && recipe?.pick !== undefined && record.runs.some(isBuild) && !resumed) {
       built = (await this.nextVersion(record.project, record.env).catch(() => undefined))?.version;
@@ -1561,6 +1599,27 @@ export class DeployService {
       detail: `${record.commit.slice(0, 7)}, deploy ${record.id}${record.run?.url === undefined ? "" : `, ${record.run.url}`}: ${detail}`,
     });
   }
+}
+
+/**
+ * Whether two runs make the same thing: the same kind on the same remote, the same job, workflow or pipeline, and the
+ * same fixed inputs (a workflow that builds for another registry by an input is another build). Bound inputs differ.
+ */
+function sameRun(a: DeployRunStep, b: DeployRunStep): boolean {
+  const { bind: _a, ...left } = a as DeployRunStep & { bind?: unknown };
+  const { bind: _b, ...right } = b as DeployRunStep & { bind?: unknown };
+  return JSON.stringify(sorted(left)) === JSON.stringify(sorted(right));
+}
+
+/** A value with its object keys in order, so two equal runs print the same. */
+function sorted(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(sorted);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .sort(([x], [y]) => x.localeCompare(y))
+      .map(([k, v]) => [k, sorted(v)]),
+  );
 }
 
 /** The facts a run's `bind`s are filled from when it starts. */

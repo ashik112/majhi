@@ -334,19 +334,29 @@ export function createGitLabProvider(deps: ProviderDeps): DeployProvider {
         if (job === undefined) {
           throw new DeployProblem(`The pipeline ${pipeline} of ${a.slug} has no job named ${step.job}.`);
         }
-        // Played already (a second start of the same step): follow it, never play twice.
-        if (PLAYED.has(job.status)) return jobHandle(job);
-        if (job.status === "manual") {
-          const variables = Object.entries(step.variables ?? {}).map(([key, value]) => ({ key, value }));
-          const played = await api(deps, a, `/projects/${a.id}/jobs/${job.id}/play`, {
+        const variables = Object.entries(step.variables ?? {}).map(([key, value]) => ({ key, value }));
+        // Played already, by a job that takes no variables: following it does the same work.
+        if (PLAYED.has(job.status) && variables.length === 0) return jobHandle(job);
+        const play = async (manual: typeof job) => {
+          const played = await api(deps, a, `/projects/${a.id}/jobs/${manual.id}/play`, {
             ...(variables.length === 0 ? {} : { job_variables_attributes: variables }),
           });
           if (played.status !== 200 && played.status !== 201) {
             throw new DeployProblem(`GitLab did not play ${step.job} (it answered ${played.status}).`);
           }
-          return jobHandle({ ...job, url: str(played.body, "web_url") ?? job.url });
+          return jobHandle({ ...manual, url: str(played.body, "web_url") ?? manual.url });
+        };
+        if (job.status === "manual") return play(job);
+        // Played before with variables this step cannot see (another target's, an earlier attempt's or a rollback's
+        // version): its outcome is not this step's, and GitLab's retry would send those variables again. It is played
+        // again in a fresh pipeline with this step's own.
+        if (variables.length > 0 && step.fresh !== true) {
+          const fresh = await freshPipeline(ctx, step, a, deps);
+          const again = await jobOf(step.job, fresh, a, deps);
+          if (again?.status === "manual") return play(again);
+          if (again !== undefined && PLAYED.has(again.status)) return jobHandle(again);
+          throw new DeployProblem(`The fresh pipeline ${fresh} of ${a.slug} has no job ${step.job} to play.`);
         }
-        // Failed or canceled before: run it again.
         return retryJob(a, job.id, deps);
       }
       const variables = Object.entries(step.variables ?? {}).map(([key, value]) => ({ key, value }));

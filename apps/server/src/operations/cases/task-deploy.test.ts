@@ -132,6 +132,60 @@ describe("a finished task's deploy", () => {
     }
   });
 
+  it("deploys a target whose image another target built from the version that build made, on a click per target", async () => {
+    const r = await plannedWorld();
+    try {
+      const records = r.store.deploys.ofTask("ACM-1");
+      const idOf = (env: string) => records.find((d) => d.env === env)?.id ?? 0;
+      // The Run of the plan card: each planned target by its record, one after the other.
+      for (const env of ["globex", "acme", "initech"]) {
+        await r.service.deploy({ record: idOf(env), retry: true }, "owner");
+        await r.service.idle();
+      }
+      expect(r.store.deploys.ofTask("ACM-1").map((d) => [d.env, d.state, d.version])).toEqual([
+        ["globex", "live", "globex-2.0.4"],
+        ["acme", "live", "1.4.8"],
+        ["initech", "live", "1.4.8"],
+      ]);
+      // The production image is built once; initech gets the version that build made.
+      expect(played(r).filter(([job]) => job === "image:build:production")).toHaveLength(1);
+      expect(played(r).find(([job]) => job === "app:deploy:initech")?.[1]).toMatchObject({
+        VERSION: "1.4.8",
+      });
+    } finally {
+      await r.service.idle();
+      await r.hosts.close();
+      r.store.close();
+    }
+  });
+
+  it("tries a failed target again with the version it should deploy, not the one its failed job was sent", async () => {
+    const r = await plannedWorld();
+    try {
+      const records = r.store.deploys.ofTask("ACM-1");
+      const idOf = (env: string) => records.find((d) => d.env === env)?.id ?? 0;
+      // initech's deploy job fails the first time it is played, and works after.
+      r.hosts.jobOutcomes.set("app:deploy:initech", ["failed"]);
+      for (const env of ["globex", "acme", "initech"]) {
+        await r.service.deploy({ record: idOf(env), retry: true }, "owner");
+        await r.service.idle();
+      }
+      expect(r.store.deploys.get(idOf("initech"))?.state).not.toBe("live");
+      const before = r.hosts.played.length;
+      await r.service.deploy({ record: idOf("initech"), retry: true }, "owner");
+      await r.service.idle();
+      expect(r.store.deploys.get(idOf("initech"))).toMatchObject({ state: "live", version: "1.4.8" });
+      // Played again with this attempt's variables, in a pipeline of its own: a GitLab retry would send the old ones.
+      const again = r.hosts.played.slice(before).find((p) => p.job === "app:deploy:initech");
+      expect(again?.variables).toMatchObject({ TARGET: "initech", VERSION: "1.4.8" });
+      expect(r.hosts.played.filter((p) => p.job === "image:build:production")).toHaveLength(1);
+    } finally {
+      await r.service.idle();
+      await r.hosts.close();
+      r.store.close();
+    }
+  });
+
   it("puts the target that failed back and does not start the next", async () => {
     const r = await plannedWorld();
     try {
