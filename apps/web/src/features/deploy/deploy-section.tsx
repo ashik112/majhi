@@ -13,7 +13,7 @@ import { useToast } from "@/components/ui/toast";
 import { useBoss } from "@/features/boss/boss-context";
 import { useProjectCards } from "@/lib/card-queries";
 import { cn } from "@/lib/cn";
-import { useDeployView, useSetEnvironments } from "@/lib/deploy-queries";
+import { useDeployView, useRestoreEnvironment, useSetEnvironments } from "@/lib/deploy-queries";
 import { useWiki, useWikiUpdate } from "@/lib/wiki-queries";
 import { DEPLOY_PAGE_ID, lastReached, reachedLook, runHost, runsLine } from "./deploy-model";
 import { TaskLink } from "./task-link";
@@ -80,6 +80,11 @@ export function setupDeploysAsk(project: string): string {
   return `Set up deploys for ${project}. Read its Deploys wiki page and its CI files, then add its environments with the branch each deploys from, its check address and, when its CI reads the environment's .env from a GitLab CI/CD variable, that variable's name (envVariable), in the order they go live. Add them as production; I can switch a tier to staging on its row. Tell me what you found in a line or two.`;
 }
 
+/** What the captain is asked when the owner adds a place to deploy: the owner fills in where. */
+export function addEnvironmentAsk(project: string): string {
+  return `Add a new deploy environment to ${project}: <name, server or platform, branch>. If its CI has no job for it yet, write the job in a task for me to review, then add the environment.`;
+}
+
 /** Where the project is deployed: one row per environment with its branch and check address, and what reached it last. */
 export function DeploySection({ project }: { project: ProjectView }) {
   const view = useDeployView(project.id);
@@ -89,7 +94,42 @@ export function DeploySection({ project }: { project: ProjectView }) {
   const [removing, setRemoving] = useState<string>();
   const setTier = useSetEnvironments();
   const remove = useSetEnvironments();
+  const restore = useRestoreEnvironment();
   const toast = useToast();
+  const removedLine = (names: readonly string[]) =>
+    names.length === 0 ? null : (
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-faint">
+        <span>Removed:</span>
+        {names.map((name) => (
+          <span key={name} className="flex items-center gap-1">
+            <span className="font-mono">{name}</span>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={restore.isPending}
+              title={`majhi reads ${name} from the CI files again and may deploy there`}
+              onClick={() =>
+                restore.mutate(
+                  { project: project.id, env: name },
+                  {
+                    onSuccess: (view) =>
+                      toast(
+                        view.environments.some((e) => e.env === name)
+                          ? `Added ${name} back`
+                          : `${name} is no longer removed, but the CI files do not describe it. Ask the captain to set it up.`,
+                      ),
+                    onError: (error) =>
+                      toast(`Could not add ${name} back`, { detail: error.message, tone: "error" }),
+                  },
+                )
+              }
+            >
+              Add back
+            </Button>
+          </span>
+        ))}
+      </div>
+    );
 
   if (view.isPending) {
     return (
@@ -107,7 +147,7 @@ export function DeploySection({ project }: { project: ProjectView }) {
       </DetailSection>
     );
   }
-  const { environments, history } = view.data;
+  const { environments, history, removed } = view.data;
   if (environments.length === 0) {
     return (
       <DetailSection title="Deploys" className="pb-3">
@@ -125,12 +165,30 @@ export function DeploySection({ project }: { project: ProjectView }) {
             Set up deploys
           </Button>
         </div>
+        {removedLine(removed)}
       </DetailSection>
     );
   }
   const now = Date.now();
   return (
-    <DetailSection title="Deploys" className="pb-3" actions={<DeployPageButton project={project} />}>
+    <DetailSection
+      title="Deploys"
+      className="pb-3"
+      actions={
+        <span className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Ask the captain to add a place this project deploys to, or to write the CI for it"
+            onClick={() => boss.show({ org: project.org, draft: addEnvironmentAsk(project.id) })}
+          >
+            <MessageSquare aria-hidden="true" />
+            Add environment
+          </Button>
+          <DeployPageButton project={project} />
+        </span>
+      }
+    >
       <ul aria-label={`Environments of ${project.id}`} className="flex flex-col">
         {environments.map((environment) => {
           const reached = lastReached(history, environment.env);
@@ -241,10 +299,11 @@ export function DeploySection({ project }: { project: ProjectView }) {
           );
         })}
       </ul>
+      {removedLine(removed)}
       {removing !== undefined && (
         <ConfirmDialog
           title={`Remove ${removing}?`}
-          body={`majhi stops deploying ${project.id} to ${removing}: no plan includes it, and it is not added again from the CI files. Its past deploys stay in the history. Ask the captain to set it up again if the server comes back.`}
+          body={`majhi stops deploying ${project.id} to ${removing}: no plan includes it, and it is not added again from the CI files. Its past deploys stay in the history. It is listed under Removed, with Add back for when the server returns.`}
           confirmLabel="Remove"
           busy={remove.isPending}
           error={remove.error ? remove.error.message : undefined}

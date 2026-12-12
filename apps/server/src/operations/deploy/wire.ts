@@ -398,6 +398,7 @@ export function createDeploy(deps: DeployWorldDeps): DeployWorld {
       environments: info.deploy,
       history: service.history(info.id),
       rollingBack: service.rollingBackIds(),
+      removed: info.deployDismissed,
     };
   };
 

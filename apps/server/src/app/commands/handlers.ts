@@ -806,6 +806,13 @@ export function createHandlers({
       return services.mrs.fetchProject(input);
     },
     "projects.deployView": (input) => services.deploy.view(input.project),
+    "projects.restoreEnvironment": async (input, ctx) => {
+      ownerOnly(ctx);
+      await services.projects.restoreEnvironment(input.project, input.env, ctx.command, ctx.meta);
+      // Read the CI now, so the environment is back with its recipe without waiting for the next commit.
+      await services.deploy.discovery.run(input.project);
+      return services.deploy.view(input.project);
+    },
     "projects.setEnvironments": async (input, ctx) => {
       const info = await services.projects.get(input.project);
       await agentReaches(ctx.meta, info.org);

@@ -710,6 +710,8 @@ export const ProjectDeployViewSchema = z.object({
   history: z.array(DeployRecordSchema),
   /** The deploys whose rollback is running now. */
   rollingBack: z.array(z.number().int().positive()).default([]),
+  /** Environments the owner removed: majhi does not deploy there or add them again from the CI until added back. */
+  removed: z.array(EnvNameSchema).default([]),
   /** The ship rule that covers the project's deploys, in words, when the owner set one. */
   rule: z.string().optional(),
 });
@@ -766,6 +768,12 @@ export const DeployHoldInputSchema = z.union([
 export const DeployViewInputSchema = z.object({ project: IdSchema });
 
 /** `projects.setEnvironments`: the whole list of a project's environments. An empty list removes them. */
+/** `projects.restoreEnvironment`: an environment the owner removed is read from the CI again. */
+export const RestoreEnvironmentInputSchema = z.object({
+  project: IdSchema,
+  env: EnvNameSchema,
+});
+
 export const SetEnvironmentsInputSchema = z.object({
   project: IdSchema,
   environments: DeployEnvironmentListSchema,

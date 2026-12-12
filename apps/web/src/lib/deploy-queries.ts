@@ -66,3 +66,17 @@ export function useSetEnvironments() {
     onSuccess: after,
   });
 }
+
+/** Adds back an environment the owner removed: majhi reads it from the CI again. */
+export function useRestoreEnvironment() {
+  const after = useAfterDeploy();
+  return useMutation<
+    CommandOutput<"projects.restoreEnvironment">,
+    ApiRequestError,
+    CommandInput<"projects.restoreEnvironment">
+  >({
+    mutationFn: (input) =>
+      cmd("projects.restoreEnvironment", input, { reason: `Owner added ${input.env} back` }),
+    onSuccess: after,
+  });
+}

@@ -304,6 +304,7 @@ import {
   PlanDeployInputSchema,
   PlanDeployResultSchema,
   ProjectDeployViewSchema,
+  RestoreEnvironmentInputSchema,
   RollbackInputSchema,
   SetEnvironmentsInputSchema,
 } from "./operations/deploy.ts";
@@ -2154,6 +2155,13 @@ export const commands = {
     summary:
       "Set the whole list of a project's deploy environments: name (one / allowed), tier (production or staging), the branch whose push or merge deploys it, and an address that answers 2xx when it is up. The captain may add environments (always production) and set branch and check; a staging tier or removing a production environment is the owner's: your call for it becomes a proposal the owner applies with one click. How the project deploys goes in its wiki, not here. An environment's recipe is read from the project's CI files by majhi: send it back unchanged, never write one",
     input: SetEnvironmentsInputSchema,
+    output: ProjectDeployViewSchema,
+  },
+  "projects.restoreEnvironment": {
+    risk: "change",
+    summary:
+      "Add back an environment the owner removed from a project: majhi reads it from the project's CI files again and may deploy there. The owner only",
+    input: RestoreEnvironmentInputSchema,
     output: ProjectDeployViewSchema,
   },
   "projects.planDeploy": {

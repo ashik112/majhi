@@ -256,6 +256,21 @@ export class ProjectService {
     return toView(await this.get(id));
   }
 
+  /** Takes an environment off the removed list, so the next read of the CI adds it again. */
+  async restoreEnvironment(id: string, env: string, command: string, meta: CommandMeta): Promise<void> {
+    const sections = await this.config.sections();
+    const current = sections.projects[id];
+    if (current === undefined) throw new UserError(`Project "${id}" does not exist.`, 404);
+    const left = (current.deploy_dismissed ?? []).filter((name) => name !== env);
+    if (left.length === (current.deploy_dismissed ?? []).length) return;
+    const project: ProjectConfig = { ...current };
+    if (left.length === 0) delete project.deploy_dismissed;
+    else project.deploy_dismissed = left;
+    await this.config.change({ command, meta, summary: `added ${env} back to where ${id} is deployed` }, () =>
+      writeProject(this.config.file, id, project),
+    );
+  }
+
   async remove(id: string, command: string, meta: CommandMeta): Promise<void> {
     const sections = await this.config.sections();
     if (sections.projects[id] === undefined) throw new UserError(`Project "${id}" does not exist.`, 404);
