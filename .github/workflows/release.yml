@@ -51,104 +51,106 @@ jobs:
             echo "No feat, fix, perf or breaking change since the last release: nothing to release."
           fi
 
-  build:
-    name: build ${{ matrix.image }} (${{ matrix.arch }})
-    needs: version
-    if: needs.version.outputs.version != ''
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    permissions:
-      contents: read
-      packages: write
-    strategy:
-      fail-fast: true
-      matrix:
-        image: [server, runner, browser, testbrowser, laya, laya-cuda]
-        arch: [amd64, arm64]
-        include:
-          - arch: amd64
-            os: ubuntu-24.04
-          - arch: arm64
-            os: ubuntu-24.04-arm
-          - image: server
-            name: majhi-server
-            file: Dockerfile
-            target: runtime-build
-          - image: runner
-            name: majhi-runner
-            file: Dockerfile
-            target: runner-build
-          - image: browser
-            name: majhi-browser
-            file: Dockerfile
-            target: browser-build
-          - image: testbrowser
-            name: majhi-testbrowser
-            file: Dockerfile
-            target: test-browser-build
-          - image: laya
-            name: majhi-laya
-            file: docker/laya.Dockerfile
-            target: laya-build
-          # PyTorch for CUDA 13.0, as `make up` picks for an NVIDIA GPU.
-          - image: laya-cuda
-            name: majhi-laya
-            file: docker/laya.Dockerfile
-            target: laya-build
-            args: |
-              TORCH_INDEX=https://download.pytorch.org/whl/cu130
-              LAYA_DEVICE=cuda
-    steps:
-      - uses: actions/checkout@v7
-
-      # The runner and CUDA images need more room than a fresh runner has free.
-      - name: Free disk space
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push by digest
-        id: build
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: ${{ matrix.file }}
-          target: ${{ matrix.target }}
-          platforms: linux/${{ matrix.arch }}
-          # The commit the server reports as running, as `make up` bakes it in.
-          build-args: |
-            MAJHI_COMMIT=${{ github.sha }}
-            ${{ matrix.args }}
-          # majhi.release: up.sh and the host helper remove other versions' images after an update.
-          labels: |
-            majhi.release=${{ needs.version.outputs.version }}
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.version=${{ needs.version.outputs.version }}
-          outputs: type=image,name=${{ env.REGISTRY }}/${{ matrix.name }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
-
-      - name: Keep the digest
-        run: |
-          mkdir -p "$RUNNER_TEMP/digests"
-          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
-        env:
-          DIGEST: ${{ steps.build.outputs.digest }}
-
-      - uses: actions/upload-artifact@v7
-        with:
-          name: digest-${{ matrix.image }}-${{ matrix.arch }}
-          path: ${{ runner.temp }}/digests/*
-          if-no-files-found: error
-          retention-days: 1
-
+  # macOS and Linux (the Docker images) are off for now: Windows only. Uncomment to bring them back,
+  # with `build` in the release job's needs and its image steps below.
+#   build:
+#     name: build ${{ matrix.image }} (${{ matrix.arch }})
+#     needs: version
+#     if: needs.version.outputs.version != ''
+#     runs-on: ${{ matrix.os }}
+#     timeout-minutes: 120
+#     permissions:
+#       contents: read
+#       packages: write
+#     strategy:
+#       fail-fast: true
+#       matrix:
+#         image: [server, runner, browser, testbrowser, laya, laya-cuda]
+#         arch: [amd64, arm64]
+#         include:
+#           - arch: amd64
+#             os: ubuntu-24.04
+#           - arch: arm64
+#             os: ubuntu-24.04-arm
+#           - image: server
+#             name: majhi-server
+#             file: Dockerfile
+#             target: runtime-build
+#           - image: runner
+#             name: majhi-runner
+#             file: Dockerfile
+#             target: runner-build
+#           - image: browser
+#             name: majhi-browser
+#             file: Dockerfile
+#             target: browser-build
+#           - image: testbrowser
+#             name: majhi-testbrowser
+#             file: Dockerfile
+#             target: test-browser-build
+#           - image: laya
+#             name: majhi-laya
+#             file: docker/laya.Dockerfile
+#             target: laya-build
+#           # PyTorch for CUDA 13.0, as `make up` picks for an NVIDIA GPU.
+#           - image: laya-cuda
+#             name: majhi-laya
+#             file: docker/laya.Dockerfile
+#             target: laya-build
+#             args: |
+#               TORCH_INDEX=https://download.pytorch.org/whl/cu130
+#               LAYA_DEVICE=cuda
+#     steps:
+#       - uses: actions/checkout@v7
+#
+#       # The runner and CUDA images need more room than a fresh runner has free.
+#       - name: Free disk space
+#         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+#
+#       - uses: docker/setup-buildx-action@v4
+#
+#       - uses: docker/login-action@v4
+#         with:
+#           registry: ghcr.io
+#           username: ${{ github.actor }}
+#           password: ${{ secrets.GITHUB_TOKEN }}
+#
+#       - name: Build and push by digest
+#         id: build
+#         uses: docker/build-push-action@v7
+#         with:
+#           context: .
+#           file: ${{ matrix.file }}
+#           target: ${{ matrix.target }}
+#           platforms: linux/${{ matrix.arch }}
+#           # The commit the server reports as running, as `make up` bakes it in.
+#           build-args: |
+#             MAJHI_COMMIT=${{ github.sha }}
+#             ${{ matrix.args }}
+#           # majhi.release: up.sh and the host helper remove other versions' images after an update.
+#           labels: |
+#             majhi.release=${{ needs.version.outputs.version }}
+#             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+#             org.opencontainers.image.revision=${{ github.sha }}
+#             org.opencontainers.image.version=${{ needs.version.outputs.version }}
+#           outputs: type=image,name=${{ env.REGISTRY }}/${{ matrix.name }},push-by-digest=true,name-canonical=true,push=true
+#           cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
+#           cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
+#
+#       - name: Keep the digest
+#         run: |
+#           mkdir -p "$RUNNER_TEMP/digests"
+#           touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+#         env:
+#           DIGEST: ${{ steps.build.outputs.digest }}
+#
+#       - uses: actions/upload-artifact@v7
+#         with:
+#           name: digest-${{ matrix.image }}-${{ matrix.arch }}
+#           path: ${{ runner.temp }}/digests/*
+#           if-no-files-found: error
+#           retention-days: 1
+#
   # The Windows desktop app: one per-user installer, built on Windows so its native modules are Windows builds.
   windows:
     name: build Windows installer
@@ -201,7 +203,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   release:
-    needs: [version, build, windows]
+    needs: [version, windows]
     if: needs.version.outputs.version != ''
     runs-on: ubuntu-24.04
     permissions:
@@ -224,49 +226,55 @@ jobs:
             exit 1
           fi
 
-      # One folder per build: digest-<image>-<arch>/<digest>.
-      - uses: actions/download-artifact@v8
-        with:
-          path: ${{ runner.temp }}/digests
-          pattern: digest-*
-
-      - uses: docker/setup-buildx-action@v4
-
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Joins each image's amd64 and arm64 builds under its version tags. docker-compose.yml asks for
-      # Laya's `<version>` on the CPU (or `<version>-cpu`) and `<version>-cuda` with an NVIDIA GPU.
-      - name: Tag the images
-        working-directory: ${{ runner.temp }}/digests
+#       # One folder per build: digest-<image>-<arch>/<digest>.
+#       - uses: actions/download-artifact@v8
+#         with:
+#           path: ${{ runner.temp }}/digests
+#           pattern: digest-*
+#
+#       - uses: docker/setup-buildx-action@v4
+#
+#       - uses: docker/login-action@v4
+#         with:
+#           registry: ghcr.io
+#           username: ${{ github.actor }}
+#           password: ${{ secrets.GITHUB_TOKEN }}
+#
+#       # Joins each image's amd64 and arm64 builds under its version tags. docker-compose.yml asks for
+#       # Laya's `<version>` on the CPU (or `<version>-cpu`) and `<version>-cuda` with an NVIDIA GPU.
+#       - name: Tag the images
+#         working-directory: ${{ runner.temp }}/digests
+#         run: |
+#           set -eu
+#           publish() {
+#             image=$1 name=$2
+#             shift 2
+#             tags=""
+#             for tag in "$@"; do tags="$tags -t $REGISTRY/$name:$tag"; done
+#             refs=""
+#             for digest in "digest-$image-amd64"/* "digest-$image-arm64"/*; do
+#               refs="$refs $REGISTRY/$name@sha256:$(basename "$digest")"
+#             done
+#             # Tags and refs hold no spaces: split on purpose.
+#             # shellcheck disable=SC2086
+#             docker buildx imagetools create $tags $refs
+#             for tag in "$@"; do docker buildx imagetools inspect "$REGISTRY/$name:$tag" >/dev/null; done
+#           }
+#           publish server majhi-server "$VERSION"
+#           publish runner majhi-runner "$VERSION"
+#           publish browser majhi-browser "$VERSION"
+#           publish testbrowser majhi-testbrowser "$VERSION"
+#           publish laya majhi-laya "$VERSION" "$VERSION-cpu"
+#           publish laya-cuda majhi-laya "$VERSION-cuda"
+#
+#       - name: Package runtime files
+#         run: sh scripts/package-release.sh "$VERSION" "$GITHUB_SHA" "$RUNNER_TEMP/runtime"
+#
+      # Only the version and commit go to the public repository while macOS and Linux are off.
+      - name: Release metadata
         run: |
-          set -eu
-          publish() {
-            image=$1 name=$2
-            shift 2
-            tags=""
-            for tag in "$@"; do tags="$tags -t $REGISTRY/$name:$tag"; done
-            refs=""
-            for digest in "digest-$image-amd64"/* "digest-$image-arm64"/*; do
-              refs="$refs $REGISTRY/$name@sha256:$(basename "$digest")"
-            done
-            # Tags and refs hold no spaces: split on purpose.
-            # shellcheck disable=SC2086
-            docker buildx imagetools create $tags $refs
-            for tag in "$@"; do docker buildx imagetools inspect "$REGISTRY/$name:$tag" >/dev/null; done
-          }
-          publish server majhi-server "$VERSION"
-          publish runner majhi-runner "$VERSION"
-          publish browser majhi-browser "$VERSION"
-          publish testbrowser majhi-testbrowser "$VERSION"
-          publish laya majhi-laya "$VERSION" "$VERSION-cpu"
-          publish laya-cuda majhi-laya "$VERSION-cuda"
-
-      - name: Package runtime files
-        run: sh scripts/package-release.sh "$VERSION" "$GITHUB_SHA" "$RUNNER_TEMP/runtime"
+          mkdir -p "$RUNNER_TEMP/runtime"
+          printf '{"version":"%s","commit":"%s"}\n' "$VERSION" "$GITHUB_SHA" >"$RUNNER_TEMP/runtime/release.json"
 
       # The installer is too big for the distribution repository's git: it goes on this repository's release,
       # and the public workflow copies it from there to its own release.
@@ -310,9 +318,7 @@ jobs:
           for attempt in $(seq 1 60); do
             if gh release view "$VERSION" --repo "$DISTRIBUTION_REPO" \
               --json assets --jq '.assets[].name' >"$RUNNER_TEMP/public-assets" 2>/dev/null &&
-              grep -qx 'majhi-runtime.tar.gz' "$RUNNER_TEMP/public-assets" &&
-              grep -qx 'majhi-runtime.tar.gz.sha256' "$RUNNER_TEMP/public-assets" &&
-              grep -qx 'release.json' "$RUNNER_TEMP/public-assets"; then
+              grep -qx "majhi-setup-${VERSION#v}-x64.exe" "$RUNNER_TEMP/public-assets"; then
               break
             fi
             [ "$attempt" -lt 60 ] || { echo "::error::Public release assets were not published in time"; exit 1; }

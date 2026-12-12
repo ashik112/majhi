@@ -28,7 +28,12 @@ if git rev-parse --quiet --verify "refs/tags/$version" >/dev/null; then
   exit 0
 fi
 mkdir -p runtime .github/workflows
-cp "$assets/majhi-runtime.tar.gz" "$assets/majhi-runtime.tar.gz.sha256" "$assets/release.json" runtime/
+# A release without the macOS and Linux package (Windows only) leaves none behind from an older version.
+rm -f runtime/majhi-runtime.tar.gz runtime/majhi-runtime.tar.gz.sha256
+if [ -f "$assets/majhi-runtime.tar.gz" ]; then
+  cp "$assets/majhi-runtime.tar.gz" "$assets/majhi-runtime.tar.gz.sha256" runtime/
+fi
+cp "$assets/release.json" runtime/
 cp "$repo/install.sh" "$repo/LICENSE" ./
 cp "$repo/distribution/README.md" README.md
 cp "$repo/distribution/release.yml" .github/workflows/release.yml

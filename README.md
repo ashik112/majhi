@@ -34,10 +34,12 @@ No admin rights, WSL or Docker needed. Sign-ins to GitHub and GitLab use `gh` an
 
 ### macOS and Linux
 
+New releases are Windows only for now. The line below installs the last macOS and Linux release (v0.73.1).
+
 Install Docker (OrbStack or Docker Desktop on macOS, Docker Engine on Linux), then run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ashik112/majhi-releases/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ashik112/majhi-releases/main/install.sh | MAJHI_VERSION=v0.73.1 sh
 ```
 
 It checks what is missing, installs majhi into `~/.majhi/app` and opens http://127.0.0.1:7070. Linux also needs systemd and your user in the `docker` group.

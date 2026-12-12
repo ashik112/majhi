@@ -12,10 +12,12 @@ No admin rights, WSL or Docker needed.
 
 ## macOS and Linux
 
+New releases are Windows only for now. The line below installs the last macOS and Linux release (v0.73.1).
+
 Install Docker, then run:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ashik112/majhi-releases/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ashik112/majhi-releases/main/install.sh | MAJHI_VERSION=v0.73.1 sh
 ```
 
 It installs majhi into `~/.majhi/app` and opens it. Updates are one click inside majhi.
