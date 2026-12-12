@@ -45,9 +45,15 @@ func main() {
 func environment() map[string]string {
 	env := map[string]string{}
 	for _, entry := range os.Environ() {
-		if name, value, ok := strings.Cut(entry, "="); ok {
-			env[name] = value
+		name, value, ok := strings.Cut(entry, "=")
+		// Windows lists hidden per-drive entries like `=C:=C:\`, and calls PATH `Path`.
+		if !ok || name == "" {
+			continue
 		}
+		if runtime.GOOS == "windows" && strings.EqualFold(name, "PATH") {
+			name = "PATH"
+		}
+		env[name] = value
 	}
 	return env
 }
@@ -67,7 +73,7 @@ func start() error {
 	_ = os.Unsetenv(config.HostTokenVar)
 	osName := platform.CurrentOS(env)
 	if osName == "" {
-		fmt.Fprintln(os.Stderr, "majhi's host helper runs on macOS, Linux and WSL2.")
+		fmt.Fprintln(os.Stderr, "majhi's host helper runs on macOS, Linux, WSL2 and Windows.")
 		os.Exit(1)
 	}
 	for _, arg := range os.Args[1:] {
@@ -152,6 +158,9 @@ func exists(path string) bool {
 
 // kernelRelease is `uname -r`: Darwin's number tells Laya which macOS this is.
 func kernelRelease(deps sys.Deps) string {
+	if runtime.GOOS == "windows" {
+		return ""
+	}
 	out, err := exec.Command("uname", "-r").Output()
 	if err != nil {
 		return ""

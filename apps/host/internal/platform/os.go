@@ -31,11 +31,13 @@ func IsWSL(release string, env map[string]string) bool {
 	return named
 }
 
-// DetectOS is the helper's OS, or "" where it does not run (Windows itself, the BSDs).
+// DetectOS is the helper's OS, or "" where it does not run (the BSDs).
 func DetectOS(f Facts) string {
 	switch f.GOOS {
 	case "darwin":
 		return protocol.OSMacOS
+	case "windows":
+		return protocol.OSWindows
 	case "linux":
 		if IsWSL(f.Release, f.Env) {
 			return protocol.OSWSL
@@ -89,6 +91,8 @@ func New(os string, deps sys.Deps, notifications, isolated bool) Platform {
 		p = NewMacOS(deps, NewMacNotifier(deps, TerminalNotifier, nil))
 	case protocol.OSWSL:
 		p = NewWSL(deps, WslPaths{})
+	case protocol.OSWindows:
+		p = NewWindows(deps)
 	default:
 		p = NewLinux(deps, nil)
 	}
