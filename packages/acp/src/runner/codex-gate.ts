@@ -2,6 +2,8 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { spawnEnv } from "../command.ts";
+import { killTree } from "../exec.ts";
 
 /**
  * majhi's PreToolUse hook for Codex outside a runner container. In a runner the hook is managed:
@@ -18,8 +20,18 @@ import { join } from "node:path";
  * check runs again whenever it changes (apps/server/src/runtime/runner/sandbox.ts).
  */
 
-/** The hook's key in the session flags layer: its one PreToolUse group and handler. */
+/**
+ * The hook's key in the session flags layer: its one PreToolUse group and handler. Codex builds it as a path, so on
+ * Windows it reads `C:\<session-flags>\config.toml:pre_tool_use:0:0` (Codex 0.174): `isCodexHookKey` takes both,
+ * and the trust goes under the key Codex itself reported.
+ */
 export const CODEX_HOOK_KEY = "/<session-flags>/config.toml:pre_tool_use:0:0";
+const WINDOWS_HOOK_KEY = "C:\\<session-flags>\\config.toml:pre_tool_use:0:0";
+
+/** Whether a hook key is majhi's: the first PreToolUse handler of the session flags, in either path spelling. */
+export function isCodexHookKey(key: string): boolean {
+  return /^(?:[A-Za-z]:)?[\\/]<session-flags>[\\/]config\.toml:pre_tool_use:0:0$/.test(key);
+}
 
 /** Seconds. As in docker/codex/requirements.toml: longer than the hook script's own deadline, which denies first. */
 const HOOK_TIMEOUT_S = 3600;
@@ -33,6 +45,10 @@ unified_exec = true
 [hooks.state.${JSON.stringify(CODEX_HOOK_KEY)}]
 enabled = false
 trusted_hash = "sha256:0"
+
+[hooks.state.${JSON.stringify(WINDOWS_HOOK_KEY)}]
+enabled = false
+trusted_hash = "sha256:0"
 `;
 
 /** A path as one shell word: bare when it is plain, single-quoted otherwise. */
@@ -40,8 +56,23 @@ function shellWord(path: string): string {
   return /^[\w@%+=:,./-]+$/.test(path) ? path : `'${path.replaceAll("'", `'\\''`)}'`;
 }
 
-/** The hook's command line: Node running majhi's hook script, both absolute. */
-export function codexHookCommand(node: string, hookScript: string): string {
+/** A path as one PowerShell word: single-quoted, a quote inside doubled. */
+function powershellWord(path: string): string {
+  return `'${path.replaceAll("'", "''")}'`;
+}
+
+/**
+ * The hook's command line: Node running majhi's hook script, both absolute. Codex runs it with `sh -c` on macOS and
+ * Linux, and with `powershell.exe -NoProfile -Command` on Windows (seen with Codex 0.174), where a quoted path alone
+ * is a string, not a command: `&` runs it. A command that does not parse never runs, and Codex then goes on with the
+ * tool call, so the form must match the shell.
+ */
+export function codexHookCommand(
+  node: string,
+  hookScript: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (platform === "win32") return `& ${powershellWord(node)} ${powershellWord(hookScript)}`;
   return `${shellWord(node)} ${shellWord(hookScript)}`;
 }
 
@@ -50,7 +81,7 @@ export function codexHookCommand(node: string, hookScript: string): string {
  * first ask). `features.hooks` and `features.unified_exec` are pinned as in requirements.toml: without
  * `unified_exec` off, `write_stdin` would type into an open shell with no hook.
  */
-export function codexGateArgs(hookCommand: string, trustedHash?: string): string[] {
+export function codexGateArgs(hookCommand: string, trustedHash?: string, key = CODEX_HOOK_KEY): string[] {
   // A TOML basic string: JSON's escapes are valid TOML.
   const command = JSON.stringify(hookCommand);
   const args = [
@@ -61,7 +92,7 @@ export function codexGateArgs(hookCommand: string, trustedHash?: string): string
   if (trustedHash !== undefined) {
     // One inline table: Codex splits a `-c` key on every dot, even inside quotes. `enabled` wins over the agent's.
     args.push(
-      `hooks.state={${JSON.stringify(CODEX_HOOK_KEY)}={trusted_hash=${JSON.stringify(trustedHash)},enabled=true}}`,
+      `hooks.state={${JSON.stringify(key)}={trusted_hash=${JSON.stringify(trustedHash)},enabled=true}}`,
     );
   }
   for (const arg of args) {
@@ -106,8 +137,10 @@ export async function probeCodex(codex: CodexBinary, args: string[]): Promise<Co
     return await new Promise<CodexProbe>((resolve, reject) => {
       const [file = "", ...prefix] = codex.command;
       const child = spawn(file, [...prefix, "app-server", ...args], {
-        env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: home, CODEX_HOME: home },
+        // Windows programs also need SystemRoot and its kind (spawnEnv); USERPROFILE follows HOME there.
+        env: spawnEnv({ PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: home, CODEX_HOME: home }),
         stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
       });
       let stderr = "";
       let buffer = "";
@@ -120,7 +153,9 @@ export async function probeCodex(codex: CodexBinary, args: string[]): Promise<Co
         if (done) return;
         done = true;
         clearTimeout(timer);
-        child.kill("SIGKILL");
+        // On Windows codex.js starts the native Codex as its child: end the whole tree.
+        if (process.platform === "win32") killTree(child);
+        else child.kill("SIGKILL");
         if (error !== undefined || probe === undefined) reject(error ?? new Error("Codex gave no answer."));
         else resolve(probe);
       }
@@ -179,10 +214,14 @@ export async function probeCodex(codex: CodexBinary, args: string[]): Promise<Co
 
 /** The environment a native Codex session gets so codex-acp starts Codex through the launcher, with the hook. */
 export interface CodexGateInput extends CodexBinary {
-  /** docker/codex/launcher.sh, wherever it is installed. */
+  /** docker/codex/launcher.sh, wherever it is installed; on Windows the host helper. */
   launcher: string;
+  /** What the launcher needs besides the command and the overrides: on Windows, MAJHI_CODEX_LAUNCH=1. */
+  launchEnv?: Record<string, string>;
   /** docker/codex/hook.mjs, wherever it is installed. */
   hookScript: string;
+  /** Where Codex runs, for the hook's command line. */
+  platform?: NodeJS.Platform;
 }
 
 /**
@@ -198,13 +237,13 @@ export async function prepareCodexGate(
     // The launcher reads the command one argument per line.
     throw new Error("Codex's path is empty or holds a line break, so no Codex session starts here.");
   }
-  const command = codexHookCommand(input.node, input.hookScript);
-  const ours = (p: CodexProbe) => p.hooks.find((h) => h.key === CODEX_HOOK_KEY);
+  const command = codexHookCommand(input.node, input.hookScript, input.platform);
+  const ours = (p: CodexProbe) => p.hooks.find((h) => isCodexHookKey(h.key));
   const first = ours(await probe(input, codexGateArgs(command)));
   if (first === undefined || first.currentHash === "") {
     throw new Error("Codex did not load majhi's safety hook, so no Codex session starts here.");
   }
-  const args = codexGateArgs(command, first.currentHash);
+  const args = codexGateArgs(command, first.currentHash, first.key);
   const checked = await probe(input, args);
   const hook = ours(checked);
   if (hook?.trustStatus !== "trusted" || hook.enabled !== true) {
@@ -218,6 +257,7 @@ export async function prepareCodexGate(
     );
   }
   return {
+    ...input.launchEnv,
     CODEX_PATH: input.launcher,
     MAJHI_CODEX_CMD: input.command.join("\n"),
     MAJHI_CODEX_ARGS: args.join("\n"),

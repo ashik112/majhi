@@ -78,7 +78,10 @@ export const ADAPTER_TOOLS: Record<string, "claude" | "codex"> = {
  * running each adapter's JS (ELECTRON_RUN_AS_NODE is in every run's environment). Windows cannot start the sh
  * commands macOS and Linux use, and Node cannot start a `.cmd` without a shell.
  */
-export function adapterCommands(execPath: string, entries: Readonly<Record<string, string>>): Record<string, string> {
+export function adapterCommands(
+  execPath: string,
+  entries: Readonly<Record<string, string>>,
+): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [bin, js] of Object.entries(entries)) {
     const tool = ADAPTER_TOOLS[bin];
@@ -176,9 +179,11 @@ export function serverEnv(input: {
     MAJHI_SANDBOX_READ: input.bundle.read.join(rules.delimiter),
     // No MAJHI_CODEX_JS: the app ships no Codex, the server finds the one the owner installed.
     MAJHI_CODEX_GATE: input.bundle.codexGate,
-    // The app's own Node runs Codex and its hook: the owner's may be too old. Windows has no gate for Codex yet,
-    // and the server refuses a native Codex session there.
-    ...(input.platform === "win32" ? {} : { MAJHI_CODEX_NODE: `${input.bundle.node}/node` }),
+    // The app's own Node runs Codex and its hook: the owner's may be too old. On Windows the host helper is Codex's
+    // launcher (launcher.sh is a shell script), and Codex runs with the Node it was installed with.
+    ...(input.platform === "win32"
+      ? { MAJHI_CODEX_LAUNCHER: input.bundle.helper }
+      : { MAJHI_CODEX_NODE: `${input.bundle.node}/node` }),
     ...(rules.adaptersAsJson ? adapterCommands(input.execPath, input.bundle.adapterEntries ?? {}) : {}),
     ...(rules.stopByStdin ? { MAJHI_STDIN_STOP: "on" } : {}),
     MAJHI_VERSION: input.version,
@@ -194,7 +199,10 @@ export function serverEnv(input: {
  * The app's environment without Electron's or majhi's own settings, which the app sets itself. On Windows, where
  * names are case-blind, PATH is dropped in any spelling (`Path`), so the one the app sets is the only one.
  */
-function ownEnv(base: Readonly<Record<string, string | undefined>>, platform: Platform): Record<string, string> {
+function ownEnv(
+  base: Readonly<Record<string, string | undefined>>,
+  platform: Platform,
+): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(base)) {
     if (value === undefined || key.startsWith("ELECTRON_") || key.startsWith("MAJHI_")) continue;

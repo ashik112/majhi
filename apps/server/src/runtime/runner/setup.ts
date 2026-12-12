@@ -85,7 +85,7 @@ export function runnerSetup(
       ...native,
     });
     return {
-      sessionOptions: { ...env.runtime, spawner, clis, codexGate: codexGate(clis, r.codex.gate) },
+      sessionOptions: { ...env.runtime, spawner, clis, codexGate: codexGate(clis, r.codex) },
       runner: undefined,
     };
   }
@@ -93,7 +93,7 @@ export function runnerSetup(
   if (clis !== undefined) {
     // The same options object as before, not a copy: what changes on it later (tests swap adapters) still counts.
     env.runtime.clis = clis;
-    env.runtime.codexGate = codexGate(clis, r.codex.gate);
+    env.runtime.codexGate = codexGate(clis, r.codex);
     return { sessionOptions: env.runtime, runner: undefined };
   }
   const network = new RunnerNetwork(r.network, inspect ?? dockerInspect(r.docker, r.cliEnv));

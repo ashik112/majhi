@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"majhi/host/internal/app"
+	"majhi/host/internal/codexlaunch"
 	"majhi/host/internal/config"
 	"majhi/host/internal/hostlog"
 	"majhi/host/internal/platform"
@@ -33,6 +34,10 @@ import (
 var version = "0.0.0"
 
 func main() {
+	// Started as Codex's launcher (Windows, where launcher.sh cannot run): that job only, before anything else.
+	if os.Getenv(codexlaunch.Enabled) == "1" {
+		os.Exit(codexlaunch.Main(os.Args[1:]))
+	}
 	config.DefaultVersion = version
 	if err := start(); err != nil {
 		// Goes to stderr, which the login service (the LaunchAgent on macOS, the systemd user unit on

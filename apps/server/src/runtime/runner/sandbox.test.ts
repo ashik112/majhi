@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Spawner, SpawnRequest } from "@majhi/acp";
+import type { prepareCodexGate, Spawner, SpawnRequest } from "@majhi/acp";
 import { PRIVATE, pcAccess } from "@majhi/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
@@ -116,9 +116,9 @@ describe("Codex's hook gate", () => {
     );
   });
 
-  it("refuses Codex on Windows, where the launcher cannot run", async () => {
+  it("on Windows launches Codex through the host helper, and starts none without it", async () => {
     let checks = 0;
-    const gate = codexGate(
+    const missing = codexGate(
       { codex: async () => undefined },
       "C:\\majhi\\codex",
       async () => {
@@ -127,8 +127,27 @@ describe("Codex's hook gate", () => {
       },
       "win32",
     );
-    await expect(gate()).rejects.toThrow(/runner container/);
+    await expect(missing()).rejects.toThrow(/launcher is missing/);
     expect(checks).toBe(0);
+
+    const codex = join(root, "codex.exe");
+    await writeFile(codex, "v1");
+    const seen: Parameters<typeof prepareCodexGate>[0][] = [];
+    const gate = codexGate(
+      { codex: async () => ({ command: [codex], node: "C:\\node\\node.exe", path: codex }) },
+      { gate: "C:\\majhi\\codex", launcher: "C:\\majhi\\majhi-host.exe" },
+      async (input) => {
+        seen.push(input);
+        return {};
+      },
+      "win32",
+    );
+    await gate();
+    expect(seen[0]).toMatchObject({
+      launcher: "C:\\majhi\\majhi-host.exe",
+      launchEnv: { MAJHI_CODEX_LAUNCH: "1" },
+      platform: "win32",
+    });
   });
 });
 

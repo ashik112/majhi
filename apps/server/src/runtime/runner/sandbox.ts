@@ -163,17 +163,21 @@ export function nativeSpawner(
  */
 export function codexGate(
   clis: Pick<AgentClis, "codex">,
-  /** The folder with Codex's launcher and hook (MAJHI_CODEX_GATE). */
-  gateDir: string,
+  /**
+   * The folder with Codex's launcher and hook (MAJHI_CODEX_GATE), or that and, on Windows, the host helper that is
+   * Codex's launcher there (MAJHI_CODEX_LAUNCHER).
+   */
+  places: string | { gate: string; launcher?: string | undefined },
   prepare: typeof prepareCodexGate = prepareCodexGate,
   platform = process.platform,
 ): () => Promise<Record<string, string>> {
+  const { gate: gateDir, launcher: helper } = typeof places === "string" ? { gate: places } : places;
   let cached: { fingerprint: string; gate: Promise<Record<string, string>> } | undefined;
   return async () => {
-    // The launcher is a shell script: Windows cannot start it, and Codex without it would not ask majhi.
-    if (platform === "win32") {
+    // launcher.sh is a shell script: on Windows the host helper launches Codex. Without it, Codex would not ask majhi.
+    if (platform === "win32" && helper === undefined) {
       throw new UserError(
-        "Codex runs only in the runner container on Windows, so its tool calls ask majhi. Set MAJHI_RUNNER=container, or give the agent a Claude account.",
+        "majhi's Codex launcher is missing from this install, so no Codex session starts. Install majhi again.",
         409,
       );
     }
@@ -187,8 +191,11 @@ export function codexGate(
       const gate = prepare({
         command: codex.command,
         node,
-        launcher: join(gateDir, "launcher.sh"),
         hookScript: join(gateDir, "hook.mjs"),
+        platform,
+        ...(platform === "win32" && helper !== undefined
+          ? { launcher: helper, launchEnv: { MAJHI_CODEX_LAUNCH: "1" } }
+          : { launcher: join(gateDir, "launcher.sh") }),
       });
       const entry = { fingerprint, gate };
       cached = entry;

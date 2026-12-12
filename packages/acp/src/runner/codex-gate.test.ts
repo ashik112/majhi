@@ -27,6 +27,7 @@ const input = {
   node: "/opt/node/bin/node",
   launcher: "/opt/majhi/codex/launcher.sh",
   hookScript: "/opt/majhi/codex/hook.mjs",
+  platform: "linux" as const,
 };
 
 /**
