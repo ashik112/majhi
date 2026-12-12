@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { type AccountUsage, type ModelUsageWindow, TOOL_INSTALL } from "@majhi/shared";
 import { z } from "zod";
 import { SignInExpired } from "../auth-failure.ts";
@@ -85,14 +85,17 @@ export function mapClaudeUsage(json: unknown, now: Date = new Date()): AccountUs
 }
 
 async function readClaudeUsage(ctx: UsageContext): Promise<AccountUsage> {
+  // The desktop app on Windows runs the adapter's JS with its own binary: the script finds the SDK from that file.
+  const entry = ctx.adapter.args.find((a) => isAbsolute(a) && /claude-agent-acp[\\/]/.test(a));
   const helper = ctx.options.usage?.claude ?? {
-    // In a runner container the host's node path does not exist; its PATH has node.
-    command: ctx.options.spawner === undefined ? process.execPath : "node",
+    // In a runner container the host's node path does not exist; its PATH has node. Windows has no runner container,
+    // and Node may not be installed there: the server's own runtime runs it.
+    command: ctx.options.spawner === undefined || process.platform === "win32" ? process.execPath : "node",
     args: [
       "--input-type=module",
       "-e",
       CLAUDE_USAGE_SCRIPT,
-      ctx.adapter.command,
+      entry ?? ctx.adapter.command,
       String(Math.max(1000, ctx.timeoutMs - 2000)),
     ],
   };

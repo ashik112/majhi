@@ -61,7 +61,11 @@ export function SettingsPage() {
             <div
               key={`${part.kind}-${part.title}`}
               className={
-                part.kind === "page" ? "flex h-[calc(100dvh-132px)] min-h-[560px] flex-col" : "flex flex-col"
+                // A pane holds its own scroll: given no height it would grow, and its overscroll-contain body would
+                // keep the wheel from the frame, so nothing scrolled.
+                part.kind === "section"
+                  ? "flex flex-col"
+                  : "flex h-[calc(100dvh-132px)] min-h-[560px] flex-col"
               }
             >
               <Part part={part} />

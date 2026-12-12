@@ -15,12 +15,14 @@
 export const CLAUDE_USAGE_SCRIPT = `
 import { createRequire } from "node:module";
 import { accessSync, constants, realpathSync } from "node:fs";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const [adapter, timeoutMs] = process.argv.slice(1);
 
 function findOnPath(name) {
+  // The adapter's own entry file (Windows names it, not a command on PATH).
+  if (isAbsolute(name)) return realpathSync(name);
   for (const dir of (process.env.PATH ?? "").split(delimiter)) {
     if (!dir) continue;
     const file = join(dir, name);
