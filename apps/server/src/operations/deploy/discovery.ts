@@ -78,9 +78,17 @@ function sameRecipe(a: DeployEnvironment["recipe"], b: DeployEnvironment["recipe
  */
 const DEPLOY_VIA = "deploy-via";
 
+/**
+ * What a CI read depends on: the base branch's commit and the project's remotes. A remote added later (a GitLab
+ * remote next to GitHub's origin, by majhi or by hand) can change which host deploys an environment.
+ */
+function readKey(tip: string, remotes: readonly string[]): string {
+  return `${tip} ${[...remotes].sort().join(",")}`;
+}
+
 export class DeployDiscovery {
   private readonly running = new Map<string, Promise<DiscoveryResult>>();
-  /** The commit of the base branch each project's CI was last read at. */
+  /** The base branch's commit and the remotes each project's CI was last read with (`readKey`). */
   private readonly readAt = new Map<string, string>();
 
   constructor(private readonly deps: DiscoveryDeps) {}
@@ -136,7 +144,8 @@ export class DeployDiscovery {
     const project = await this.deps.projects.get(projectId);
     if (!project.exists || project.base === undefined) return undefined;
     const tip = await this.ciTip(project, project.base);
-    if (tip === undefined || this.readAt.get(projectId) === tip) return undefined;
+    if (tip === undefined) return undefined;
+    if (this.readAt.get(projectId) === readKey(tip, await this.deps.remotes(project))) return undefined;
     return this.run(projectId);
   }
 
@@ -183,7 +192,7 @@ export class DeployDiscovery {
       read: (rel) => this.deps.git.file(project.path, tip, rel),
       list: (rel) => this.deps.git.list(project.path, tip, rel),
     });
-    this.readAt.set(projectId, tip);
+    this.readAt.set(projectId, readKey(tip, await this.deps.remotes(project)));
     const folders = await foldersOf(this.deps.git, project.path, tip);
     const found: Discovered = { environments: [], notes: [] };
     // What each remote says about each environment, in the order the environments first appear.

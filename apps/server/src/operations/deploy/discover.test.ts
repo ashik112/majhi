@@ -459,6 +459,51 @@ describe("finding how a project deploys from its CI files", () => {
     );
   });
 
+  it("reads the CI again when a remote is added, though the base branch did not move", async () => {
+    const files = { ...ACME_SHOP_FILES, ...ACME_SHOP_GITLAB_FILES };
+    const repo = memoryCi(files);
+    const project = {
+      id: "acme-shop",
+      org: "acme",
+      path: "/work/acme-shop",
+      base: "main",
+      exists: true,
+      deploy: [],
+      deployDismissed: [],
+      remotes: {},
+    } as unknown as ProjectInfo;
+    let names = ["origin"];
+    let reads = 0;
+    const discovery = new DeployDiscovery({
+      projects: {
+        get: async () => project,
+        setEnvironments: async () => {
+          reads++;
+        },
+      },
+      git: {
+        tip: async () => C1,
+        file: async (_p, _c, rel) => files[rel],
+        list: async (_p, _c, d) => repo.list(d),
+      },
+      repoRef: async (_p, remote) => ({
+        provider: remote === "gitlab" ? "gitlab" : "github",
+        slug: "acme/acme-shop",
+        host: "example.test",
+      }),
+      remoteOf: () => "origin",
+      remotes: async () => names,
+      lastDeploy: async () => undefined,
+      said: () => undefined,
+    });
+    await discovery.refresh("acme-shop");
+    expect(await discovery.refresh("acme-shop")).toBeUndefined();
+    const before = reads;
+    names = ["origin", "gitlab"];
+    expect(await discovery.refresh("acme-shop")).toBeDefined();
+    expect(reads).toBeGreaterThan(before);
+  });
+
   it("picks the next version in the shape of the target's own tag", () => {
     // A prefixed tag keeps its prefix, and the plain tags of the same registry do not count for it.
     expect(nextPatch(["globex-1.2.3", "9.9.9", "globex-1.1.8"], "globex-1.2.0")).toEqual({
