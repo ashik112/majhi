@@ -329,6 +329,8 @@ export const AutonomyGuideInputSchema = z
     org: z.string().min(1).max(63).optional(),
     /** The message goes to that workspace's on-call (Urgent) thread instead of its main one. */
     urgent: z.boolean().optional(),
+    /** The projects of that workspace the message is about. Absent or empty: all of them. */
+    projects: z.array(IdSchema).max(50).optional(),
   })
   .refine((v) => v.text !== "" || v.attachments.length > 0, { message: "Write a message or attach a file" })
   .refine((v) => !v.keep || v.text !== "", { message: "A standing instruction needs text" })

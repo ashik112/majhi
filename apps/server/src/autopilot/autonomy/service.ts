@@ -2265,6 +2265,7 @@ export class AutonomyService {
       attachments?: string[] | undefined;
       org?: string | undefined;
       urgent?: boolean | undefined;
+      projects?: string[] | undefined;
     },
     change: { command: string; meta: CommandMeta },
   ): Promise<{ chat: TaskId; instruction?: AutonomyInstruction }> {
@@ -2284,6 +2285,16 @@ export class AutonomyService {
     if ((await this.bossId()) === undefined) {
       throw new UserError("There is no captain yet. Make a root agent the captain first.", 409);
     }
+    // The projects the owner picked for this message: only this workspace's, named on its first line.
+    const picked = [...new Set(input.projects ?? [])];
+    if (picked.length > 0) {
+      const { projects } = await this.deps.config.sections();
+      const foreign = picked.find(
+        (id) => (projects[id]?.org ?? PRIVATE) !== org || projects[id] === undefined,
+      );
+      if (foreign !== undefined) throw new UserError(`${foreign} is not a project of this workspace.`, 400);
+    }
+    const text = picked.length === 0 ? input.text : `Projects: ${picked.join(", ")}\n\n${input.text}`;
     const chat = await this.deps.lanes.ensure(org, input.urgent === true ? "reacting" : "backlog");
     let instruction: AutonomyInstruction | undefined;
     if (input.keep) {
@@ -2313,7 +2324,7 @@ export class AutonomyService {
     }
     await this.deps.tasks.send({
       task: chat.id,
-      text: input.text,
+      text,
       attachments: input.attachments ?? [],
       mode: "queue",
     });

@@ -4,6 +4,7 @@ import { Paperclip } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AttachmentChips, DropHint } from "@/components/ui/attachment-chips";
 import { Button } from "@/components/ui/button";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Textarea } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
@@ -17,8 +18,35 @@ import { useRoom } from "@/features/room/use-room";
 import { type ApiRequestError, cmd } from "@/lib/api";
 import { useGuideAutonomy } from "@/lib/autonomy-queries";
 import { describeError } from "@/lib/errors";
-import { useTask } from "@/lib/task-queries";
+import { useProjects, useTask } from "@/lib/task-queries";
 import { attachmentIds, filesFromClipboard, useAttachments, useFileDrop } from "@/lib/use-attachments";
+
+/** The projects picked for a workspace's messages, kept across reloads. None: all of them. */
+function useProjectScope(lane: string | undefined): [string[], (next: string[]) => void] {
+  const key = `majhi.captain.projects.${lane ?? ""}`;
+  const read = useCallback((): string[] => {
+    try {
+      const saved: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
+      return Array.isArray(saved) ? saved.filter((v): v is string => typeof v === "string") : [];
+    } catch {
+      return [];
+    }
+  }, [key]);
+  const [picked, setPicked] = useState(read);
+  useEffect(() => setPicked(read()), [read]);
+  const set = useCallback(
+    (next: string[]) => {
+      setPicked(next);
+      try {
+        window.localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // Private mode: the pick lasts this visit.
+      }
+    },
+    [key],
+  );
+  return [picked, set];
+}
 
 /** A standing instruction holds at most this many characters. */
 const INSTRUCTION_MAX = 500;
@@ -82,6 +110,17 @@ export function ChatBox({
   const { dragging, dropProps } = useFileDrop(attachments.add);
   const [text, setText] = useState("");
   const [keep, setKeep] = useState(false);
+  const allProjects = useProjects().data;
+  const [scope, setScope] = useProjectScope(lane);
+  const options = useMemo(
+    () =>
+      (allProjects ?? [])
+        .filter((p) => p.org === lane)
+        .map((p) => ({ value: p.id, label: p.id, mono: true })),
+    [allProjects, lane],
+  );
+  // A project removed since it was picked is dropped from the pick.
+  const projects = scope.filter((id) => allProjects === undefined || options.some((o) => o.value === id));
   const { draft, takeDraft } = useBoss();
   useEffect(() => {
     if (draft === undefined) return;
@@ -112,6 +151,7 @@ export function ChatBox({
         attachments: attachmentIds(sentFiles),
         ...(lane === undefined ? {} : { org: lane }),
         ...(urgent === true ? { urgent } : {}),
+        ...(projects.length > 0 ? { projects } : {}),
       },
       {
         onSuccess: () => {
@@ -188,6 +228,17 @@ export function ChatBox({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Switch label="Keep as standing instruction" checked={keep} onChange={setKeep} />
         <div className="ml-auto flex min-w-0 items-center gap-1">
+          {options.length > 1 && (
+            <MultiSelect
+              label="Projects this message is about"
+              options={options}
+              value={projects}
+              onChange={setScope}
+              emptyText="All projects"
+              clearText="All projects"
+              className="w-44"
+            />
+          )}
           {task && status.boss && <ModelPicker task={task} agent={status.boss.id} />}
           <Button
             variant="primary"
