@@ -5,6 +5,12 @@ import { refreshToken } from "./oauth.ts";
 
 /** Refresh an access token when less than this is left. */
 export const REFRESH_BEFORE_MS = 10 * 60_000;
+/**
+ * A session keeps its git token in its variables, so it gets one with at least this long left, and
+ * restarts before its next turn once it is older than `SESSION_TOKEN_MAX_AGE_MS`.
+ */
+export const SESSION_TOKEN_MIN_LEFT_MS = 60 * 60_000;
+export const SESSION_TOKEN_MAX_AGE_MS = 50 * 60_000;
 
 const nameOf = (ref: string) => ref.replace(/^secret:/, "");
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -101,13 +107,17 @@ export class GitTokens {
    * The value of a token reference, refreshed first when a grant names it and less than ten minutes
    * are left (or always with `force`). Undefined when there is no such secret.
    */
-  async value(tokenRef: string, options: { force?: boolean } = {}): Promise<string | undefined> {
+  async value(
+    tokenRef: string,
+    options: { force?: boolean; minLeftMs?: number } = {},
+  ): Promise<string | undefined> {
     const oauthRef = await this.grantRefOf(tokenRef);
     if (oauthRef !== undefined) {
       const grant = await this.grant(oauthRef);
       if (
         grant !== undefined &&
-        (options.force === true || Date.parse(grant.expiresAt) - this.now() < REFRESH_BEFORE_MS)
+        (options.force === true ||
+          Date.parse(grant.expiresAt) - this.now() < Math.max(REFRESH_BEFORE_MS, options.minLeftMs ?? 0))
       ) {
         return this.refresh(tokenRef, oauthRef, grant);
       }

@@ -88,6 +88,7 @@ import { OrgService } from "../code/git-hosts/accounts/service.ts";
 import { checkGitToken } from "../code/git-hosts/connect/check.ts";
 import type { Fetch } from "../code/git-hosts/connect/http.ts";
 import { TokenRefused } from "../code/git-hosts/connect/http.ts";
+import { SESSION_TOKEN_MIN_LEFT_MS } from "../code/git-hosts/connect/tokens.ts";
 import {
   createGitConnect,
   createGitTokens,
@@ -1774,7 +1775,10 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
   gitSignIn.token = async (org, provider, host) => {
     const cred = await gitTokens.credential(org, provider, host);
     if (cred.tokenRef === undefined) return { problem: signedOut(org, host) };
-    const token = await gitTokens.value(cred.tokenRef).catch(() => undefined);
+    // The session keeps it in its variables: one with an hour left, and the run restarts it before it runs out.
+    const token = await gitTokens
+      .value(cred.tokenRef, { minLeftMs: SESSION_TOKEN_MIN_LEFT_MS })
+      .catch(() => undefined);
     return token === undefined ? { problem: signedOut(org, host) } : { token };
   };
   const mrs = new MrService({

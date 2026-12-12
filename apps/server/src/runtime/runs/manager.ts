@@ -24,6 +24,7 @@ import type {
 import { type CodexHookPayload, type CodexHookVerdict, durationMs } from "@majhi/shared";
 import type { Decisions } from "../../autopilot/decisions/api.ts";
 import { readDecisionSettings } from "../../autopilot/decisions/settings.ts";
+import { SESSION_TOKEN_MAX_AGE_MS } from "../../code/git-hosts/connect/tokens.ts";
 import { type ProjectEnvs, preparingLine } from "../../code/projects/env/service.ts";
 import type { DeferredResults } from "../../integrations/connections/deferred.ts";
 import type { GateWrite } from "../../integrations/connections/gate.ts";
@@ -1411,6 +1412,12 @@ export class RunManager {
       run.toDeliver = [];
       run.bypassNote = undefined;
       if (await this.pauseIfLimited(run)) break;
+      if (this.gitTokenStale(run)) {
+        // Its GITLAB_TOKEN or GH_TOKEN runs out soon: it resumes the same session with a fresh one.
+        const session = run.session;
+        this.endSession(run, "token", true);
+        void session?.close().catch(() => undefined);
+      }
       if (run.session === undefined) {
         if (!(await this.startSession(run))) {
           const failure = run.startFailure;
@@ -2315,6 +2322,7 @@ export class RunManager {
       run.roomTokens = opened.roomTokens;
       run.tools = opened.tools;
       run.connections = opened.connections;
+      run.connectionsAt = this.now().getTime();
       run.skills = opened.skills === undefined ? undefined : { ...opened.skills, due: true };
       this.rememberSecrets(run.task, opened.connections?.secrets ?? []);
       // Shutdown came while the process launched, after `closeAll` passed this run: close it too.
@@ -2800,6 +2808,13 @@ export class RunManager {
         this.live.system(run, "info", this.queuedLine(run, key, slot));
       }
     }
+  }
+
+  /** An open session holds a git sign-in token in its variables that is older than it may be. */
+  private gitTokenStale(run: AgentRun): boolean {
+    if (run.session === undefined || run.closing || run.connectionsAt === undefined) return false;
+    if (!(run.connections?.uses.some((u) => u.type === "git") ?? false)) return false;
+    return this.now().getTime() - run.connectionsAt >= SESSION_TOKEN_MAX_AGE_MS;
   }
 
   /** Stops an idle process: to make room for a waiting start, or after `idle_timeout`. It resumes from its session later. */

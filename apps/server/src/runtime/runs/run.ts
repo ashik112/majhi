@@ -201,6 +201,8 @@ export class AgentRun {
   freshDue = false;
   /** New read-only mounts were added while a turn ran: the session restarts when it ends. */
   remountDue = false;
+  /** When the open session got its connections: a git sign-in token in its variables ages from here. */
+  connectionsAt: number | undefined;
   /** The room already said this run waits for a slot. */
   queuedNoted = false;
   /** Aborts a wait for another agent's worktree lock (5.3). */
