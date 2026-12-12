@@ -2,9 +2,9 @@ import { type OrgView, type TaskSummary, taskLabel } from "@majhi/shared";
 import { Link } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Menu } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useToast } from "@/components/ui/toast";
 import { agentEntryOptions } from "@/features/chats/new-chat-options";
 import { ProtectionProgress } from "@/features/protection/client-protection";
 import { ComposerAutoFocus } from "@/features/room/auto-focus";
@@ -121,46 +121,33 @@ function TaskHeader({
   );
 }
 
-/** Start fresh in the open conversation, after a confirmation. The old one stays listed with its history. */
+/**
+ * New chat in the open conversation: a clean one with the same agent. Nothing is lost, the old one stays under
+ * Chats with its history, so it asks nothing first.
+ */
 function FreshButton({ open, onPick }: { open: TaskSummary; onPick: (id: string) => void }) {
   const fresh = useFreshChat();
-  const [asking, setAsking] = useState(false);
+  const toast = useToast();
   return (
-    <>
-      <button
-        type="button"
-        className="cs-chip"
-        title="Clear this conversation and start a new one. The old one stays under Chats"
-        onClick={() => setAsking(true)}
-      >
-        Start fresh
-      </button>
-      {asking && (
-        <ConfirmDialog
-          title="Start fresh?"
-          body="This conversation is cleared and a new one starts. The old one is kept under Chats."
-          confirmLabel="Start fresh"
-          busy={fresh.isPending}
-          error={fresh.error ? describeError(fresh.error) : undefined}
-          onConfirm={() =>
-            fresh.mutate(open.id, {
-              onSuccess: (task) => {
-                setAsking(false);
-                onPick(task.id);
-              },
-            })
-          }
-          onCancel={() => {
-            fresh.reset();
-            setAsking(false);
-          }}
-        />
-      )}
-    </>
+    <button
+      type="button"
+      className="cs-chip"
+      disabled={fresh.isPending}
+      title="Start a clean chat with the same agent. This one stays under Chats"
+      onClick={() =>
+        fresh.mutate(open.id, {
+          onSuccess: (task) => onPick(task.id),
+          onError: (error) =>
+            toast("Could not start a new chat", { detail: describeError(error), tone: "error" }),
+        })
+      }
+    >
+      New chat
+    </button>
   );
 }
 
-/** The chips that are not conversations: client chats waiting to be linked, Start fresh, and a way to start a chat with an agent. */
+/** The chips that are not conversations: client chats waiting to be linked, New chat, and Chat with another agent. */
 function ChatTools({
   selected,
   open,
@@ -195,7 +182,7 @@ function ChatTools({
       {conversation && <FreshButton open={open} onPick={onPick} />}
       {agents.length > 0 && (
         <Menu
-          label="New chat with an agent"
+          label="Chat with an agent"
           align="right"
           items={agents.map((a) => ({
             group: a.group,
@@ -204,7 +191,7 @@ function ChatTools({
           }))}
           trigger={(t) => (
             <button type="button" className="cs-chip" {...t}>
-              New chat
+              Chat with…
             </button>
           )}
         />

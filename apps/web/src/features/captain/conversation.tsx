@@ -1,9 +1,7 @@
 import type { CaptainOrg } from "@majhi/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { History, RotateCcw, SquarePen } from "lucide-react";
-import { useState } from "react";
+import { History, SquarePen } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Menu } from "@/components/ui/menu";
 import { RowsSkeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -109,11 +107,10 @@ function PastChats({
   );
 }
 
-/** One workspace's thread: Start fresh, with its confirmation. */
+/** One workspace's thread: New chat, a clean thread. The old one stays under Chats, so it asks nothing first. */
 function ThreadActions({ org }: { org: CaptainOrg }) {
   const toast = useToast();
   const fresh = useStartFresh();
-  const [asking, setAsking] = useState(false);
   const navigate = useNavigate();
   const now = useNow(60_000);
   const history = (
@@ -126,36 +123,22 @@ function ThreadActions({ org }: { org: CaptainOrg }) {
       <Button
         variant="ghost"
         size="sm"
-        title="Clear this thread and start a new conversation. The old one stays under Chats"
-        onClick={() => setAsking(true)}
+        disabled={fresh.isPending}
+        title="Start a clean chat with the captain. This one stays under Chats"
+        onClick={() =>
+          fresh.mutate(
+            { org: org.org, name: org.name, urgent: false },
+            {
+              onSuccess: () => toast(`New chat in ${org.name}`),
+              onError: (error) =>
+                toast("Could not start a new chat", { detail: describeError(error), tone: "error" }),
+            },
+          )
+        }
       >
-        <RotateCcw aria-hidden="true" />
-        Start fresh
+        <SquarePen aria-hidden="true" />
+        New chat
       </Button>
-      {asking && (
-        <ConfirmDialog
-          title={`Start fresh in ${org.name}?`}
-          body="This thread is cleared and a new conversation starts. The old one is kept under Chats."
-          confirmLabel="Start fresh"
-          busy={fresh.isPending}
-          error={fresh.error ? describeError(fresh.error) : undefined}
-          onConfirm={() =>
-            fresh.mutate(
-              { org: org.org, name: org.name, urgent: false },
-              {
-                onSuccess: () => {
-                  setAsking(false);
-                  toast(`Started fresh in ${org.name}`);
-                },
-              },
-            )
-          }
-          onCancel={() => {
-            fresh.reset();
-            setAsking(false);
-          }}
-        />
-      )}
     </>
   );
 }
