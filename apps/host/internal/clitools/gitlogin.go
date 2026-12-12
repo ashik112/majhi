@@ -212,15 +212,15 @@ func (l *Logins) Login(params protocol.GitCliLoginParams, progress func(protocol
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return protocol.GitCliLoginResult{}, err
 	}
-	browser := filepath.Join(dir, "open-url")
-	if err := os.WriteFile(browser, []byte(browserScript), 0o700); err != nil {
+	defer os.RemoveAll(dir)
+	browser, browserEnv, err := browserFor(dir)
+	if err != nil {
 		return protocol.GitCliLoginResult{}, err
 	}
-	defer os.RemoveAll(dir)
-	return l.run(file, params, configDir, home, browser, progress)
+	return l.run(file, params, configDir, home, browser, browserEnv, progress)
 }
 
-func (l *Logins) run(file string, params protocol.GitCliLoginParams, configDir, home, browser string, progress func(protocol.LoginProgress)) (protocol.GitCliLoginResult, error) {
+func (l *Logins) run(file string, params protocol.GitCliLoginParams, configDir, home, browser string, browserEnv map[string]string, progress func(protocol.LoginProgress)) (protocol.GitCliLoginResult, error) {
 	env := map[string]string{
 		"PATH": l.deps.Path, "HOME": home,
 		"XDG_CONFIG_HOME": filepath.Join(home, ".config"),
@@ -234,6 +234,9 @@ func (l *Logins) run(file string, params protocol.GitCliLoginParams, configDir, 
 		env["GH_CONFIG_DIR"] = configDir
 	} else {
 		env["GLAB_CONFIG_DIR"] = configDir
+	}
+	for k, v := range browserEnv {
+		env[k] = v
 	}
 	for _, name := range []string{"TMPDIR", "LANG", "LC_ALL"} {
 		if v := l.deps.Env[name]; v != "" {

@@ -268,18 +268,20 @@ func (t *ToolLogins) Login(params protocol.CliLoginParams, progress func(protoco
 			return protocol.CliLoginResult{}, err
 		}
 	}
-	browser := filepath.Join(profile, "open-url")
-	if err := os.WriteFile(browser, []byte(browserScript), 0o700); err != nil {
+	browser, browserEnv, err := browserFor(profile)
+	if err != nil {
 		return protocol.CliLoginResult{}, err
 	}
-	ended, err := t.runLogin(file, def, params, profile, browser, progress)
+	ended, err := t.runLogin(file, def, params, profile, browser, browserEnv, progress)
 	if err != nil {
 		return protocol.CliLoginResult{}, err
 	}
 	if ended == "cancelled" {
 		return protocol.CliLoginResult{State: "cancelled"}, nil
 	}
-	_ = os.Remove(browser)
+	if len(browserEnv) == 0 { // the script, never the helper itself
+		_ = os.Remove(browser)
+	}
 	checked := t.runCheck(file, def, profile)
 	if !checked.OK {
 		return protocol.CliLoginResult{}, fmt.Errorf("%s finished, but it does not show a sign-in. Nothing was saved.", def.Name)
@@ -293,7 +295,7 @@ func (t *ToolLogins) Login(params protocol.CliLoginParams, progress func(protoco
 
 const browserScript = "#!/bin/sh\nprintf '" + urlMarker + " %s\\n' \"$1\" >&2\n"
 
-func (t *ToolLogins) runLogin(file string, def Tool, params protocol.CliLoginParams, profile, browser string, progress func(protocol.LoginProgress)) (string, error) {
+func (t *ToolLogins) runLogin(file string, def Tool, params protocol.CliLoginParams, profile, browser string, browserEnv map[string]string, progress func(protocol.LoginProgress)) (string, error) {
 	var mu sync.Mutex
 	output := ""
 	var toldURL, toldCode string
@@ -319,7 +321,7 @@ func (t *ToolLogins) runLogin(file string, def Tool, params protocol.CliLoginPar
 	// The process must exist before `take` can write to it; output only arrives after the start.
 	started := make(chan struct{})
 	proc = run.Spawn(run.SpawnOptions{
-		File: file, Args: def.Login, Env: t.env(def, profile, map[string]string{"BROWSER": browser}),
+		File: file, Args: def.Login, Env: t.env(def, profile, withBrowser(browser, browserEnv)),
 		Cwd: filepath.Join(profile, "home"), Stdin: def.Enter,
 		OnStdout: func(b []byte) { <-started; take(b) },
 		OnStderr: func(b []byte) { <-started; take(b) },

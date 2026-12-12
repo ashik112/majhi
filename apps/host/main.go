@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"majhi/host/internal/app"
+	"majhi/host/internal/clitools"
 	"majhi/host/internal/codexlaunch"
 	"majhi/host/internal/config"
 	"majhi/host/internal/hostlog"
@@ -38,6 +39,10 @@ func main() {
 	// Started as Codex's launcher (Windows, where launcher.sh cannot run): that job only, before anything else.
 	if os.Getenv(codexlaunch.Enabled) == "1" {
 		os.Exit(codexlaunch.Main(os.Args[1:]))
+	}
+	// Started as a sign-in's "browser" on Windows: print the page for majhi to show, nothing else.
+	if os.Getenv(clitools.OpenURLEnv) == "1" {
+		os.Exit(clitools.OpenURL(os.Args[1:]))
 	}
 	config.DefaultVersion = version
 	// Client protection on Windows (the service, sandbox-run): it needs none of the helper's own settings.
