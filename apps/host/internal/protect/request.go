@@ -115,6 +115,11 @@ type Status struct {
 	Unlocked []Unlocked `json:"unlocked,omitempty"`
 	// Network is why the network filters could not be set; while it is set, no run starts.
 	Network string `json:"network,omitempty"`
+	// Filters: the network filters are in place.
+	Filters bool `json:"filters,omitempty"`
+	// Current is the helper's own version, filled in by `protection status`: a service older than it needs
+	// the owner's yes to be updated.
+	Current int `json:"current,omitempty"`
 }
 
 var workspaceID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)

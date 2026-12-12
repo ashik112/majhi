@@ -43,7 +43,16 @@ func serviceCommand(args []string) int {
 		}
 		return 0
 	case "uninstall":
-		if err := uninstall(); err != nil {
+		err := uninstall()
+		if path := opts["--result"]; path != "" {
+			// One line for the app's uninstaller to show.
+			line := "ok"
+			if err != nil {
+				line = err.Error()
+			}
+			_ = os.WriteFile(path, []byte(line+"\r\n"), 0o600)
+		}
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -138,9 +147,11 @@ func runDry(pipe string) int {
 type service struct{}
 
 func (s *service) Execute(_ []string, requests <-chan svc.ChangeRequest, changes chan<- svc.Status) (bool, uint32) {
-	changes <- svc.Status{State: svc.StartPending}
+	changes <- svc.Status{State: svc.StartPending, WaitHint: 30000}
 	dir := StateDir()
 	log := fileLog(filepath.Join(dir, "service.log"))
+	defer recoverLog(log, "service")
+	log(fmt.Sprintf("starting, version %d, pid %d", Version, os.Getpid()))
 	backend, err := newRealBackend(dir, log)
 	if err != nil {
 		log("cannot start: " + err.Error())
@@ -158,7 +169,10 @@ func (s *service) Execute(_ []string, requests <-chan svc.ChangeRequest, changes
 	}
 	backend.serve()
 	server := &Server{Backend: backend, Log: log}
-	go func() { _ = server.Serve(l) }()
+	go func() {
+		defer recoverLog(log, "serve")
+		_ = server.Serve(l)
+	}()
 	log("started")
 	changes <- svc.Status{State: svc.Running, Accepts: svc.AcceptStop | svc.AcceptShutdown}
 	for req := range requests {
@@ -166,14 +180,14 @@ func (s *service) Execute(_ []string, requests <-chan svc.ChangeRequest, changes
 		case svc.Interrogate:
 			changes <- req.CurrentStatus
 		case svc.Stop, svc.Shutdown:
-			changes <- svc.Status{State: svc.StopPending}
+			// Nothing here waits for a request in progress: it is cancelled, its runs killed, and the process
+			// ends, which also ends the filter session.
+			changes <- svc.Status{State: svc.StopPending, WaitHint: 5000}
+			start := time.Now()
+			backend.stop()
 			_ = l.Close()
 			server.KillAll()
-			backend.mu.Lock()
-			backend.wfp.Close()
-			backend.wfp = nil
-			backend.mu.Unlock()
-			log("stopped")
+			log(fmt.Sprintf("stopped in %v", time.Since(start).Round(time.Millisecond)))
 			return false, 0
 		}
 	}
@@ -203,20 +217,6 @@ func copyFile(from, to string) error {
 	return os.Rename(tmp, to)
 }
 
-func stopService(s *mgr.Service) {
-	status, err := s.Query()
-	if err != nil || status.State == svc.Stopped {
-		return
-	}
-	_, _ = s.Control(svc.Stop)
-	for i := 0; i < 40; i++ {
-		if status, err := s.Query(); err != nil || status.State == svc.Stopped {
-			return
-		}
-		time.Sleep(250 * time.Millisecond)
-	}
-}
-
 // install sets the service up for owner, from an elevated process: the helper is copied where only
 // administrators can change it, the service's folder is made, and the service registered and started.
 func install(owner string, sshAgent bool) error {
@@ -237,7 +237,21 @@ func install(owner string, sshAgent bool) error {
 	defer m.Disconnect()
 	existing, err := m.OpenService(ServiceName)
 	if err == nil {
-		stopService(existing)
+		if err := stopHard(existing, 15*time.Second); err != nil {
+			existing.Close()
+			return fmt.Errorf("the old service did not stop: %w", err)
+		}
+		// A service marked for delete (an uninstall that did not finish) cannot be changed: it goes once its
+		// process has ended and no handle is open, and is then made again.
+		if cfg, err := existing.Config(); err == nil {
+			if uerr := existing.UpdateConfig(cfg); errors.Is(uerr, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
+				existing.Close()
+				existing = nil
+				if !waitDeleted(m, 30*time.Second) {
+					return errors.New("an old majhi service is being removed by Windows: restart the computer, then turn protection on again")
+				}
+			}
+		}
 	}
 	target := filepath.Join(InstallDir(), "majhi-host.exe")
 	if err := os.MkdirAll(InstallDir(), 0o755); err != nil {
@@ -275,6 +289,9 @@ func install(owner string, sshAgent bool) error {
 	s := existing
 	if s == nil {
 		s, err = m.CreateService(ServiceName, target, config, "service", "run")
+		if errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) && waitDeleted(m, 30*time.Second) {
+			s, err = m.CreateService(ServiceName, target, config, "service", "run")
+		}
 		if err != nil {
 			return fmt.Errorf("cannot register the service: %w", err)
 		}
@@ -306,7 +323,8 @@ func install(owner string, sshAgent bool) error {
 	return fmt.Errorf("the service did not start: %s says why", filepath.Join(dir, "service.log"))
 }
 
-// uninstall removes the service and everything it set up: the workspace users, the group, the firewall rules.
+// uninstall removes the service and everything it set up, then checks: it fails, naming each, when anything of
+// majhi's is still there.
 func uninstall() error {
 	if !elevated() {
 		return errors.New("uninstall must run as an administrator")
@@ -316,27 +334,32 @@ func uninstall() error {
 		return err
 	}
 	defer m.Disconnect()
+	var problems []string
 	if s, err := m.OpenService(ServiceName); err == nil {
-		stopService(s)
-		_ = s.Delete()
+		if err := stopHard(s, 15*time.Second); err != nil {
+			problems = append(problems, err.Error())
+		}
+		if err := s.Delete(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_MARKED_FOR_DELETE) {
+			problems = append(problems, "cannot delete the service: "+err.Error())
+		}
 		s.Close()
+		waitDeleted(m, 15*time.Second)
 	}
 	dir := StateDir()
-	var left []string
-	if b, err := newRealBackend(dir, func(line string) { fmt.Fprintln(os.Stderr, line) }); err == nil {
-		left = b.removeAll()
+	before, _ := readState(dir)
+	if b, err := openBackend(dir, func(line string) { fmt.Fprintln(os.Stderr, line) }); err == nil {
+		b.removeAll()
 	}
-	if st, err := readState(dir); err == nil && st.SSHAgent != nil {
-		restoreSSHAgent(m, st.SSHAgent)
+	if before != nil && before.SSHAgent != nil {
+		restoreSSHAgent(m, before.SSHAgent)
 	}
 	_ = os.RemoveAll(dir)
-	// ProgramData\majhi too, once empty.
-	_ = os.Remove(filepath.Dir(dir))
-	_ = os.Remove(filepath.Join(InstallDir(), "majhi-host.exe"))
-	// The folder too, once empty: Program Files keeps nothing of majhi.
-	_ = os.Remove(InstallDir())
-	if len(left) > 0 {
-		return fmt.Errorf("majhi's entries are still on these folders: %s", strings.Join(left, ", "))
+	_ = os.Remove(filepath.Dir(dir)) // ProgramData\majhi, once empty
+	// Program Files\majhi is majhi's service folder only (the app installs per user): all of it goes.
+	_ = os.RemoveAll(InstallDir())
+	problems = append(problems, leftovers(m, before)...)
+	if len(problems) > 0 {
+		return fmt.Errorf("these are still there: %s", strings.Join(problems, "; "))
 	}
 	return nil
 }

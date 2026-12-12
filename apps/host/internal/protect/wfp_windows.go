@@ -31,6 +31,7 @@ var (
 	procFwpmFilterDeleteByKey0   = fwpuclnt.NewProc("FwpmFilterDeleteByKey0")
 	procFwpmLayerGetByKey0       = fwpuclnt.NewProc("FwpmLayerGetByKey0")
 	procFwpmFreeMemory0          = fwpuclnt.NewProc("FwpmFreeMemory0")
+	procFwpmProviderGetByKey0    = fwpuclnt.NewProc("FwpmProviderGetByKey0")
 	procFwpmSubLayerGetByKey0    = fwpuclnt.NewProc("FwpmSubLayerGetByKey0")
 )
 

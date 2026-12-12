@@ -12,11 +12,20 @@
     nsExec::Exec 'sc.exe query majhi-protect'
     Pop $0
     ${if} $0 == 0
-      ExecShellWait "runas" "$INSTDIR\resources\majhi\bin\majhi-host.exe" "service uninstall" SW_HIDE
-      nsExec::Exec 'sc.exe query majhi-protect'
-      Pop $0
-      ${if} $0 == 0
+      ; The helper writes one line: "ok", or what is still there.
+      Delete "$TEMP\majhi-uninstall.txt"
+      ExecShellWait "runas" "$INSTDIR\resources\majhi\bin\majhi-host.exe" 'service uninstall --result "$TEMP\majhi-uninstall.txt"' SW_HIDE
+      ClearErrors
+      FileOpen $1 "$TEMP\majhi-uninstall.txt" r
+      ${if} ${Errors}
         MessageBox MB_OK|MB_ICONEXCLAMATION "majhi is uninstalled, but its client protection service is still there because Windows did not get an administrator's yes. Install majhi again and uninstall it to remove the service." /SD IDOK
+      ${else}
+        FileRead $1 $2
+        FileClose $1
+        Delete "$TEMP\majhi-uninstall.txt"
+        ${if} $2 != "ok$\r$\n"
+          MessageBox MB_OK|MB_ICONEXCLAMATION "majhi is uninstalled, but some of its client protection is still on this computer: $2" /SD IDOK
+        ${endIf}
       ${endIf}
     ${endIf}
   ${endIf}

@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"runtime/debug"
 	"sync"
 	"time"
 )
@@ -72,6 +74,19 @@ func (s *Server) Serve(l Listener) error {
 	}
 }
 
+// recoverLog logs a panic with its stack instead of ending the process. Every goroutine of the service
+// defers it.
+func recoverLog(log func(string), where string) {
+	if r := recover(); r != nil {
+		if log != nil {
+			log(fmt.Sprintf("panic in %s: %v\n%s", where, r, debug.Stack()))
+		}
+	}
+}
+
+// slowStatus is how long a status may take before it is logged: other requests are logged always.
+const slowStatus = 250 * time.Millisecond
+
 // KillAll stops every run, when the service stops.
 func (s *Server) KillAll() {
 	s.mu.Lock()
@@ -106,6 +121,7 @@ func failed(c Conn, err error) error { return reply(c, Response{Error: err.Error
 // Handle answers one connection's requests until it closes or starts a run.
 func (s *Server) Handle(c Conn) {
 	defer c.Close()
+	defer recoverLog(s.Log, "a request")
 	in := bufio.NewReaderSize(c, 64*1024)
 	for {
 		line, err := readLine(in)
@@ -120,6 +136,10 @@ func (s *Server) Handle(c Conn) {
 		if err := req.Validate(); err != nil {
 			_ = failed(c, err)
 			continue
+		}
+		start := time.Now()
+		if req.Op != "status" {
+			s.log("start " + req.Op + " " + req.Workspace)
 		}
 		switch req.Op {
 		case "status":
@@ -155,7 +175,11 @@ func (s *Server) Handle(c Conn) {
 			err = reply(c, Response{OK: true})
 		case "run":
 			s.run(c, in, &req)
+			s.log(fmt.Sprintf("end run %s after %v", req.Workspace, time.Since(start).Round(time.Millisecond)))
 			return
+		}
+		if d := time.Since(start); req.Op != "status" || d > slowStatus {
+			s.log(fmt.Sprintf("end %s %s after %v", req.Op, req.Workspace, d.Round(time.Millisecond)))
 		}
 		if err != nil {
 			return
@@ -225,11 +249,13 @@ func (s *Server) run(c Conn, in *bufio.Reader, req *Request) {
 		copies.Add(1)
 		go func(r io.Reader, kind byte) {
 			defer copies.Done()
+			defer recoverLog(s.Log, "output relay")
 			_, _ = io.Copy(streamWriter{out, kind}, r)
 		}(stream.r, stream.kind)
 	}
 	stdin := newQueue(p.Stdin())
 	go func() {
+		defer recoverLog(s.Log, "input relay")
 		defer stdin.close()
 		for {
 			kind, data, err := ReadFrame(in)
@@ -250,7 +276,11 @@ func (s *Server) run(c Conn, in *bufio.Reader, req *Request) {
 	}()
 	code := p.Wait()
 	drained := make(chan struct{})
-	go func() { copies.Wait(); close(drained) }()
+	go func() {
+		defer recoverLog(s.Log, "drain")
+		copies.Wait()
+		close(drained)
+	}()
 	drain := s.Drain
 	if drain == 0 {
 		drain = 5 * time.Second

@@ -3,6 +3,7 @@
 package protect
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
@@ -14,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -23,7 +25,9 @@ import (
 // state is what the service keeps in its own folder, which only SYSTEM and the Administrators may read.
 type state struct {
 	// Owner is the SID of the Windows user who turned protection on: the only one who may use the service.
-	Owner      string                `json:"owner"`
+	Owner string `json:"owner"`
+	// Group is the SID of majhi's group, so uninstall can check that no entry of it is left.
+	Group      string                `json:"group,omitempty"`
 	Port       int                   `json:"port,omitempty"`
 	Workspaces map[string]*workspace `json:"workspaces"`
 	// Roots are majhi's roots as last sent (Request.Roots): the tops a user gets traverse entries up to.
@@ -205,7 +209,13 @@ type realBackend struct {
 	dir string
 	log func(string)
 
-	mu      sync.Mutex
+	// opMu serializes the requests that change things (ensure, lock, remove); they may take long. Nothing
+	// that must answer at once (status, stop, a run's start) ever waits for it: those read snap and users.
+	opMu    sync.Mutex
+	snap    atomic.Pointer[Status]
+	users   atomic.Pointer[map[string]workspace]
+	ctx     context.Context
+	cancel  context.CancelFunc
 	st      *state
 	machine Machine
 	group   *windows.SID
@@ -214,6 +224,20 @@ type realBackend struct {
 	netPort  int // the port the filters were set for; -1 before they are
 	netErr   error
 	unlocked []Unlocked
+}
+
+// openBackend is the backend for uninstall: the group is looked up, never made.
+func openBackend(dir string, log func(string)) (*realBackend, error) {
+	st, err := readState(dir)
+	if err != nil {
+		return nil, err
+	}
+	b := &realBackend{dir: dir, log: log, st: st, machine: machineOf(profileOf(st.Owner)), netPort: -1}
+	b.ctx, b.cancel = context.WithCancel(context.Background())
+	if sid, _, _, err := windows.LookupSID("", GroupName); err == nil {
+		b.group = sid
+	}
+	return b, nil
 }
 
 func newRealBackend(dir string, log func(string)) (*realBackend, error) {
@@ -225,20 +249,48 @@ func newRealBackend(dir string, log func(string)) (*realBackend, error) {
 		return nil, errors.New("the service's owner is not a SID")
 	}
 	b := &realBackend{dir: dir, log: log, st: st, machine: machineOf(profileOf(st.Owner)), netPort: -1}
+	b.ctx, b.cancel = context.WithCancel(context.Background())
 	if err := b.setUpGroup(); err != nil {
 		return nil, err
 	}
+	b.publish()
 	return b, nil
 }
 
 // serve opens the filter session and sets the filters, for the running service (not for uninstall).
 func (b *realBackend) serve() {
-	removeOldFirewallRules()
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.opMu.Lock()
+	defer b.opMu.Unlock()
 	if err := b.setNetwork(b.st.Port); err != nil {
 		b.log("network: " + err.Error())
 	}
+	b.publish()
+	// Old firewall rules go in the background: PowerShell takes seconds.
+	go func() {
+		defer recoverLog(b.log, "firewall cleanup")
+		removeOldFirewallRules()
+	}()
+}
+
+// stop cancels the work in progress, at once: folder changes stop between folders.
+func (b *realBackend) stop() { b.cancel() }
+
+// publish makes what Status and Start read, from the state. Called with opMu held, after each change.
+func (b *realBackend) publish() {
+	ids := make([]string, 0, len(b.st.Workspaces))
+	users := make(map[string]workspace, len(b.st.Workspaces))
+	for id, ws := range b.st.Workspaces {
+		ids = append(ids, id)
+		users[id] = *ws
+	}
+	sort.Strings(ids)
+	st := Status{Installed: true, Running: true, Version: Version, Workspaces: ids, Port: b.st.Port,
+		Unlocked: append([]Unlocked(nil), b.unlocked...), Filters: b.netErr == nil && b.netPort >= 0}
+	if b.netErr != nil {
+		st.Network = b.netErr.Error()
+	}
+	b.snap.Store(&st)
+	b.users.Store(&users)
 }
 
 // setUpGroup makes the group every workspace user is in, which may start runs (batch logon) but never sign
@@ -252,6 +304,7 @@ func (b *realBackend) setUpGroup() error {
 		return err
 	}
 	b.group = sid
+	b.st.Group = sid.String()
 	if err := addAccountRights(sid, []string{"SeBatchLogonRight", "SeDenyInteractiveLogonRight",
 		"SeDenyRemoteInteractiveLogonRight", "SeDenyNetworkLogonRight"}); err != nil {
 		return fmt.Errorf("cannot set the logon rights of %s: %w", GroupName, err)
@@ -293,18 +346,10 @@ func removeOldFirewallRules() {
 		"Get-NetFirewallRule -Group 'majhi client protection' -ErrorAction SilentlyContinue | Remove-NetFirewallRule").Run()
 }
 
+// Status answers from the last published snapshot: it never waits.
 func (b *realBackend) Status() Status {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	ids := make([]string, 0, len(b.st.Workspaces))
-	for id := range b.st.Workspaces {
-		ids = append(ids, id)
-	}
-	sort.Strings(ids)
-	st := Status{Installed: true, Running: true, Version: Version, Workspaces: ids, Port: b.st.Port, Unlocked: b.unlocked}
-	if b.netErr != nil {
-		st.Network = b.netErr.Error()
-	}
+	st := *b.snap.Load()
+	st.Workspaces = append([]string(nil), st.Workspaces...)
 	return st
 }
 
@@ -378,8 +423,9 @@ func (b *realBackend) tops() []string {
 }
 
 func (b *realBackend) Lock(c Conn, r *Request) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.opMu.Lock()
+	defer b.opMu.Unlock()
+	defer b.publish()
 	return b.lock(c, r)
 }
 
@@ -448,6 +494,9 @@ func (b *realBackend) lock(c Conn, r *Request) error {
 			b.st.Denied = without(b.st.Denied, p)
 		}
 		for _, root := range lockable {
+			if b.ctx.Err() != nil {
+				return errors.New("the service is stopping")
+			}
 			if _, err := os.Stat(root); err != nil {
 				continue
 			}
@@ -508,8 +557,9 @@ func openInside(root string) []Unlocked {
 }
 
 func (b *realBackend) Ensure(c Conn, r *Request) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.opMu.Lock()
+	defer b.opMu.Unlock()
+	defer b.publish()
 	ws, err := b.user(r.Workspace)
 	if err != nil {
 		return err
@@ -581,6 +631,9 @@ func (b *realBackend) Ensure(c Conn, r *Request) error {
 	}
 	return c.AsCaller(func() error {
 		for _, ch := range changes {
+			if err := b.ctx.Err(); err != nil {
+				return errors.New("the service is stopping")
+			}
 			if err := grant(ch.path, ch.sid, ch.mask, ch.inherit); err != nil {
 				if ch.soft {
 					b.log("tools: " + err.Error())
@@ -641,12 +694,15 @@ func userEnv(token windows.Token, run map[string]string) map[string]string {
 }
 
 func (b *realBackend) Start(c Conn, r *Request) (Process, error) {
-	b.mu.Lock()
-	ws := b.st.Workspaces[r.Workspace]
-	b.mu.Unlock()
-	if ws == nil {
+	snap := b.snap.Load()
+	if snap.Network != "" {
+		return nil, errors.New(snap.Network)
+	}
+	w, ok := (*b.users.Load())[r.Workspace]
+	if !ok {
 		return nil, errors.New("the workspace has no user yet")
 	}
+	ws := &w
 	password, err := unseal(ws.Secret)
 	if err != nil {
 		return nil, err
@@ -677,8 +733,9 @@ func (b *realBackend) Start(c Conn, r *Request) (Process, error) {
 // Remove takes back every entry the workspace's user was given, then deletes the user. A folder whose entry
 // cannot be taken off keeps the user, so nothing is left naming a deleted account; the error says which.
 func (b *realBackend) Remove(id string) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.opMu.Lock()
+	defer b.opMu.Unlock()
+	defer b.publish()
 	_, err := b.remove(id, false)
 	return err
 }
@@ -720,8 +777,8 @@ func (b *realBackend) remove(id string, force bool) (left []string, err error) {
 func (b *realBackend) removeAll() []string {
 	enablePrivilege("SeRestorePrivilege")
 	enablePrivilege("SeBackupPrivilege")
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	b.opMu.Lock()
+	defer b.opMu.Unlock()
 	var left []string
 	ids := make([]string, 0, len(b.st.Workspaces))
 	for id := range b.st.Workspaces {

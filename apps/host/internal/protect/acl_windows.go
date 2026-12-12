@@ -292,3 +292,56 @@ func noTraverseToken(from windows.Token) (windows.Token, error) {
 	}
 	return out, nil
 }
+
+const tokenDefaultDacl = 6
+
+// restrictedToken is a primary token like from with restricting SIDs: an access passes only if it passes for
+// the token's own groups and again for these SIDs alone (Chromium's sandbox model). Bypass traverse is kept.
+// Objects the process makes without an inherited access list (pipes, sections) get owners as their DACL.
+func restrictedToken(from windows.Token, restrict, owners []*windows.SID) (windows.Token, error) {
+	attrs := make([]windows.SIDAndAttributes, len(restrict))
+	for i, s := range restrict {
+		attrs[i] = windows.SIDAndAttributes{Sid: s}
+	}
+	var out windows.Token
+	r, _, err := procCreateRestrictedToken.Call(uintptr(from), 0, 0, 0, 0, 0, uintptr(len(attrs)),
+		uintptr(unsafe.Pointer(&attrs[0])), uintptr(unsafe.Pointer(&out)))
+	if r == 0 {
+		return 0, fmt.Errorf("CreateRestrictedToken: %w", err)
+	}
+	sddl := "D:"
+	for _, s := range owners {
+		sddl += "(A;;GA;;;" + s.String() + ")"
+	}
+	sd, err := windows.SecurityDescriptorFromString(sddl)
+	if err != nil {
+		out.Close()
+		return 0, err
+	}
+	dacl, _, err := sd.DACL()
+	if err != nil {
+		out.Close()
+		return 0, err
+	}
+	info := struct{ DefaultDacl *windows.ACL }{dacl}
+	if err := windows.SetTokenInformation(out, tokenDefaultDacl, (*byte)(unsafe.Pointer(&info)), uint32(unsafe.Sizeof(info))); err != nil {
+		out.Close()
+		return 0, fmt.Errorf("default DACL: %w", err)
+	}
+	runtime.KeepAlive(sd)
+	return out, nil
+}
+
+// logonSID is the token's logon session SID, which the window station and desktop grant.
+func logonSID(t windows.Token) *windows.SID {
+	groups, err := t.GetTokenGroups()
+	if err != nil {
+		return nil
+	}
+	for _, g := range groups.AllGroups() {
+		if g.Attributes&windows.SE_GROUP_LOGON_ID == windows.SE_GROUP_LOGON_ID {
+			return g.Sid
+		}
+	}
+	return nil
+}
