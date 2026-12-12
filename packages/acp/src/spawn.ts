@@ -1,4 +1,5 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { tmpdir } from "node:os";
 import { resolveCommand, shellCommand, spawnEnv } from "./command.ts";
 import { killTree } from "./exec.ts";
 import type { AccountRuntime, Command } from "./index.ts";
@@ -75,12 +76,14 @@ export const localSpawner: Spawner = async (req) => {
   // `/bin/sh -c` (a process, a hand-off check) runs in the host's shell on Windows.
   const shell = shellCommand(req.command.command, req.command.args);
   const { command, args } = resolveCommand(shell.command, shell.args, env);
+  // A scratch request names the POSIX `/tmp`, which Windows lacks: there a missing folder fails the start as ENOENT.
+  const cwd = req.scratch === true && process.platform === "win32" ? tmpdir() : req.cwd;
   const child = spawn(command, args, {
     env,
-    cwd: req.cwd,
+    cwd,
     detached: true,
     windowsHide: true,
     stdio: ["pipe", "pipe", "pipe"],
   });
-  return { child, cwd: req.cwd, kill: () => killTree(child) };
+  return { child, cwd, kill: () => killTree(child) };
 };
