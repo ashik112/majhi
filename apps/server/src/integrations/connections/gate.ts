@@ -323,11 +323,38 @@ export function classifyCommand(line: string, held: readonly GateConnection[]): 
   // A command whose program the gate cannot see (`$?`, `$x.Name`, `$KUBECTL`) asks only when the line could
   // reach a connection at all: it names a held connection's program or variable, or hides what it runs. The
   // same rule as a line that cannot be parsed, so no shell's own syntax asks the owner.
-  if (result.unseenPrograms.length > 0 && mayUseConnection(line, held)) {
-    for (const action of result.unseenPrograms)
+  // Asked per piece, not per line: a piece asks only when it could start a connection's program itself, so a value
+  // left over from PowerShell syntax (`$d =`, `,$_.created_at`) never asks because glab appears elsewhere on the line.
+  for (const action of result.unseenPrograms) {
+    if (
+      mayUseConnection(action, held) ||
+      runsLineVariable(action, line) ||
+      (HELD_PROGRAM.test(action.trim()) && mayUseConnection(line, held))
+    ) {
       result.write(undefined, action, "majhi cannot tell which program it runs", held);
+    }
   }
   return result.verdict();
+}
+
+/**
+ * A program that may hold any other: a plain variable (`$tool`, `${TOOL}`, `$env:TOOL`, set by an earlier command) or
+ * a substitution (`$(which glab)`), possibly in a path. A property of a value (`$_.Name`, `$d.items[0]`) is not one.
+ */
+const HELD_PROGRAM = /^(?:\$\{?(?:env:)?[A-Za-z_]\w*\}?|\$\([^)]*\)|`[^`]*`)(?:[/\\][^\s]*)?(?:\s|$)/;
+
+/**
+ * Whether a command's program is a variable the line itself sets (`x=kubectl; $x delete pod`, `$k = "kubectl"; & $k`,
+ * `for x in ...`): what it runs was chosen on the line, so it may be any program, a connection's too.
+ */
+export function runsLineVariable(action: string, line: string): boolean {
+  const name = /^\$\{?(?:env:)?([A-Za-z_]\w*)/.exec(action.trim())?.[1];
+  if (name === undefined) return false;
+  const n = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(
+    String.raw`(?:^|[\s;&|(])(?:\$(?:env:)?${n}\s*[-+*/]?=[^=]|${n}=|(?:export|local|declare|readonly|set|read)\s+(?:-\w+\s+)*${n}\b|for\s+${n}\s+in\b|foreach\s*\(\s*\$${n}\s+in\b)`,
+    "i",
+  ).test(line);
 }
 
 /** Git subcommands that work on the local repo only: none reaches a remote or runs a configured program by name. */
@@ -503,6 +530,9 @@ class LineResult {
 
 const MAX_DEPTH = 8;
 
+/** Words that start the body of a POSIX loop or branch, followed by the command they run. */
+const SHELL_KEYWORDS = new Set(["do", "then", "else", "elif", "!", "time"]);
+
 function readLine(line: string, held: readonly GateConnection[], result: LineResult, depth: number): void {
   if (depth > MAX_DEPTH) throw new ShellParseError("Too many nested commands.");
   const parsed = parseLine(line);
@@ -519,6 +549,12 @@ function readCommand(
   const { words, assigned } = unwrap(cmd.words);
   const [program, ...args] = words;
   if (program === undefined) return;
+  // A shell keyword that starts the body of a loop or a branch (`do $g mr merge`, `then glab ...`): the command is
+  // what follows it.
+  if (SHELL_KEYWORDS.has(program) && args.length > 0) {
+    readCommand({ words: args, redirects: cmd.redirects }, held, result, depth + 1);
+    return;
+  }
   const name = basename(program);
   const intoFile = cmd.redirects.some(isFileWrite);
   const text = oneLine(words.join(" "));
@@ -532,8 +568,16 @@ function readCommand(
   }
   // PowerShell `$result = <command>` runs the command, whatever it is stored in (`$h['Auth'] = ...`,
   // `$o.Name += ...`).
-  if (new RegExp(`^${PS_TARGET}$`).test(program) && PS_ASSIGN.test(args[0] ?? "") && args.length > 1) {
-    readCommand({ words: args.slice(1), redirects: cmd.redirects }, held, result, depth + 1);
+  if (new RegExp(`^${PS_TARGET}$`).test(program) && PS_ASSIGN.test(args[0] ?? "")) {
+    // `$d = (glab api ...)`: the value in brackets is read as its own command, so the assignment itself runs nothing.
+    if (args.length === 1) result.other();
+    else readCommand({ words: args.slice(1), redirects: cmd.redirects }, held, result, depth + 1);
+    return;
+  }
+  // What is left of a PowerShell argument list after a call in it (`-f $_.a,$_.b.Substring(0,12),$_.c`): no shell
+  // runs a program whose name starts with a comma.
+  if (program.startsWith(",")) {
+    result.other();
     return;
   }
   // A PowerShell expression (`$env:X -eq 'true'`, `$n -gt 3`, `$a -and $b`) is a value, not a program.

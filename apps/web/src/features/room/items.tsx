@@ -759,7 +759,9 @@ function Permission({
       title={
         item.connection === undefined
           ? `${item.agent} asks to`
-          : `${item.agent} wants to change ${item.connection.name}`
+          : item.connection.id === undefined
+            ? `${item.agent} wants to run a command majhi could not check`
+            : `${item.agent} wants to change ${item.connection.name}`
       }
       line={
         item.connection === undefined
@@ -784,6 +786,16 @@ function Permission({
           {item.hint !== undefined && <p>{item.hint}</p>}
           {item.connection === undefined ? (
             <code className="font-mono break-words text-fg-soft">{toolLabel(item.title)}</code>
+          ) : item.connection.id === undefined ? (
+            // No connection was named: the whole command is what is asked about, with the part majhi could not read.
+            <>
+              <pre className="max-h-72 overflow-auto rounded-md border border-line bg-sunken p-2.5 font-mono text-xs whitespace-pre-wrap text-fg-soft">
+                {item.title}
+              </pre>
+              <p>
+                majhi could not read <code className="font-mono">{item.connection.action}</code>
+              </p>
+            </>
           ) : (
             <code className="font-mono break-words text-fg-soft">{item.connection.action}</code>
           )}

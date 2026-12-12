@@ -106,6 +106,20 @@ describe("PowerShell lines", () => {
     ["gh api repos/acme/shop -X DELETE", "write"],
     ["glab mr approve 47", "write"],
     ["$k='C:\\Users\\owner\\acme\\src'", "other"],
+    // A value in brackets is read as its own command; what is left of a format list after a call in it is no program.
+    [
+      '$d = (glab api "projects/acme%2Fshop/environments/7" | ConvertFrom-Json).last_deployment; $d | Select id,status | Format-List; glab api "projects/acme%2Fshop/deployments?per_page=10" | ConvertFrom-Json | % { $_ } | % { "{0} {1} {2}" -f $_.iid,$_.sha.Substring(0,12),$_.created_at }',
+      "other",
+    ],
+    ["$d = (glab mr merge 47)", "write"],
+    // A program chosen on the line, or hidden, still asks; a leftover value elsewhere on a glab line does not.
+    ["g=glab; $g mr merge 47", "write"],
+    ['$g = "glab"; $g mr merge 47', "write"],
+    ["for g in glab; do $g mr merge 47; done", "write"],
+    ["$GLAB mr merge 47", "write"],
+    ["$(which glab) mr merge 47", "write"],
+    ['glab mr view 47; "{0}" -f $_.iid,$_.sha.Substring(0,7),$_.title', "other"],
+    ['$d = (glab api "projects/acme%2Fshop/deployments" -X POST)', "write"],
   ])("a harmless setting is no command, a sensitive one is a write: %s is a %s", (line, expected) => {
     expect(kind(line, [gitlab])).toBe(expected);
   });
