@@ -25,7 +25,7 @@ import { Textarea } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
-import { SignIn } from "@/features/git-signin/sign-in";
+import { SIGN_IN_WITH, SignIn } from "@/features/git-signin/sign-in";
 import { useConfirmWebhook } from "@/lib/client-queries";
 import { cn } from "@/lib/cn";
 import { useConnectCommand } from "@/lib/connect-queries";
@@ -322,9 +322,7 @@ function GitFix({ view, orgs }: { view: ConnectionView; orgs: readonly OrgView[]
   const kind = (view.fields.provider?.value ?? "gitlab") as "github" | "gitlab" | "bitbucket";
   const host = view.fields.host?.value;
   // The Mac sign-in starts a real login on this computer, so it starts only when the owner asks.
-  const [mode, setMode] = useState<"choose" | "mac" | "token">(
-    host !== undefined || kind === "bitbucket" ? "token" : "choose",
-  );
+  const [mode, setMode] = useState<"choose" | "mac" | "token">(host !== undefined ? "token" : "choose");
   const name = scopeName(view.org, orgs);
   return (
     <div className="flex min-w-0 flex-col gap-3 border-t border-line pt-3">
@@ -333,9 +331,9 @@ function GitFix({ view, orgs }: { view: ConnectionView; orgs: readonly OrgView[]
           size="sm"
           variant={mode === "mac" ? "secondary" : "ghost"}
           onClick={() => setMode("mac")}
-          disabled={host !== undefined || kind === "bitbucket"}
+          disabled={host !== undefined}
         >
-          Sign in with {kind === "github" ? "gh" : "glab"}
+          Sign in with {SIGN_IN_WITH[kind]}
         </Button>
         <Button size="sm" variant={mode === "token" ? "secondary" : "ghost"} onClick={() => setMode("token")}>
           Paste a token

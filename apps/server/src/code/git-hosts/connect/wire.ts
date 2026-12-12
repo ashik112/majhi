@@ -28,6 +28,8 @@ const LS_REMOTE_TIMEOUT_MS = 60_000;
 const OPEN_URL_TIMEOUT_MS = 10_000;
 /** A CLI sign-in lasts 15 minutes at most on the helper; the call waits a little longer. */
 const CLI_LOGIN_TIMEOUT_MS = 16 * 60_000;
+/** GCM checks and maybe refreshes a token: a minute on the helper, a little more here. */
+const GCM_TOKEN_TIMEOUT_MS = 75_000;
 
 /** Git sign-in, tokens and clone jobs: the stateful parts of git connect, made once. */
 export interface GitConnect {
@@ -86,12 +88,26 @@ export interface GitConnectWiring {
     | undefined;
 }
 
-/** The tokens reader, made early so Ship and MRs read refreshed tokens. */
-export function createGitTokens(config: ConfigService, secrets: SecretStore, fetchFn: Fetch): GitTokens {
+/**
+ * The tokens reader, made early so Ship and MRs read refreshed tokens. A Bitbucket sign-in through
+ * Git Credential Manager is refreshed by the host helper, from that workspace's own GCM store.
+ */
+export function createGitTokens(
+  config: ConfigService,
+  secrets: SecretStore,
+  fetchFn: Fetch,
+  hostLink?: HostLink | undefined,
+): GitTokens {
   return new GitTokens({
     orgs: async () => (await config.sections()).orgs,
     secrets: { get: (name) => secrets.get(name), set: (name, value) => secrets.set(name, value) },
     fetch: fetchFn,
+    ...(hostLink === undefined
+      ? {}
+      : {
+          gcmToken: async (org: string, username: string) =>
+            (await hostLink.call("git.gcmToken", { org, username }, GCM_TOKEN_TIMEOUT_MS)).token,
+        }),
   });
 }
 
@@ -127,6 +143,11 @@ export function createGitConnect(w: GitConnectWiring): GitConnect {
       const name = ref.replace(/^secret:/, "");
       if ((await w.secretService.referencedBy(name)).length > 0) return;
       await w.secrets.delete(name);
+    },
+    gcmLogout: async (org) => {
+      if (link?.isConnected()) {
+        await link.call("git.gcmLogout", { org }, GCM_TOKEN_TIMEOUT_MS);
+      }
     },
     publicProfile: (host, account) => fetchPublicProfile(host, account),
     writeOrg: async (id, patch, change) => {

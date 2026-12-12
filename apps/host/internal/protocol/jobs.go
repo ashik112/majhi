@@ -40,6 +40,8 @@ const (
 	MethodGitClone           = "git.clone"
 	MethodGitLsRemote        = "git.lsRemote"
 	MethodGitCredential      = "git.credential"
+	MethodGitGCMToken        = "git.gcmToken"
+	MethodGitGCMLogout       = "git.gcmLogout"
 	MethodSSHUnlock          = "ssh.unlock"
 	MethodSecretsKeySave     = "secretsKey.save"
 	MethodSecretsKeyRestore  = "secretsKey.restore"
@@ -132,6 +134,13 @@ type (
 	GitCredentialParams struct {
 		Host     string `json:"host"`
 		Username string `json:"username"`
+	}
+	GitGCMTokenParams struct {
+		Org      string `json:"org"`
+		Username string `json:"username"`
+	}
+	GitGCMLogoutParams struct {
+		Org string `json:"org"`
 	}
 	SSHUnlockParams struct {
 		Key        string `json:"key"`
@@ -308,7 +317,7 @@ func parseParams(method string, raw json.RawMessage) (any, error) {
 		return decode(raw, func(p *ClipboardParams) error { return between("text", p.Text, 1, 8192) })
 	case MethodGitCliLogin:
 		return decode(raw, func(p *GitCliLoginParams) error {
-			if !IsSignInID(p.SignIn) || (p.CLI != "gh" && p.CLI != "glab") || !IsID(p.Org) {
+			if !IsSignInID(p.SignIn) || (p.CLI != "gh" && p.CLI != "glab" && p.CLI != "gcm") || !IsID(p.Org) {
 				return errors.New("bad sign-in")
 			}
 			host, ok := NormalizeGitHost(p.Host)
@@ -372,6 +381,23 @@ func parseParams(method string, raw json.RawMessage) (any, error) {
 				return err
 			}
 			return between("username", p.Username, 1, 255)
+		})
+	case MethodGitGCMToken:
+		return decode(raw, func(p *GitGCMTokenParams) error {
+			if !IsID(p.Org) {
+				return errors.New("org")
+			}
+			if strings.ContainsAny(p.Username, "\r\n\x00") {
+				return errors.New("username")
+			}
+			return between("username", p.Username, 1, 255)
+		})
+	case MethodGitGCMLogout:
+		return decode(raw, func(p *GitGCMLogoutParams) error {
+			if !IsID(p.Org) {
+				return errors.New("org")
+			}
+			return nil
 		})
 	case MethodSSHUnlock:
 		return decode(raw, func(p *SSHUnlockParams) error {

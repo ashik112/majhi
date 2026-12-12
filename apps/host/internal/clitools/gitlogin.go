@@ -44,6 +44,13 @@ type LoginDeps struct {
 	// Env is passed on when set, so the CLI has a temp folder and a locale. Nothing else of the helper's.
 	Env     map[string]string
 	Timeout time.Duration
+	// GCM is the absolute path of Git Credential Manager, or "" when there is none. It signs in to
+	// Bitbucket Cloud (`cli` "gcm", see git/gcm.go).
+	GCM func() string
+	// Run runs GCM's follow-up commands (`git credential approve`). Default: run.Exec.
+	Run run.Func
+	// OS picks GCM's store kind (runtime.GOOS).
+	OS string
 }
 
 // LoginDir is the folder a workspace's CLI sign-in runs in. org is a workspace id, so it never leaves the folder.
@@ -176,6 +183,9 @@ func (l *Logins) Cancel(signIn string) bool {
 
 // Login signs in. It answers `missing` when the CLI is not installed.
 func (l *Logins) Login(params protocol.GitCliLoginParams, progress func(protocol.LoginProgress)) (protocol.GitCliLoginResult, error) {
+	if params.CLI == "gcm" {
+		return l.loginGCM(params, progress)
+	}
 	file := l.deps.Find(params.CLI)
 	if file == "" {
 		return protocol.GitCliLoginResult{State: "missing"}, nil

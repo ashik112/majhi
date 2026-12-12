@@ -2,6 +2,7 @@ import {
   type CommandMeta,
   type ConnectionFailure,
   DEFAULT_GIT_HOST,
+  GCM_CLIENT_ID,
   type GitAccount,
   type GitCli,
   type GitCliLoginResult,
@@ -29,8 +30,12 @@ const DEFAULT_INTERVAL_MS = 5_000;
 const SLOW_DOWN_MS = 5_000;
 /** How long `git.signIn.start` waits for the CLI to print its page before it gives up. */
 const CLI_PAGE_TIMEOUT_MS = 30_000;
-/** The CLI each host signs in with. */
-const CLI_OF = { github: "gh", gitlab: "glab" } as const satisfies Record<"github" | "gitlab", GitCli>;
+/** The CLI each host signs in with. Bitbucket Cloud: Git Credential Manager. */
+const CLI_OF = { github: "gh", gitlab: "glab", bitbucket: "gcm" } as const satisfies Record<MrHost, GitCli>;
+/** What the owner reads when a CLI fails to start. */
+const CLI_NAME: Record<GitCli, string> = { gh: "gh", glab: "glab", gcm: "Git Credential Manager" };
+/** Bitbucket Cloud's OAuth access tokens last 2 hours (GCM does not say). */
+const GCM_EXPIRES_IN_S = 7200;
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const nameOf = (ref: string) => ref.replace(/^secret:/, "");
@@ -66,6 +71,11 @@ export interface SignInDeps {
   saveSecret: (input: { value: string; label: string }) => Promise<{ ref: string }>;
   /** Removes a secret when nothing in majhi.yaml or the agent files names it any more. */
   dropSecret: (ref: string) => Promise<void>;
+  /**
+   * Erases one workspace's Git Credential Manager sign-in on the owner's computer (`git.gcmLogout`).
+   * Undefined, or the helper away: nothing to erase there now.
+   */
+  gcmLogout?: ((org: string) => Promise<void>) | undefined;
   /** Public name and email of an account, to fill an org identity that is empty. */
   publicProfile: (host: string, account: string) => Promise<{ name: string; email: string } | undefined>;
   /** Writes one org's git accounts, `mr_tokens` and identity: one config commit. */
@@ -120,10 +130,16 @@ export class SignInService {
       host,
       reason,
     });
-    if (input.kind === "bitbucket") return paste("bitbucket");
+    const cli = this.deps.cli;
+    if (input.kind === "bitbucket") {
+      // Bitbucket Cloud through Git Credential Manager on the owner's computer, else a token.
+      if (host !== DEFAULT_GIT_HOST.bitbucket || cli?.connected() !== true) return paste("bitbucket");
+      this.stopOpen(input.org, host);
+      const started = await this.startCli(cli, { org: input.org, kind: "bitbucket", host }, meta);
+      return started === "missing" ? paste("bitbucket") : started;
+    }
     const kind = input.kind;
     this.stopOpen(input.org, host);
-    const cli = this.deps.cli;
     if (host === DEFAULT_GIT_HOST[kind] && cli?.connected() === true) {
       const started = await this.startCli(cli, { org: input.org, kind, host }, meta);
       if (started !== "missing") return started;
@@ -196,24 +212,25 @@ export class SignInService {
    */
   private async startCli(
     cli: CliRunner,
-    input: { org: string; kind: "github" | "gitlab"; host: string },
+    input: { org: string; kind: MrHost; host: string },
     meta: CommandMeta,
   ): Promise<SignInStart | "missing"> {
-    const name = CLI_OF[input.kind];
+    const cliName = CLI_OF[input.kind];
+    const name = CLI_NAME[cliName];
     const flow = this.flows.start({
       org: input.org,
       kind: input.kind,
       host: input.host,
       expiresInMs: MAX_FLOW_MS,
       meta,
-      secret: { kind: "cli", cli: name },
+      secret: { kind: "cli", cli: cliName },
       shown: {},
     });
     let showPage: (page: { url: string; code?: string | undefined }) => void = () => undefined;
     const page = new Promise<{ url: string; code?: string | undefined }>((resolve) => {
       showPage = resolve;
     });
-    const job = cli.login({ signIn: flow.id, cli: name, org: input.org, host: input.host }, (p) =>
+    const job = cli.login({ signIn: flow.id, cli: cliName, org: input.org, host: input.host }, (p) =>
       showPage(p),
     );
     void job.then(
@@ -268,8 +285,9 @@ export class SignInService {
     const { url, code } = first.page;
     if (code !== undefined) this.flows.show(flow.id, { userCode: code, verificationUri: url });
     else this.flows.show(flow.id, { authorizeUrl: url });
-    const opened = await this.deps.openUrl(url).catch(() => false);
-    return code !== undefined
+    // Git Credential Manager opens its own page (with its own state); a second tab would not work.
+    const opened = cliName === "gcm" ? true : await this.deps.openUrl(url).catch(() => false);
+    return code !== undefined && input.kind !== "bitbucket"
       ? {
           state: "device",
           signIn: flow.id,
@@ -298,6 +316,21 @@ export class SignInService {
     if (result.state === "missing") return;
     if (result.state === "cancelled") {
       this.flows.cancel(id);
+      return;
+    }
+    if (flow.secret.kind === "cli" && flow.secret.cli === "gcm") {
+      if (result.account === undefined) {
+        this.flows.failed(
+          id,
+          "Git Credential Manager did not say which Bitbucket account signed in. Start again.",
+        );
+        return;
+      }
+      // The refresh token stays in the workspace's own GCM store; majhi keeps who to refresh for.
+      await this.finish(flow, { access_token: result.token, expires_in: GCM_EXPIRES_IN_S }, GCM_CLIENT_ID, {
+        org: flow.org,
+        username: result.account,
+      });
       return;
     }
     const now = (this.deps.now ?? Date.now)();
@@ -405,6 +438,8 @@ export class SignInService {
     const host = input.host ?? DEFAULT_GIT_HOST[input.kind];
     const cred = credentialOf(org, input.kind, host);
     const base = { org: input.org, kind: input.kind, host };
+    // What Git Credential Manager keeps for this workspace goes too, refresh token included.
+    if (input.kind === "bitbucket" && host === DEFAULT_GIT_HOST.bitbucket) await this.eraseGcm(input.org);
     if (cred.tokenRef === undefined) {
       return { ...base, removed: false, revoke: "local" };
     }
@@ -476,6 +511,14 @@ export class SignInService {
       change,
     );
     for (const ref of dropped) await this.deps.dropSecret(ref).catch(() => undefined);
+    if (host === DEFAULT_GIT_HOST.bitbucket && !rest.some((a) => a.host === host && a.token !== undefined)) {
+      await this.eraseGcm(input.org);
+    }
+  }
+
+  /** Erases the workspace's Git Credential Manager sign-in on the owner's computer, best effort. */
+  private async eraseGcm(org: string): Promise<void> {
+    await this.deps.gcmLogout?.(org).catch(() => undefined);
   }
 
   private async runDevice(id: string): Promise<void> {
@@ -519,7 +562,12 @@ export class SignInService {
   }
 
   /** Checks the token with the host, then saves it or asks the owner to confirm a reused account. */
-  private async finish(flow: Flow, answer: TokenAnswer, clientId: string): Promise<void> {
+  private async finish(
+    flow: Flow,
+    answer: TokenAnswer,
+    clientId: string,
+    gcm?: NonNullable<OAuthGrant["gcm"]>,
+  ): Promise<void> {
     let account: string;
     try {
       account = await whoAmI(this.deps.fetch, flow.kind, flow.host, answer.access_token);
@@ -542,22 +590,27 @@ export class SignInService {
       );
       return;
     }
+    const expiresAt = new Date(
+      (this.deps.now ?? Date.now)() + (answer.expires_in ?? 7200) * 1000,
+    ).toISOString();
     const grant: OAuthGrant | undefined =
-      flow.kind === "github" || answer.refresh_token === undefined
-        ? undefined
-        : {
-            v: 1,
-            kind: flow.kind,
-            host: flow.host,
-            clientId,
-            refreshToken: answer.refresh_token,
-            expiresAt: new Date(
-              (this.deps.now ?? Date.now)() + (answer.expires_in ?? 7200) * 1000,
-            ).toISOString(),
-            ...((answer.scope ?? answer.scopes)
-              ? { scope: (answer.scope ?? answer.scopes ?? "").slice(0, 500) }
-              : {}),
-          };
+      gcm !== undefined
+        ? { v: 1, kind: flow.kind, host: flow.host, clientId, gcm, expiresAt }
+        : flow.kind === "github" || answer.refresh_token === undefined
+          ? undefined
+          : {
+              v: 1,
+              kind: flow.kind,
+              host: flow.host,
+              clientId,
+              refreshToken: answer.refresh_token,
+              expiresAt: new Date(
+                (this.deps.now ?? Date.now)() + (answer.expires_in ?? 7200) * 1000,
+              ).toISOString(),
+              ...((answer.scope ?? answer.scopes)
+                ? { scope: (answer.scope ?? answer.scopes ?? "").slice(0, 500) }
+                : {}),
+            };
     const held: HeldToken = { token: answer.access_token, ...(grant === undefined ? {} : { grant }) };
     const orgs = await this.deps.orgs();
     const others = alsoUsedBy(orgs, flow.org, flow.host, account);
@@ -618,6 +671,16 @@ export class SignInService {
           await this.deps.dropSecret(old.oauth).catch(() => undefined);
           if (old.token !== undefined) await this.deps.dropSecret(old.token).catch(() => undefined);
         }
+      }
+      // A token that replaces a Git Credential Manager sign-in leaves nothing of it behind. A new GCM
+      // sign-in already replaced the old store on the helper.
+      const viaGcm = flow.secret.kind === "cli" && flow.secret.cli === "gcm";
+      if (
+        flow.host === DEFAULT_GIT_HOST.bitbucket &&
+        !viaGcm &&
+        previous.some((a) => a.oauth !== undefined)
+      ) {
+        await this.eraseGcm(flow.org);
       }
       this.flows.done(flow.id, {
         account,

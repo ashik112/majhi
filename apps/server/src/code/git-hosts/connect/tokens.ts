@@ -63,7 +63,15 @@ export interface GitTokensDeps {
   };
   fetch: Fetch;
   now?: () => number;
+  /**
+   * A fresh Bitbucket token of a workspace signed in through Git Credential Manager, from the host
+   * helper (`git.gcmToken`), never interactive. Undefined: such a grant cannot be refreshed here.
+   */
+  gcmToken?: ((org: string, username: string) => Promise<string>) | undefined;
 }
+
+/** Bitbucket Cloud's OAuth access tokens last 2 hours; GCM does not say when one expires. */
+export const GCM_TOKEN_LIFETIME_MS = 2 * 60 * 60_000;
 
 export type TokenUse<T> =
   | { state: "ok"; value: T; account: string | undefined }
@@ -171,9 +179,10 @@ export class GitTokens {
     const task = (async () => {
       // Another refresh may have finished while this one waited: read the grant again.
       const current = (await this.grant(oauthRef)) ?? grant;
-      // Only GitLab grants are refreshed. A Bitbucket OAuth grant from an older majhi has no
-      // consumer any more: the owner signs in again with an API token.
-      if (current.kind !== "gitlab") {
+      if (current.gcm !== undefined) return this.refreshGcm(tokenRef, oauthRef, current, current.gcm);
+      // Only GitLab grants are refreshed here. A Bitbucket OAuth grant from an older majhi has no
+      // consumer any more: the owner signs in again.
+      if (current.kind !== "gitlab" || current.refreshToken === undefined) {
         throw new TokenRefused(`${current.host} needs a new sign-in for this workspace.`);
       }
       const answer = await refreshToken(
@@ -194,6 +203,34 @@ export class GitTokens {
     })();
     this.inFlight.set(tokenRef, task);
     return task.finally(() => this.inFlight.delete(tokenRef));
+  }
+
+  /**
+   * Asks the host helper for the workspace's current token from its own GCM store. GCM refreshes it
+   * there when it expired, without a prompt; a GCM that cannot answers `refused`, so the owner is
+   * asked to sign in again. Only the grant's own workspace is asked.
+   */
+  private async refreshGcm(
+    tokenRef: string,
+    oauthRef: string,
+    grant: OAuthGrant,
+    gcm: NonNullable<OAuthGrant["gcm"]>,
+  ): Promise<string> {
+    const again = `${grant.host} needs a new sign-in for this workspace.`;
+    if (this.deps.gcmToken === undefined) throw new TokenRefused(again);
+    let token: string;
+    try {
+      token = await this.deps.gcmToken(gcm.org, gcm.username);
+    } catch {
+      throw new TokenRefused(again);
+    }
+    const next: OAuthGrant = {
+      ...grant,
+      expiresAt: new Date(this.now() + GCM_TOKEN_LIFETIME_MS).toISOString(),
+    };
+    await this.deps.secrets.set(nameOf(oauthRef), JSON.stringify(next));
+    await this.deps.secrets.set(nameOf(tokenRef), token);
+    return token;
   }
 }
 

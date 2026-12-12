@@ -105,8 +105,25 @@ export function buildEnv(
       Object.assign(env, withGitConfig(env, [["core.excludesFile", git.excludesFile]]));
     }
   }
-  return env;
+  return Object.assign(env, AGENT_GIT_CREDENTIALS_OFF, withGitConfig(env, AGENT_GIT_CONFIG));
 }
+
+/**
+ * Agents never get git credentials from this computer (SPEC 5.1): majhi's own git pushes and fetches
+ * for them. On Windows, Git's system config names Git Credential Manager (`credential.helper=manager`),
+ * which would hand an agent the owner's own saved logins or open a browser sign-in. So a run's git
+ * empties the helper list in the command-line scope (it wins over system, global and repo config),
+ * never asks for a password, and GCM (whatever starts it) never interacts. A workspace's own GCM
+ * namespace (Bitbucket sign-in) is only ever used by the host helper.
+ */
+export const AGENT_GIT_CREDENTIALS_OFF: Readonly<Record<string, string>> = {
+  GIT_TERMINAL_PROMPT: "0",
+  GCM_INTERACTIVE: "false",
+};
+const AGENT_GIT_CONFIG: readonly (readonly [string, string])[] = [
+  ["credential.helper", ""],
+  ["credential.interactive", "false"],
+];
 
 /**
  * The environment with git settings added in the command-line scope, after any `GIT_CONFIG_COUNT`

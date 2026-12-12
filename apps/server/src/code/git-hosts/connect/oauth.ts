@@ -252,12 +252,17 @@ export async function whoAmI(fetchFn: Fetch, kind: MrHost, host: string, token: 
 
 /**
  * Where the owner removes majhi's access by hand, for hosts majhi cannot revoke on. GitHub lists a
- * `gh` sign-in under Authorized OAuth Apps ("GitHub CLI") and a pasted token under Tokens.
+ * `gh` sign-in under Authorized OAuth Apps ("GitHub CLI") and a pasted token under Tokens. Bitbucket
+ * lists a Git Credential Manager sign-in under its app authorizations.
  */
 export function revokePage(kind: MrHost, host: string, signedIn: boolean): string {
   if (kind === "github")
     return signedIn ? "https://github.com/settings/applications" : "https://github.com/settings/tokens";
-  if (kind === "bitbucket") return "https://id.atlassian.com/manage-profile/security/api-tokens";
+  if (kind === "bitbucket") {
+    return signedIn && host === "bitbucket.org"
+      ? "https://bitbucket.org/account/settings/app-authorizations/"
+      : "https://id.atlassian.com/manage-profile/security/api-tokens";
+  }
   return signedIn
     ? `https://${host}/-/user_settings/applications`
     : `https://${host}/-/user_settings/personal_access_tokens`;

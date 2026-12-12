@@ -15,7 +15,7 @@ import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { SignIn } from "@/features/git-signin/sign-in";
+import { SIGN_IN_WITH, SignIn } from "@/features/git-signin/sign-in";
 import { useConnectCatalog, useConnectCommand, useConnectStatus } from "@/lib/connect-queries";
 import { useConnectionCommand, useConnections } from "@/lib/connection-queries";
 import { describeError } from "@/lib/errors";
@@ -176,25 +176,19 @@ export function GitHostBody({
       (c.fields.host?.value ?? DEFAULT_GIT_HOST[kind]) === DEFAULT_GIT_HOST[kind],
   );
   // The Mac sign-in starts a real login on this computer, so it starts only when the owner asks.
-  const [mode, setMode] = useState<"choose" | "mac" | "token">(kind === "bitbucket" ? "token" : "choose");
+  const [mode, setMode] = useState<"choose" | "mac" | "token">("choose");
   const name = orgs.find((o) => o.id === org)?.name ?? org;
   return (
     <div className="flex max-w-[660px] flex-col gap-4">
-      {kind !== "bitbucket" && (
-        <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
-          <legend className="sr-only">How to sign in</legend>
-          <Button variant={mode === "mac" ? "secondary" : "ghost"} size="sm" onClick={() => setMode("mac")}>
-            Sign in with {kind === "github" ? "gh" : "glab"}
-          </Button>
-          <Button
-            variant={mode === "token" ? "secondary" : "ghost"}
-            size="sm"
-            onClick={() => setMode("token")}
-          >
-            Paste a token
-          </Button>
-        </fieldset>
-      )}
+      <fieldset className="m-0 flex min-w-0 flex-wrap items-center gap-2 border-0 p-0">
+        <legend className="sr-only">How to sign in</legend>
+        <Button variant={mode === "mac" ? "secondary" : "ghost"} size="sm" onClick={() => setMode("mac")}>
+          Sign in with {SIGN_IN_WITH[kind]}
+        </Button>
+        <Button variant={mode === "token" ? "secondary" : "ghost"} size="sm" onClick={() => setMode("token")}>
+          Paste a token
+        </Button>
+      </fieldset>
       {signedIn !== undefined ? (
         <p className="rounded-lg border border-line bg-sunken px-3 py-2 text-sm text-fg-muted text-pretty">
           {name} is already signed in to {DEFAULT_GIT_HOST[kind]}
@@ -209,8 +203,8 @@ export function GitHostBody({
       ) : (
         ssh !== undefined && (
           <p className="rounded-lg border border-line bg-sunken px-3 py-2 text-sm text-fg-muted text-pretty">
-            git already works over SSH as <span className="font-mono text-fg">{ssh.account}</span>. Add{" "}
-            {kind === "bitbucket" ? "the API token" : "a sign-in"} for pull requests and the API.
+            git already works over SSH as <span className="font-mono text-fg">{ssh.account}</span>. Add a
+            sign-in for pull requests and the API.
           </p>
         )
       )}

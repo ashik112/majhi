@@ -14,8 +14,10 @@ import { IdSchema, MrHostSchema } from "../team/accounts.ts";
  * - GitLab: the GitLab CLI's browser login (`glab auth login --web`) for gitlab.com, the same way.
  *   Without `glab`, or on a self-hosted GitLab: a pasted personal access token. Tokens from glab
  *   last about 2 hours; majhi refreshes them with glab's public client ID.
- * - Bitbucket: an Atlassian API token with scopes, pasted with the Atlassian account email. No
- *   admin access is needed.
+ * - Bitbucket Cloud: Git Credential Manager's browser sign-in (shipped with Git for Windows), run
+ *   by the host helper in a GCM namespace and store of the workspace's own. Tokens last 2 hours;
+ *   majhi asks the helper for a fresh one, which GCM refreshes without a prompt. Without GCM, and on
+ *   Bitbucket Server: a pasted token (an Atlassian API token with the account email for Cloud).
  *
  * See docs/briefs/onboarding-and-git-connect.md for the flows and the security rules.
  */
@@ -118,10 +120,14 @@ export const GitAppsConfigSchema = z.strictObject({
 });
 export type GitAppsConfig = z.infer<typeof GitAppsConfigSchema>;
 
+/** The `clientId` of a grant made by Git Credential Manager's own Bitbucket OAuth app. */
+export const GCM_CLIENT_ID = "git-credential-manager";
+
 /**
  * The OAuth grant behind a signed-in token, saved as JSON in `secrets.age` under the git account's
- * `oauth` reference. Only GitLab has one: GitHub OAuth App tokens do not expire, and Bitbucket API
- * tokens are pasted. A `bitbucket` grant from an older majhi is not refreshed any more.
+ * `oauth` reference. GitLab has one, and Bitbucket Cloud signed in through Git Credential Manager
+ * (`gcm`): GitHub OAuth App tokens do not expire, and pasted tokens have none. A `bitbucket` grant
+ * from an older majhi (no `gcm`) is not refreshed any more.
  * majhi refreshes the access token before `expiresAt` and rewrites both secrets in place, so the
  * references in majhi.yaml never change and no config commit is made.
  */
@@ -129,9 +135,15 @@ export const OAuthGrantSchema = z.strictObject({
   v: z.literal(1),
   kind: MrHostSchema,
   host: GitHostNameSchema,
-  /** The client ID the grant was made with (majhi's, or `GLAB_CLIENT_ID`). Refreshing needs the same one. */
+  /** The client ID the grant was made with (majhi's, `GLAB_CLIENT_ID` or `GCM_CLIENT_ID`). Refreshing needs the same one. */
   clientId: OAuthClientIdSchema,
-  refreshToken: z.string().min(1).max(4096),
+  /** Absent for a `gcm` grant: GCM keeps the refresh token in the workspace's own GCM store. */
+  refreshToken: z.string().min(1).max(4096).optional(),
+  /**
+   * A Bitbucket Cloud sign-in through Git Credential Manager: the workspace whose GCM namespace and
+   * store hold the refresh token, and the Bitbucket user name GCM refreshes for. Holds no secret.
+   */
+  gcm: z.strictObject({ org: IdSchema, username: z.string().min(1).max(255) }).optional(),
   /** When the access token stops working. */
   expiresAt: z.iso.datetime(),
   scope: z.string().max(500).optional(),
@@ -165,7 +177,8 @@ export type GitAppsSetInput = z.input<typeof GitAppsSetInputSchema>;
 
 /**
  * Why a sign-in asks for a pasted token instead of a browser sign-in:
- * - `bitbucket`: Bitbucket always takes an Atlassian API token.
+ * - `bitbucket`: no browser sign-in for Bitbucket this time (no Git Credential Manager on this
+ *   computer, or a Bitbucket Server): it takes a token.
  * - `no-cli`: the host's CLI (`gh`, `glab`) is not installed on this computer.
  * - `no-helper`: the host helper is not connected, so majhi cannot run the CLI.
  * - `self-hosted`: a GitLab other than gitlab.com.
@@ -342,7 +355,8 @@ export const SignInStartInputSchema = z.object({
 /**
  * - `device` (GitHub through `gh`, or majhi's own device flow): show `userCode` and open
  *   `verificationUri`. Follow the flow with `git.signIn.poll` and the `signins` events topic.
- * - `browser` (GitLab through `glab`): the host's page is open in the browser; the sign-in ends
+ * - `browser` (GitLab through `glab`, Bitbucket Cloud through Git Credential Manager, which opens
+ *   the page itself): the host's page is open in the browser; the sign-in ends
  *   by itself once the owner approves there. `authorizeUrl` is the link to show when it is not.
  * - `paste`: no browser sign-in this time. Show `gitTokenHelp(kind, host, org, reason)` and send the
  *   token with `git.signIn.token`.
@@ -365,7 +379,7 @@ export const SignInStartSchema = z.discriminatedUnion("state", [
   z.object({
     state: z.literal("browser"),
     signIn: SignInIdSchema,
-    kind: z.enum(["github", "gitlab"]),
+    kind: MrHostSchema,
     host: z.string(),
     /** The host's authorize page. Holds no secret. */
     authorizeUrl: z.url(),
