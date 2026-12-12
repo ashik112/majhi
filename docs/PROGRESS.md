@@ -20,7 +20,7 @@ Branch from `feat/windows-app`. With `MAJHI_RUNNER=local` the server and its pac
 - A run's environment gets the Windows system variables and its `HOME` as `USERPROFILE`.
 - Path containment (`isInside`) reads Windows paths: both slashes, letters without case, other drives and shares outside, `C:x` never inside. Project roots refuse `C:\`, `C:\Users`, Windows, Program Files and ProgramData.
 - The task terminal opens Git Bash or PowerShell in ConPTY.
-- `MAJHI_RUNNER=sandbox` refuses to start agents on Windows until the Windows sandbox is plugged in.
+- `MAJHI_RUNNER=sandbox` on Windows: client workspaces run through client protection (see "Client protection on Windows").
 
 **Known.**
 - Codex does not run natively on Windows: its gate launcher (`docker/codex/launcher.sh`) is a sh script that codex-acp cannot start. majhi refuses Codex sessions there with a clear message.
