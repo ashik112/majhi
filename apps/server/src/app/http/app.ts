@@ -27,7 +27,7 @@ export interface AppDeps {
   /** Git commit the image was built from. `/health` reports it so a browser can tell a new server from the old one. */
   commit?: string;
   /** Id of the web bundle served from `webDist`. `/health` reports it so an open tab can tell it is out of date. */
-  build?: string | undefined;
+  build?: (() => string | undefined) | undefined;
   /** Built web app. When it has no index.html, `/` explains that instead. */
   webDist: string;
   dispatch: Dispatch;
@@ -83,14 +83,16 @@ export function createApp(deps: AppDeps): Hono {
     });
   }
 
-  app.get("/health", (c) =>
-    c.json({
+  app.get("/health", (c) => {
+    // Read on each ask: the page files can be replaced under a running server.
+    const build = deps.build?.();
+    return c.json({
       status: "ok",
       version: deps.version,
       commit: deps.commit ?? "dev",
-      ...(deps.build === undefined ? {} : { build: deps.build }),
-    } satisfies Health),
-  );
+      ...(build === undefined ? {} : { build }),
+    } satisfies Health);
+  });
 
   app.post("/api/cmd/:name", async (c) => {
     // JSON requires a preflight across origins; the API guard above enforces the configured origin.

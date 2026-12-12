@@ -92,7 +92,8 @@ export function createMajhi(env: ServerEnv, options: MajhiAppOptions = {}): Majh
   );
   services.admin.bind(dispatch);
   services.bindCaptain(dispatch);
-  const build = readBuildId(env.webDist);
+  // Read on each ask: the page files can be replaced under a running server, and a stale id makes every tab reload.
+  const build = () => readBuildId(env.webDist);
   const app = createApp({
     origin: env.browserOrigin ?? env.origin,
     version: env.version,

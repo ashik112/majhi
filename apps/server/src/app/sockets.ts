@@ -44,7 +44,7 @@ export function attachSockets(
     origin?: string;
     isRunner?: (address: string | undefined) => boolean;
     events: EventHub;
-    build?: string | undefined;
+    build?: (() => string | undefined) | undefined;
     terminals: TerminalManager;
     rooms: RoomFeed;
     /** The test browser: who a run's token is, and how its upgrade is passed on. Absent without a runner. */
@@ -71,7 +71,7 @@ export function attachSockets(
     if (origin !== undefined && !isOwnerOrigin(origin, deps.origin)) return reject(socket, 403, "Forbidden");
 
     if (path === "/api/events") {
-      wss.handleUpgrade(req, socket, head, (ws) => serveEvents(ws, deps.events, deps.build));
+      wss.handleUpgrade(req, socket, head, (ws) => serveEvents(ws, deps.events, deps.build?.()));
       return;
     }
     const match = TERMINAL_PATH.exec(path);
