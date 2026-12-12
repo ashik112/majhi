@@ -46,6 +46,11 @@ const EnvSchema = z.object({
   /** How majhi was installed: `docker` (`make up`, the default) or `desktop` (the app, apps/desktop). */
   MAJHI_INSTALL: z.enum(["docker", "desktop"]).default("docker"),
   /**
+   * `on`: the server stops, as on SIGTERM, when its stdin closes. The desktop app on Windows sets it: no signal
+   * reaches a child there, and an app that crashes closes the pipe too.
+   */
+  MAJHI_STDIN_STOP: z.enum(["on", "off"]).default("off"),
+  /**
    * The host helper's token, when the process that started this server gave one to it and its helper (the desktop
    * app does, fresh at each launch). Then `host.token` is not read, so no other helper can poll this server.
    */
@@ -151,6 +156,8 @@ export interface ServerEnv {
   secretsKeyFile: string;
   /** `MAJHI_INSTALL`: Docker (`make up`) or the desktop app. Decides what majhi can fix itself and what it advises. */
   install: "docker" | "desktop";
+  /** `MAJHI_STDIN_STOP=on`: stop when stdin closes. */
+  stdinStop?: boolean;
   /** `MAJHI_HOST_TOKEN`: the helper's token from the environment, used instead of `host.token`. */
   hostToken?: string;
   /** `MAJHI_SSH_AGENT=off`: the owner turned off the SSH agent for majhi's git. */
@@ -228,6 +235,7 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
     commit: env.MAJHI_COMMIT ?? "dev",
     secretsKeyFile: env.MAJHI_SECRETS_KEY_FILE,
     install: env.MAJHI_INSTALL,
+    stdinStop: env.MAJHI_STDIN_STOP === "on",
     ...(env.MAJHI_HOST_TOKEN === undefined ? {} : { hostToken: env.MAJHI_HOST_TOKEN }),
     sshAgentOff: env.MAJHI_SSH_AGENT === "off",
     runtime: { base: baseEnv(source), adapters, usage, ...claudeProfile },

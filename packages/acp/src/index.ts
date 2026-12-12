@@ -27,6 +27,11 @@ export interface BaseEnv {
   LANG?: string;
   /** Where the image keeps Playwright's browsers, so agents can run browser tests. */
   PLAYWRIGHT_BROWSERS_PATH?: string;
+  /**
+   * `1` when majhi runs as the desktop app's binary with Electron run as Node. On Windows the app starts the
+   * adapters as that binary (no sh wrapper sets it there), so every run carries it, as the wrapper's do elsewhere.
+   */
+  ELECTRON_RUN_AS_NODE?: string;
 }
 
 export interface RuntimeOptions {

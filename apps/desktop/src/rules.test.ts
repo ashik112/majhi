@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  commandLineQuery,
+  forceKillTree,
   helperEnv,
   isListeningLine,
   isMajhiUrl,
   opensOutside,
   originOf,
   parseShellPath,
+  platformRules,
   serverEnv,
 } from "./rules.ts";
 
@@ -39,8 +42,6 @@ describe("the server's environment", () => {
     node: "/Applications/majhi.app/Contents/Resources/majhi/bin/node",
     helper: "/Applications/majhi.app/Contents/Resources/majhi/bin/majhi-host",
     codexGate: "/Applications/majhi.app/Contents/Resources/majhi/codex",
-    codexJs:
-      "/Applications/majhi.app/Contents/Resources/majhi/server/node_modules/@openai/codex/bin/codex.js",
     read: ["/Applications/majhi.app/Contents"],
   };
   const env = serverEnv({
@@ -60,6 +61,15 @@ describe("the server's environment", () => {
     version: "1.2.3",
     home: "/Users/owner",
     hostToken: "launch-token",
+    platform: "darwin",
+    execPath: "/Applications/majhi.app/Contents/MacOS/majhi",
+  });
+
+  it("starts the adapters through PATH and lets the server find the owner's Codex", () => {
+    expect(env.MAJHI_ADAPTER_CLAUDE).toBeUndefined();
+    expect(env.MAJHI_CODEX_JS).toBeUndefined();
+    expect(env.MAJHI_CODEX_NODE).toBe(`${bundle.node}/node`);
+    expect(env.MAJHI_STDIN_STOP).toBeUndefined();
   });
 
   it("pins majhi to loopback and the sandbox, whatever the app was started with", () => {
@@ -91,6 +101,75 @@ describe("the server's environment", () => {
   });
 });
 
+describe("the server's environment on Windows", () => {
+  const app = "C:\\Users\\owner\\AppData\\Local\\Programs\\majhi";
+  const root = `${app}\\resources\\majhi`;
+  const exe = `${app}\\majhi.exe`;
+  const claudeJs = `${root}\\server\\node_modules\\@agentclientprotocol\\claude-agent-acp\\dist\\index.js`;
+  const codexJs = `${root}\\server\\node_modules\\@agentclientprotocol\\codex-acp\\bin\\codex-acp.js`;
+  const bundle = {
+    serverMain: `${root}\\server\\dist\\main.js`,
+    webDist: `${root}\\web`,
+    adapters: `${root}\\bin\\adapters`,
+    node: `${root}\\bin\\node`,
+    helper: `${root}\\bin\\majhi-host.exe`,
+    codexGate: `${root}\\codex`,
+    read: [app],
+    adapterEntries: { "claude-agent-acp": claudeJs, "codex-acp": codexJs, other: "C:\\x.js" },
+  };
+  const env = serverEnv({
+    base: {
+      USERPROFILE: "C:\\Users\\owner",
+      Path: "C:\\Windows\\system32;C:\\Program Files\\nodejs",
+      MAJHI_RUNNER: "local",
+    },
+    shellPath: "C:\\Windows\\system32;C:\\Program Files\\nodejs;C:\\Windows\\system32",
+    port: 7070,
+    bundle,
+    version: "1.2.3",
+    home: "C:\\Users\\owner",
+    hostToken: "launch-token",
+    platform: "win32",
+    execPath: exe,
+  });
+
+  it("has one PATH, joined with semicolons, the adapters first and the bundled node last", () => {
+    expect(env.Path).toBeUndefined();
+    expect(env.PATH).toBe(
+      `${bundle.adapters};C:\\Windows\\system32;C:\\Program Files\\nodejs;${bundle.node}`,
+    );
+  });
+
+  it("starts each adapter as the app's own binary with its JS, run as Node", () => {
+    expect(JSON.parse(env.MAJHI_ADAPTER_CLAUDE ?? "")).toEqual([exe, claudeJs]);
+    expect(JSON.parse(env.MAJHI_ADAPTER_CODEX ?? "")).toEqual([exe, codexJs]);
+    expect(env.ELECTRON_RUN_AS_NODE).toBe("1");
+    expect(Object.keys(env).filter((k) => k.startsWith("MAJHI_ADAPTER_"))).toHaveLength(2);
+  });
+
+  it("stops the server through its stdin and keeps Windows paths", () => {
+    expect(env.MAJHI_STDIN_STOP).toBe("on");
+    expect(env.MAJHI_RUNNER).toBe("sandbox");
+    expect(env.MAJHI_SECRETS_KEY_FILE).toBe("C:\\Users\\owner\\.config\\majhi\\secrets.key");
+    expect(env.MAJHI_CODEX_NODE).toBeUndefined();
+  });
+});
+
+describe("what differs on Windows", () => {
+  it("names the helper and reads PATH without a login shell", () => {
+    expect(platformRules("win32")).toMatchObject({ helper: "majhi-host.exe", loginShellPath: false, delimiter: ";" });
+    expect(platformRules("linux")).toMatchObject({ helper: "majhi-host", loginShellPath: true, delimiter: ":" });
+  });
+
+  it("reads a process's command line and ends its tree by a whole process id only", () => {
+    expect(commandLineQuery("darwin", 42)).toEqual({ command: "ps", args: ["-o", "command=", "-p", "42"] });
+    const win = commandLineQuery("win32", 42.9);
+    expect(win.command).toBe("powershell.exe");
+    expect(win.args.at(-1)).toBe("(Get-CimInstance Win32_Process -Filter 'ProcessId=42').CommandLine");
+    expect(forceKillTree(42)).toEqual({ command: "taskkill", args: ["/PID", "42", "/T", "/F"] });
+  });
+});
+
 describe("the host helper's environment", () => {
   it("serves the app's server and drops the app's own settings", () => {
     const env = helperEnv({
@@ -103,6 +182,7 @@ describe("the host helper's environment", () => {
       shellPath: "/opt/homebrew/bin:/usr/bin",
       origin: "http://127.0.0.1:7071",
       hostToken: "launch-token",
+      platform: "darwin",
     });
     // No MAJHI_REPO: the helper never runs Docker majhi's update from the app.
     expect(env).toEqual({
