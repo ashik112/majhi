@@ -78,5 +78,13 @@ describe("the installed agent CLIs", () => {
     runtime.adapters = { codex: { command: "node", args: ["fake-agent.ts"] } };
     expect(await clis.env("codex")).toEqual({});
     expect(await clis.installed("codex")).toBe(true);
+    // The desktop app's bundled adapter, named the same way, still starts the installed CLI.
+    runtime.adapters = {
+      claude: {
+        command: "C:\\Programs\\majhi\\majhi.exe",
+        args: ["server\\node_modules\\@agentclientprotocol\\claude-agent-acp\\dist\\index.js"],
+      },
+    };
+    expect(await clis.env("claude")).toEqual({ CLAUDE_CODE_EXECUTABLE: claude });
   });
 });

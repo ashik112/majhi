@@ -172,8 +172,15 @@ export class AgentClis implements InstalledClis {
   }
 
   /** A tool whose adapter is replaced (a test's fake agent) starts no CLI of its own. */
+  /**
+   * A test or fake adapter that starts no CLI. The desktop app on Windows also names the bundled adapters this way
+   * (apps/desktop/src/rules.ts): those still start the installed CLI, so they are not replacements.
+   */
   private replaced(tool: ToolId): boolean {
-    return this.input.runtime.adapters?.[tool] !== undefined;
+    const adapter = this.input.runtime.adapters?.[tool];
+    if (adapter === undefined) return false;
+    const bundled = tool === "claude" ? "claude-agent-acp" : "codex-acp";
+    return ![adapter.command, ...adapter.args].some((part) => part.replaceAll("\\", "/").includes(`/${bundled}/`));
   }
 
   async installed(tool: ToolId): Promise<boolean> {
