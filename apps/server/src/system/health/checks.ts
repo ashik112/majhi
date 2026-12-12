@@ -365,6 +365,11 @@ export async function checkSshAgent(
         "Turned off with MAJHI_SSH_AGENT=off, so git over SSH cannot use your keys. Run `make up` without that setting to turn it on.",
     };
   }
+  // Windows OpenSSH has no SSH_AUTH_SOCK: ssh reads the key files itself, or its agent service through a pipe.
+  // Whether a key reaches each host is the git login check's job.
+  if (process.platform === "win32") {
+    return { ...base, status: "pass", detail: "Git over SSH uses Windows OpenSSH and your key files." };
+  }
   const socket = process.env.SSH_AUTH_SOCK;
   const reload = host !== undefined && helperConnected(host) ? { fix: { label: "Reload SSH keys" } } : {};
   if (socket === undefined || socket === "") {

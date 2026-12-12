@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip } from "node:zlib";
@@ -11,11 +12,18 @@ const GZIP_LEVEL = 3;
 const TAR_ENV = { ...process.env, COPYFILE_DISABLE: "1" };
 
 /**
+ * Windows: its own bsdtar. Git for Windows puts GNU tar first on PATH, which reads `C:\...` as a remote host
+ * (`host:path`) and fails on every folder.
+ */
+const TAR =
+  process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+
+/**
  * A folder as a gzip-compressed tar stream. The stream ends only after `tar` exited cleanly and
  * errors when it did not, so a half archive is never mistaken for a whole one.
  */
 export function packDir(dir: string): Readable {
-  const tar = spawn("tar", ["-cf", "-", "-C", dir, "."], { env: TAR_ENV, stdio: ["ignore", "pipe", "pipe"] });
+  const tar = spawn(TAR, ["-cf", "-", "-C", dir, "."], { env: TAR_ENV, stdio: ["ignore", "pipe", "pipe"] });
   let stderr = "";
   tar.stderr.on("data", (c: Buffer) => {
     if (stderr.length < 2000) stderr += c.toString();
@@ -28,10 +36,20 @@ export function packDir(dir: string): Readable {
   });
   exited.catch(() => undefined);
   const gzip = tar.stdout.pipe(createGzip({ level: GZIP_LEVEL }));
+  let done = false;
   return Readable.from(
     (async function* () {
-      for await (const chunk of gzip) yield chunk as Buffer;
-      await exited;
+      try {
+        for await (const chunk of gzip) yield chunk as Buffer;
+        await exited;
+        done = true;
+      } finally {
+        // A reader that gave up (a full disk) leaves tar running and holding the folder (Windows: EBUSY on removal).
+        if (!done && tar.exitCode === null) {
+          tar.kill();
+          await exited.catch(() => undefined);
+        }
+      }
     })(),
   );
 }
@@ -45,7 +63,7 @@ const TAR_CLOSED = new Set(["EPIPE", "ENOTCONN", "ERR_STREAM_PREMATURE_CLOSE", "
  * manifest, so nothing outside the list survives.
  */
 export async function unpackTo(source: Readable, dir: string): Promise<void> {
-  const tar = spawn("tar", ["-xf", "-", "-C", dir, "--no-same-owner"], {
+  const tar = spawn(TAR, ["-xf", "-", "-C", dir, "--no-same-owner"], {
     env: TAR_ENV,
     stdio: ["pipe", "ignore", "pipe"],
   });
