@@ -23,6 +23,7 @@ import (
 	"majhi/host/internal/config"
 	"majhi/host/internal/hostlog"
 	"majhi/host/internal/platform"
+	"majhi/host/internal/protect"
 	"majhi/host/internal/run"
 	"majhi/host/internal/service"
 	"majhi/host/internal/ssh"
@@ -34,6 +35,10 @@ var version = "0.0.0"
 
 func main() {
 	config.DefaultVersion = version
+	// Client protection on Windows (the service, sandbox-run): it needs none of the helper's own settings.
+	if code, ok := protect.Main(os.Args[1:]); ok {
+		os.Exit(code)
+	}
 	if err := start(); err != nil {
 		// Goes to stderr, which the login service (the LaunchAgent on macOS, the systemd user unit on
 		// Linux and WSL2) appends to ~/.majhi/logs/host.out, and the service restarts the helper.
