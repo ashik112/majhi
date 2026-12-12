@@ -5,6 +5,7 @@ package protect
 import (
 	"errors"
 	"fmt"
+	"runtime"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -164,4 +165,130 @@ func enablePrivilege(name string) {
 	privs := windows.Tokenprivileges{PrivilegeCount: 1}
 	privs.Privileges[0] = windows.LUIDAndAttributes{Luid: luid, Attributes: windows.SE_PRIVILEGE_ENABLED}
 	_ = windows.AdjustTokenPrivileges(token, false, &privs, 0, nil, nil)
+}
+
+// One folder's own access list, read and written without touching anything inside it. SetFileSecurity stores
+// the list as given: no inherited entry is recomputed and nothing is passed down to children, so the cost is
+// one write whatever the folder holds.
+
+var (
+	procSetFileSecurityW      = advapi32.NewProc("SetFileSecurityW")
+	procCreateRestrictedToken = advapi32.NewProc("CreateRestrictedToken")
+)
+
+const controlKept = windows.SE_DACL_PROTECTED | windows.SE_DACL_AUTO_INHERITED
+
+// readFolder reads path's DACL control flags and every entry, inherited ones included.
+func readFolder(path string) (windows.SECURITY_DESCRIPTOR_CONTROL, []ACE, error) {
+	sd, err := windows.GetNamedSecurityInfo(path, windows.SE_FILE_OBJECT, windows.DACL_SECURITY_INFORMATION)
+	if err != nil {
+		return 0, nil, fmt.Errorf("cannot read the rights of %s: %w", path, err)
+	}
+	control, _, _ := sd.Control()
+	dacl, _, err := sd.DACL()
+	if err != nil || dacl == nil {
+		return 0, nil, fmt.Errorf("%s has no access list", path)
+	}
+	return control & controlKept, aclEntries(dacl), nil
+}
+
+func buildACL(list []ACE) (*windows.ACL, []uint32, error) {
+	size := 8
+	for _, a := range list {
+		size += len(a.Raw)
+	}
+	buf := make([]uint32, (size+3)/4)
+	acl := (*windows.ACL)(unsafe.Pointer(&buf[0]))
+	if r, _, err := procInitializeAcl.Call(uintptr(unsafe.Pointer(acl)), uintptr(len(buf)*4), aclRevision); r == 0 {
+		return nil, nil, err
+	}
+	for _, a := range list {
+		if r, _, err := procAddAce.Call(uintptr(unsafe.Pointer(acl)), aclRevision, 0xFFFFFFFF,
+			uintptr(unsafe.Pointer(&a.Raw[0])), uintptr(len(a.Raw))); r == 0 {
+			return nil, nil, err
+		}
+	}
+	return acl, buf, nil
+}
+
+// writeFolder writes path's DACL as given, with the control flags it had, and nothing else.
+func writeFolder(path string, control windows.SECURITY_DESCRIPTOR_CONTROL, list []ACE) error {
+	acl, buf, err := buildACL(list)
+	if err != nil {
+		return err
+	}
+	sd, err := windows.NewSecurityDescriptor()
+	if err != nil {
+		return err
+	}
+	if err := sd.SetDACL(acl, true, false); err != nil {
+		return err
+	}
+	// SetFileSecurity keeps the auto-inherited flag only when it is asked to (AUTO_INHERIT_REQ), which for a
+	// file object changes nothing else: the list is stored as given.
+	set := control & controlKept
+	if set&windows.SE_DACL_AUTO_INHERITED != 0 {
+		set |= windows.SE_DACL_AUTO_INHERIT_REQ
+	}
+	if err := sd.SetControl(controlKept|windows.SE_DACL_AUTO_INHERIT_REQ, set); err != nil {
+		return err
+	}
+	r, _, err := procSetFileSecurityW.Call(uintptr(unsafe.Pointer(utf16(path))), windows.DACL_SECURITY_INFORMATION,
+		uintptr(unsafe.Pointer(sd)))
+	runtime.KeepAlive(buf)
+	if r == 0 {
+		return fmt.Errorf("cannot change the rights of %s: %w", path, err)
+	}
+	return nil
+}
+
+// addToFolder adds entries to one folder only, unless they are there already.
+func addToFolder(path, sddl string) error {
+	add, err := sddlACEs(sddl)
+	if err != nil {
+		return err
+	}
+	control, current, err := readFolder(path)
+	if err != nil {
+		return err
+	}
+	list, changed := AddACEs(current, add)
+	if !changed {
+		return nil
+	}
+	return writeFolder(path, control, WithInherited(list, current))
+}
+
+// removeFromFolder removes sid's explicit entries from one folder only.
+func removeFromFolder(path string, sid *windows.SID) error {
+	control, current, err := readFolder(path)
+	if errors.Is(err, windows.ERROR_FILE_NOT_FOUND) || errors.Is(err, windows.ERROR_PATH_NOT_FOUND) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	list, changed := RemoveSID(current, sid.String())
+	if !changed {
+		return nil
+	}
+	return writeFolder(path, control, WithInherited(list, current))
+}
+
+// noTraverseToken is a primary token like from, without SeChangeNotifyPrivilege (bypass traverse checking): a
+// process with it is checked for traverse on every folder of every path, so a deny on one folder closes
+// everything below it. No SID is disabled or restricting, so it opens what the user opens otherwise.
+func noTraverseToken(from windows.Token) (windows.Token, error) {
+	var luid windows.LUID
+	if err := windows.LookupPrivilegeValue(nil, utf16("SeChangeNotifyPrivilege"), &luid); err != nil {
+		return 0, err
+	}
+	del := windows.LUIDAndAttributes{Luid: luid}
+	var out windows.Token
+	r, _, err := procCreateRestrictedToken.Call(uintptr(from), 0, 0, 0, 1, uintptr(unsafe.Pointer(&del)), 0, 0,
+		uintptr(unsafe.Pointer(&out)))
+	if r == 0 {
+		return 0, err
+	}
+	return out, nil
 }

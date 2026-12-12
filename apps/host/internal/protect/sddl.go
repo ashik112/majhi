@@ -168,3 +168,15 @@ func OpensToAll(list []ACE) bool {
 	}
 	return false
 }
+
+// WithInherited is an explicit list followed by the inherited entries of current, in their order: the whole
+// list of one folder written on its own (no propagation), where Windows does not recompute inherited entries.
+func WithInherited(explicitList, current []ACE) []ACE {
+	out := append([]ACE(nil), explicitList...)
+	for _, a := range current {
+		if a.Inherited {
+			out = append(out, a)
+		}
+	}
+	return out
+}
