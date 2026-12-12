@@ -1,4 +1,4 @@
-import { type QueueGroup, type TaskSummary, taskLabel } from "@majhi/shared";
+import { PRIVATE, type QueueGroup, type TaskSummary, taskLabel } from "@majhi/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -178,7 +178,35 @@ export function ConsoleScreen() {
     setPane(2);
     setChatOpen(true);
   }, []);
+  const toast = useToast();
   const acts = useConsoleActions(openChat);
+
+  // A task that arrives in Up next or Ideas (the captain or an agent made it) opens its group and says so.
+  const seenRails = useRef<ReadonlySet<string> | undefined>(undefined);
+  useEffect(() => {
+    if (data.loading) return;
+    const lists: [RailId, readonly TaskSummary[]][] = [
+      ["queued", data.rails.queued],
+      ["ideas", data.rails.ideas],
+    ];
+    const now = new Set(lists.flatMap(([, list]) => list.map((t) => t.id)));
+    const before = seenRails.current;
+    seenRails.current = now;
+    if (before === undefined) return;
+    for (const [rail, list] of lists) {
+      const added = list.filter((t) => !before.has(t.id));
+      if (added.length === 0) continue;
+      setOpenRails((prev) => new Set(prev).add(rail));
+      const first = added[0];
+      if (first === undefined) continue;
+      toast(
+        added.length === 1
+          ? `New task in ${rail === "queued" ? "Up next" : "Ideas"}: ${first.id} · ${taskLabel(first)}`
+          : `${added.length} new tasks in ${rail === "queued" ? "Up next" : "Ideas"}`,
+        { action: { label: "Open", onClick: () => openChat(first.id) } },
+      );
+    }
+  }, [data.loading, data.rails, openChat, toast]);
 
   // Deep links: an old address or a link from elsewhere names a decision, a chat or a pane.
   const { id: linkId, chat: linkChat, pane: linkPane } = search;
@@ -497,7 +525,6 @@ export function ConsoleScreen() {
     [data.tasks],
   );
   const client = useQueryClient();
-  const toast = useToast();
   /** Make it a task, on a follow-up of a case: the one way a case's follow-up becomes a task. */
   const makeTaskOfFollowUp = useCallback(
     (task: string, followUp: string) => {
@@ -657,7 +684,9 @@ export function ConsoleScreen() {
           hues={data.hues}
           orgs={data.orgs}
           openCount={openCount}
-          orgCount={data.work.length}
+          orgCount={
+            new Set([...data.work.map((g) => g.org), ...data.rails.queued.map((t) => t.org ?? PRIVATE)]).size
+          }
           unreadOf={(id) => unreadById.get(id) ?? 0}
           nowLineOf={nowLineOf}
           waitsOnOf={waitsOnOf}

@@ -19,8 +19,9 @@ function byAtDesc(a: RoomItem, b: RoomItem): number {
 
 /**
  * The one read of a room that the owner sees (newest first, by time).
- * - The desk (the owner's current Captain chat) is the one conversation: its own lines and the untagged lines of every lane of every workspace, merged and each tagged with its workspace.
- * - A captain lane is the workspace thread: the untagged lines of every lane of the workspace, merged. Lines about a task stay out.
+ * - The desk (the owner's current Captain chat) is the one conversation: its own lines and every line of every lane of every workspace, merged and each tagged with its workspace.
+ * - A captain lane is the workspace thread: every line of every lane of the workspace, merged. A line about a task stays in it
+ *   too: the owner asked there and reads the answer there.
  * - A task is its own room plus the lane lines tagged `about` it, only from the lanes of its own workspace.
  * - Anything else (a chat, the root chat) is its own room.
  * `olderThan` is an `at` bound, exclusive.
@@ -36,12 +37,7 @@ export function roomWithCaptain(
   if (view === undefined) return store.room.pageAt(task.id, limit, olderThan);
   if (view.deskChat() === task.id) {
     const lanes = view.allLanes();
-    const page = store.room.mergedPage(
-      [task.id, ...lanes.map((l) => l.chat)],
-      { untagged: true },
-      limit,
-      bounds,
-    );
+    const page = store.room.mergedPage([task.id, ...lanes.map((l) => l.chat)], { all: true }, limit, bounds);
     const orgOf = new Map(lanes.map((l) => [l.chat, l.org]));
     return {
       ...page,
@@ -53,7 +49,7 @@ export function roomWithCaptain(
   }
   const laneOrg = view.orgOfLane(task.id);
   if (laneOrg !== undefined) {
-    return store.room.mergedPage(view.lanesOf(laneOrg), { untagged: true }, limit, bounds);
+    return store.room.mergedPage(view.lanesOf(laneOrg), { all: true }, limit, bounds);
   }
   const own = store.room.pageAt(task.id, limit, olderThan);
   if (task.kind === "chat") return own;
@@ -65,7 +61,7 @@ export function roomWithCaptain(
   return { items: all.slice(0, limit), more: own.more || tagged.more || client.more || all.length > limit };
 }
 
-/** Where a line written in `task` is shown live: a thread line to every lane of the workspace, a tagged line to its task. */
+/** Where a line written in `task` is shown live: every lane of the workspace and the desk, and its task too when it is about one. */
 export function showTargets(
   view: CaptainView | undefined,
   task: string,
@@ -73,7 +69,7 @@ export function showTargets(
 ): string[] {
   const org = view?.orgOfLane(task);
   if (view === undefined || org === undefined) return [task];
-  if (about !== undefined) return [about];
   const desk = view.deskChat();
-  return desk === undefined ? view.lanesOf(org) : [...view.lanesOf(org), desk];
+  const thread = desk === undefined ? view.lanesOf(org) : [...view.lanesOf(org), desk];
+  return about === undefined ? thread : [about, ...thread];
 }

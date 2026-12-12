@@ -246,7 +246,7 @@ export class RoomRepo {
    */
   mergedPage(
     rooms: readonly string[],
-    which: { about: string } | { untagged: true },
+    which: { about: string } | { untagged: true } | { all: true },
     limit: number,
     bounds: { olderThan?: string; newerThan?: string } = {},
   ): { items: RoomItem[]; more: boolean } {
@@ -254,7 +254,9 @@ export class RoomRepo {
     const tag =
       "about" in which
         ? and(eq(roomItems.about, which.about), inArray(roomItems.type, CAPTAIN_LINES_IN_TASK))
-        : sql`${roomItems.about} IS NULL`;
+        : "all" in which
+          ? undefined
+          : sql`${roomItems.about} IS NULL`;
     const rows = this.db
       .select()
       .from(roomItems)
