@@ -1,4 +1,5 @@
 import { REMARK_PLUGINS } from "@majhi/shared/markdown";
+import { useRouter } from "@tanstack/react-router";
 import { type ReactNode, useMemo } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import { AgentRef } from "@/features/agent-drawer/agent-ref";
@@ -9,7 +10,7 @@ import { useTaskIds } from "@/lib/task-queries";
 import { CITE_PROP, remarkCites } from "./cite-refs";
 import { CopyButton } from "./copy-button";
 import { useHighlight } from "./highlight";
-import { classifyTarget, presentFileLink, safeHref } from "./links";
+import { classifyTarget, presentFileLink, remarkAppLinks, safeHref } from "./links";
 import { TaskFileLink, type TaskFiles, TaskFileView } from "./media";
 import { AGENT_REF_PROP, remarkTaskRefs, TASK_REF_PROP } from "./task-refs";
 
@@ -94,6 +95,24 @@ function InlineCode({ text }: { text: string }) {
   );
 }
 
+/** A link to a page of majhi: it opens here, in the app, not in a browser tab. */
+function AppPageLink({ href, children }: { href: string; children: ReactNode }) {
+  const router = useRouter();
+  return (
+    <a
+      href={href}
+      className="md-link"
+      onClick={(e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        router.history.push(href);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 function buildComponents({ task, baseDir, cites }: Scope): Components {
   return {
     a({ href, children }) {
@@ -106,6 +125,7 @@ function buildComponents({ task, baseDir, cites }: Scope): Components {
           </a>
         );
       }
+      if (target.type === "app") return <AppPageLink href={target.href}>{children}</AppPageLink>;
       if (target.type === "file" && task !== undefined) {
         return (
           <TaskFileLink
@@ -252,6 +272,7 @@ export function Markdown({
   const remarkPlugins = useMemo<Options["remarkPlugins"]>(
     () => [
       ...REMARK_PLUGINS,
+      remarkAppLinks,
       [remarkTaskRefs, { known, agents }],
       ...(cites === undefined ? [] : [[remarkCites, { known: cites.known }] as [typeof remarkCites, object]]),
     ],

@@ -4,6 +4,8 @@
  * what the viewer links to and nothing else. The plugin list is `@majhi/shared/markdown`.
  */
 
+import { PAGE_PATH } from "../system/screens.ts";
+
 /** Options of rehype-highlight. `detect: false`: a fence without a language stays plain. */
 export const HIGHLIGHT_OPTIONS = { detect: false } as const;
 
@@ -24,6 +26,20 @@ export function safeHref(href: string): string | undefined {
   if (HAS_SCHEME.test(href) && !/^file:\/\//i.test(href)) return undefined;
   if (href.startsWith("//") || href.startsWith("#") || href === "") return undefined;
   return href;
+}
+
+/** The first segments of majhi's own pages, from the one page table. */
+const APP_PAGE_PATHS: ReadonlySet<string> = new Set(Object.values(PAGE_PATH).filter((p) => p !== "/"));
+
+/**
+ * A link to one of majhi's own pages (`/settings/connections?org=acme&add=digitalocean`, `/t/ACME-4`),
+ * or undefined. The page opens inside majhi; anything else that starts with `/` is not one.
+ */
+export function appPageHref(href: string): string | undefined {
+  if (!href.startsWith("/") || href.startsWith("//")) return undefined;
+  const path = (href.split(/[?#]/)[0] ?? "").replace(/\/+$/, "");
+  if (APP_PAGE_PATHS.has(path) || /^\/t\/[A-Z][A-Z0-9]{0,9}-[1-9][0-9]*$/.test(path)) return href;
+  return undefined;
 }
 
 /**

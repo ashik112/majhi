@@ -1,6 +1,6 @@
 import { type OrgView, PRIVATE, type ServiceEntry } from "@majhi/shared";
 import { ArrowLeft, Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,11 +24,14 @@ import { TokenForm } from "./token-form";
 export function AddDialog({
   orgs,
   defaultOrg,
+  service,
   onClose,
   onOpen,
 }: {
   orgs: readonly OrgView[];
   defaultOrg: string | undefined;
+  /** A service id from a link (`?add=digitalocean`): its card opens at once. */
+  service?: string | undefined;
   onClose: () => void;
   /** A connection was made: open it. */
   onOpen: (connection: string) => void;
@@ -41,6 +44,15 @@ export function AddDialog({
   const [busy, setBusy] = useState(false);
   const cards = useMemo(() => addCards(catalog.data?.services ?? []), [catalog.data]);
   const shown = cards.filter((c) => matchesCard(c, query));
+  // A linked service opens its card once the catalog is here.
+  const linked = useRef(false);
+  useEffect(() => {
+    if (linked.current || service === undefined || cards.length === 0) return;
+    linked.current = true;
+    const card = cards.find((c) => [...c.services, ...c.others].some((s) => s.id === service));
+    if (card !== undefined) setPicked(card);
+    else setQuery(service);
+  }, [cards, service]);
 
   /** Connections of this workspace (and Global) that belong to a card. */
   const heldBy = (card: AddCard) => {

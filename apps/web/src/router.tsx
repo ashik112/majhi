@@ -29,6 +29,8 @@ export interface AppSearch {
   signin?: "start";
   /** On Connections: the connection shown. */
   connection?: string;
+  /** On Connections: open Add connection on this service (`digitalocean`), for a link from the captain. */
+  add?: string;
   /** On Agents: open the new-agent form in this group (root or an org id). */
   create?: string;
   /** A file of the open task, shown in the viewer drawer. */
@@ -84,6 +86,7 @@ function validateSearch(search: Record<string, unknown>): AppSearch {
   const account = text(search.account);
   const signin = search.signin === "start" ? "start" : undefined;
   const connection = text(search.connection);
+  const add = text(search.add);
   const create = text(search.create);
   const file = text(search.file);
   const fileTask = TaskIdSchema.safeParse(search.fileTask).data;
@@ -119,6 +122,7 @@ function validateSearch(search: Record<string, unknown>): AppSearch {
     ...(account ? { account } : {}),
     ...(account && signin ? { signin } : {}),
     ...(connection ? { connection } : {}),
+    ...(add ? { add } : {}),
     ...(create ? { create } : {}),
     ...(file ? { file } : {}),
     ...(file && fileTask ? { fileTask } : {}),

@@ -38,7 +38,9 @@ export function ConnectionsView() {
   const toast = useToast();
   const { org: orgFilter } = useOrgFilter();
   const [linked, setLinked] = useSearchParam("connection");
-  const [adding, setAdding] = useState(false);
+  // A link (`?add=digitalocean&org=acme`) opens Add connection on that service at once.
+  const [addService, setAddService] = useSearchParam("add");
+  const [adding, setAdding] = useState(addService !== undefined);
   const [query, setQuery] = useState("");
   const check = useConnectionCommand("connections.test");
   const [checking, setChecking] = useState<ReadonlySet<string>>(new Set());
@@ -180,9 +182,14 @@ export function ConnectionsView() {
         <AddDialog
           orgs={orgList}
           defaultOrg={orgFilter}
-          onClose={() => setAdding(false)}
+          service={addService}
+          onClose={() => {
+            setAdding(false);
+            setAddService(undefined);
+          }}
           onOpen={(id) => {
             setAdding(false);
+            setAddService(undefined);
             setLinked(id);
           }}
         />

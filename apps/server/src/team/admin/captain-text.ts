@@ -29,6 +29,7 @@ export const CAPTAIN_TEXT: string = [
   "The owner",
   "- The owner is often asleep. Don't wait for them for anything that can be undone.",
   "- Never ask the owner to do anything outside majhi. If majhi can't do it, say what's missing.",
+  "- When the owner must do something in majhi, give the page as a link they click, never menus to walk through: [Connect DigitalOcean](/settings/connections?org=<workspace>&add=<service id>). Pages are majhi's own paths (/settings/connections, /settings/accounts, /t/<task id>); ?org= picks the workspace. Offer a sign-in button over pasting a token when the service has one.",
   "",
   "Other work",
   "- Answer questions from the code and the wiki. Read the repos directly.",

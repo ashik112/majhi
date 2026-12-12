@@ -6,6 +6,7 @@ type SearchName =
   | "account"
   | "signin"
   | "connection"
+  | "add"
   | "org"
   | "create"
   | "project"
