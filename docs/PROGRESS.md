@@ -1,3 +1,15 @@
+## Client protection on Windows, 2026-12-12
+
+Branch `feat/windows-client-protection`, from `feat/windows-app`. Client workspaces' agents run as a hidden Windows user each (DECISIONS 2026-12-12).
+
+**What works (tested without admin).**
+- `majhi-host service run --dry --pipe <name>` serves the same protocol, running runs as the current user. Go tests on Windows: stdio relay, stdin, exit codes, `.cmd` files through cmd.exe, a closed client killing the run and what it started, refused folders, "protection is off" when no service answers, the pipe owner check. Pure tests: request checks, user names, path rules, DACL text, firewall ports, argv quoting against the C runtime's parser, `.cmd` quoting, PATHEXT lookup, frames, SSH key passphrase detection.
+- The server: `MAJHI_RUNNER=sandbox` on Windows starts full-access runs as the owner and client runs through `majhi-host sandbox-run`; with protection off they are refused (`protection.status`, `protection.turnOn`). Checked end to end from Node against the dry service.
+- The web: a strip with the one sentence and Turn on when a client workspace waits, and the state with Turn on under a sandboxed workspace's Computer access.
+
+**Only with admin (the owner's machine).** The real install, user creation, ACLs, firewall rules, LogonUser and the window station of runs as another user. Steps are in the branch's hand-off.
+
+**Known.** The service's copy of the helper is updated only by another elevated install. ACLs given to removed workspaces are revoked; protected DACLs stay. Firewall rules, not WFP. A run's read-only mounts become readable for good by that workspace's user (rights persist across runs within the workspace).
 ## The server on Windows, natively (no WSL, no Docker), 2026-12-12
 
 Branch from `feat/windows-app`. With `MAJHI_RUNNER=local` the server and its packages run on Windows.
@@ -8,7 +20,7 @@ Branch from `feat/windows-app`. With `MAJHI_RUNNER=local` the server and its pac
 - A run's environment gets the Windows system variables and its `HOME` as `USERPROFILE`.
 - Path containment (`isInside`) reads Windows paths: both slashes, letters without case, other drives and shares outside, `C:x` never inside. Project roots refuse `C:\`, `C:\Users`, Windows, Program Files and ProgramData.
 - The task terminal opens Git Bash or PowerShell in ConPTY.
-- `MAJHI_RUNNER=sandbox` refuses to start agents on Windows until the Windows sandbox is plugged in.
+- `MAJHI_RUNNER=sandbox` on Windows: client workspaces run through client protection (see "Client protection on Windows").
 
 **Known.**
 - Codex does not run natively on Windows: its gate launcher (`docker/codex/launcher.sh`) is a sh script that codex-acp cannot start. majhi refuses Codex sessions there with a clear message.

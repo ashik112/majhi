@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { DetailSection } from "@/components/ui/list-detail";
 import { Select } from "@/components/ui/select";
 import { ORG_COLORS, orgColorName } from "@/features/accounts/model";
+import { ProtectionState } from "@/features/protection/client-protection";
 import { cn } from "@/lib/cn";
 import { describeError } from "@/lib/errors";
 import { useRenameOrg, useUpdateOrg } from "@/lib/studio-queries";
@@ -286,6 +287,7 @@ export function OrgSettings({ org, onRenamed }: { org: OrgView; onRenamed: (id: 
               </Select>
             )}
           </Field>
+          {draft.pcAccess === "sandboxed" && org.id !== PRIVATE && <ProtectionState />}
           <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
             <legend className="mb-1.5 p-0 text-sm text-fg-faint">Color</legend>
             <div className="flex h-[34px] items-center gap-2">

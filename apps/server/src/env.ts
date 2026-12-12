@@ -83,6 +83,10 @@ const EnvSchema = z.object({
   MAJHI_SANDBOX_HIDE: z.string().optional(),
   /** With MAJHI_RUNNER=sandbox: more folders every run may read, like a tool installed outside PATH. PATH-style list. */
   MAJHI_SANDBOX_READ: z.string().optional(),
+  /** On Windows, with MAJHI_RUNNER=sandbox: the host helper, `majhi-host.exe`, whose service runs client workspaces' agents. */
+  MAJHI_HOST_BIN: AbsolutePath.optional(),
+  /** Tests only: the pipe of a dry client protection service (`majhi-host service run --dry`), in place of the real one. */
+  MAJHI_PROTECT_PIPE: z.string().optional(),
   /**
    * With MAJHI_RUNNER=sandbox or local: the folder holding Codex's launcher and hook (`launcher.sh`, `hook.mjs`,
    * from docker/codex). Default: the repo's docker/codex. The desktop app passes its own copy.
@@ -188,6 +192,8 @@ export interface RunnerEnv {
   mode: "local" | "container" | "sandbox";
   /** With `sandbox`: folders to hide from every run, and to let every run read, besides the ones majhi finds. */
   sandbox: { hide: string[]; read: string[] };
+  /** On Windows, with `sandbox`: the host helper that starts client workspaces' runs (client protection), and a test pipe. */
+  protect?: { helper: string; pipe?: string };
   /**
    * With `sandbox` and `local`: where Codex's launcher and hook are (`gate`), and Codex itself (`js`) when it is
    * not the one beside codex-acp. Every Codex session there starts through them.
@@ -266,6 +272,14 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
     runner: {
       mode: env.MAJHI_RUNNER,
       sandbox: { hide: pathList(env.MAJHI_SANDBOX_HIDE), read: pathList(env.MAJHI_SANDBOX_READ) },
+      ...(env.MAJHI_HOST_BIN === undefined
+        ? {}
+        : {
+            protect: {
+              helper: env.MAJHI_HOST_BIN,
+              ...(env.MAJHI_PROTECT_PIPE === undefined ? {} : { pipe: env.MAJHI_PROTECT_PIPE }),
+            },
+          }),
       codex: {
         gate: env.MAJHI_CODEX_GATE ?? DEFAULT_CODEX_GATE,
         ...(env.MAJHI_CODEX_JS === undefined ? {} : { js: env.MAJHI_CODEX_JS }),

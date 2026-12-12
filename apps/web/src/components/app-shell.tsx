@@ -11,6 +11,7 @@ import { UndoToast } from "@/features/console/undo-toast";
 import { useNeedsYou } from "@/features/decisions/needs-you";
 import { AppGate } from "@/features/home/app-gate";
 import { NewTaskProvider, useNewTask } from "@/features/new-task/new-task-context";
+import { ProtectionPrompt } from "@/features/protection/client-protection";
 import { isSettingsPath, SettingsFrame } from "@/features/settings/settings-frame";
 import { useShortcuts } from "@/features/shell/use-shortcuts";
 import { UpdateOverlay } from "@/features/update/update-overlay";
@@ -88,6 +89,7 @@ function Frame() {
       <div id="main" tabIndex={-1} className="cs-main">
         <StaleBuildBar />
         <NotifyPrompt />
+        <ProtectionPrompt />
         <Suspense fallback={null}>
           <UpdateNotice />
         </Suspense>

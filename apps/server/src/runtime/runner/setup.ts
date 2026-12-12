@@ -6,7 +6,13 @@ import type { ServerEnv } from "../../env.ts";
 import { errorMessage } from "../../platform/errors.ts";
 import { AgentClis } from "./agent-clis.ts";
 import { dockerInspect, type Inspect, RunnerNetwork } from "./network.ts";
-import { codexGate, type NativeRunnerInput, nativeSpawner } from "./sandbox.ts";
+import {
+  codexGate,
+  type NativeRunnerInput,
+  nativeSpawner,
+  type WindowsProtection,
+  windowsNativeSpawner,
+} from "./sandbox.ts";
 
 const run = promisify(execFile);
 
@@ -53,14 +59,13 @@ export function runnerSetup(
   /** The task networks' subnets, and where the server answers on the runner network, for netguard. */
   guard: Pick<RunnerConfig, "taskSubnets" | "server"> = {},
   /** With MAJHI_RUNNER=sandbox: majhi's config, for the folders to hide, and where it answers on loopback. */
-  native?: Pick<NativeRunnerInput, "config" | "server" | "access">,
+  native?: Pick<NativeRunnerInput, "config" | "server" | "access" | "workspace"> & {
+    /** On Windows: client protection, which starts every sandboxed run as its workspace's own Windows user. */
+    protection?: Omit<WindowsProtection, "helper" | "pipe">;
+  },
   platform: NodeJS.Platform = process.platform,
 ): { sessionOptions: RuntimeOptions; runner: Runner | undefined } {
   const r = env.runner;
-  if (r.mode === "sandbox" && platform === "win32") {
-    // A placeholder until the Windows sandbox (a restricted-token launcher in the host helper) is plugged in.
-    throw new Error("majhi cannot sandbox agents on this Windows build yet, so it does not start them.");
-  }
   // Outside a runner container agents use the Claude Code and Codex the owner installed. `env.runtime` itself, not a
   // copy: what changes on it later (tests swap adapters) still counts.
   const clis =
@@ -70,7 +75,8 @@ export function runnerSetup(
   if (r.mode === "sandbox") {
     if (native === undefined || clis === undefined)
       throw new Error("MAJHI_RUNNER=sandbox needs majhi's config and address.");
-    const spawner = nativeSpawner({
+    const { protection, ...given } = native;
+    const input: NativeRunnerInput = {
       majhiHome: env.majhiHome,
       hostHome: env.hostHome,
       secretsKeyFile: env.secretsKeyFile,
@@ -82,8 +88,23 @@ export function runnerSetup(
         ...[r.codex.js, r.codex.node].flatMap((p) => (p === undefined ? [] : [dirname(p)])),
       ],
       clis,
-      ...native,
-    });
+      ...given,
+    };
+    // Windows has no sandbox-runtime: a client workspace's runs start as its own Windows user (client protection).
+    const spawner =
+      platform === "win32"
+        ? windowsNativeSpawner(input, {
+            helper: r.protect?.helper,
+            pipe: r.protect?.pipe,
+            ready:
+              protection?.ready ??
+              (async () => {
+                throw new Error(
+                  "Client protection is not set up in this majhi, so client agents do not start.",
+                );
+              }),
+          })
+        : nativeSpawner(input);
     return {
       sessionOptions: { ...env.runtime, spawner, clis, codexGate: codexGate(clis, r.codex) },
       runner: undefined,

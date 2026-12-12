@@ -190,6 +190,8 @@ export function serverEnv(input: {
     MAJHI_INSTALL: "desktop",
     MAJHI_SECRETS_KEY_FILE: rules.join(input.home, SECRETS_KEY),
     MAJHI_HOST_TOKEN: input.hostToken,
+    // Windows: the helper whose service runs client workspaces' agents as their own Windows users.
+    ...(input.platform === "win32" ? { MAJHI_HOST_BIN: input.bundle.helper } : {}),
     // The app's server is the owner's real majhi, so it reads chat apps. A Docker majhi on 7070 is opened instead.
     MAJHI_CHATS: "on",
   };

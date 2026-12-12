@@ -1,0 +1,203 @@
+import { execFile } from "node:child_process";
+import { type ProtectionStatus, type ProtectionTurnOn, ProtectionTurnOnSchema } from "@majhi/shared";
+import { z } from "zod";
+import { UserError } from "../../platform/errors.ts";
+
+/**
+ * Client protection on Windows (docs/DECISIONS.md, 2026-12-12): each client workspace's agents run as a hidden
+ * Windows user of their own, made by majhi's service. The server asks the host helper (`majhi-host protection
+ * status|on|ensure`), which it starts as a plain child: on Windows majhi runs on the owner's computer itself.
+ * A client workspace's runs never start while the service is off; they wait until the owner turns it on.
+ */
+
+/** What `majhi-host protection status` prints. */
+const HelperStatusSchema = z.object({
+  installed: z.boolean(),
+  running: z.boolean(),
+  workspaces: z.array(z.string()).nullable().optional(),
+  port: z.number().optional(),
+  dry: z.boolean().optional(),
+  sshAgent: z.enum(["running", "stopped", "absent"]).optional(),
+  sshKeyLocked: z.boolean().optional(),
+});
+
+export type HelperRun = (args: string[], timeoutMs: number) => Promise<{ code: number; stdout: string }>;
+
+export interface ClientProtectionDeps {
+  /** The host helper. Undefined: this majhi cannot protect client workspaces this way. */
+  helper: string | undefined;
+  /** Tests: a dry service's pipe. */
+  pipe?: string | undefined;
+  /** Windows with MAJHI_RUNNER=sandbox. */
+  applies: boolean;
+  /** majhi's port, the one local port client runs reach. */
+  port: () => number | undefined;
+  /** Runs the helper. Tests pass a fake. */
+  run?: HelperRun;
+}
+
+/** How long a running service is trusted before it is asked again. */
+const ON_FOR_MS = 30_000;
+
+function helperRun(helper: string): HelperRun {
+  return (args, timeoutMs) =>
+    new Promise((resolve) => {
+      execFile(
+        helper,
+        args,
+        {
+          timeout: timeoutMs,
+          windowsHide: true,
+          maxBuffer: 1024 * 1024,
+          // The helper only needs Windows' own folders and a temp folder, never majhi's settings.
+          env: Object.fromEntries(
+            ["SystemRoot", "windir", "TEMP", "TMP", "USERPROFILE", "LOCALAPPDATA"].flatMap((k) => {
+              const v = process.env[k];
+              return v === undefined ? [] : [[k, v]];
+            }),
+          ),
+        },
+        (err, stdout) => {
+          const code =
+            err === null ? 0 : typeof (err as { code?: unknown }).code === "number" ? Number(err.code) : -1;
+          resolve({ code, stdout: String(stdout) });
+        },
+      );
+    });
+}
+
+function lastJson(stdout: string): unknown {
+  const line = stdout.trim().split(/\r?\n/).pop() ?? "";
+  try {
+    return JSON.parse(line);
+  } catch {
+    return undefined;
+  }
+}
+
+export class ClientProtection {
+  private readonly run: HelperRun | undefined;
+  private onSince = 0;
+  private turningOn: Promise<ProtectionTurnOn> | undefined;
+  /** Client workspaces added, or whose runs were held back, while protection was off. */
+  private readonly waiting = new Set<string>();
+
+  constructor(private readonly deps: ClientProtectionDeps) {
+    this.run = deps.run ?? (deps.helper === undefined ? undefined : helperRun(deps.helper));
+  }
+
+  supported(): boolean {
+    return this.deps.applies && this.run !== undefined;
+  }
+
+  private args(...args: string[]): string[] {
+    return this.deps.pipe === undefined ? args : [...args, "--dry", "--pipe", this.deps.pipe];
+  }
+
+  private async helperStatus(): Promise<z.infer<typeof HelperStatusSchema>> {
+    const off = { installed: false, running: false };
+    if (this.run === undefined) return off;
+    const res = await this.run(this.args("protection", "status"), 15_000);
+    const parsed = HelperStatusSchema.safeParse(lastJson(res.stdout));
+    const status = parsed.success ? parsed.data : off;
+    this.onSince = status.running ? Date.now() : 0;
+    return status;
+  }
+
+  async status(): Promise<ProtectionStatus> {
+    if (!this.supported()) {
+      return {
+        supported: false,
+        on: false,
+        installed: false,
+        workspaces: [],
+        waiting: [],
+        sshAgentNeeded: false,
+      };
+    }
+    const s = await this.helperStatus();
+    if (s.running) this.waiting.clear();
+    return {
+      supported: true,
+      on: s.running,
+      installed: s.installed,
+      workspaces: s.workspaces ?? [],
+      waiting: [...this.waiting],
+      sshAgentNeeded: s.sshAgent === "stopped" && s.sshKeyLocked === true,
+    };
+  }
+
+  private async isOn(): Promise<boolean> {
+    if (Date.now() - this.onSince < ON_FOR_MS) return true;
+    return (await this.helperStatus()).running;
+  }
+
+  /** Asks Windows for the owner's yes and sets the service up. One at a time. */
+  turnOn(): Promise<ProtectionTurnOn> {
+    if (!this.supported() || this.run === undefined) return Promise.resolve({ state: "unsupported" });
+    const run = this.run;
+    this.turningOn ??= (async (): Promise<ProtectionTurnOn> => {
+      const res = await run(this.args("protection", "on"), 6 * 60_000);
+      const parsed = ProtectionTurnOnSchema.safeParse(lastJson(res.stdout));
+      const result: ProtectionTurnOn = parsed.success
+        ? parsed.data
+        : { state: "failed", detail: "The host helper did not say how it went." };
+      if (result.state === "on") {
+        this.onSince = Date.now();
+        // The workspaces that waited get their users now, without another question.
+        const waiting = [...this.waiting];
+        this.waiting.clear();
+        for (const org of waiting) void this.ensure(org);
+      }
+      return result;
+    })().finally(() => {
+      this.turningOn = undefined;
+    });
+    return this.turningOn;
+  }
+
+  private async ensure(org: string): Promise<boolean> {
+    if (this.run === undefined) return false;
+    const port = this.deps.port();
+    const args = [
+      "protection",
+      "ensure",
+      "--workspace",
+      org,
+      ...(port === undefined ? [] : ["--port", String(port)]),
+    ];
+    const res = await this.run(this.args(...args), 60_000);
+    return res.code === 0;
+  }
+
+  /**
+   * A client workspace was added, or a workspace set to sandboxed. With protection on, its Windows user is made
+   * now; with it off, the workspace waits, and the owner is asked to turn protection on.
+   */
+  async workspaceAdded(org: string): Promise<void> {
+    if (!this.supported()) return;
+    if (await this.isOn()) {
+      if (await this.ensure(org)) return;
+    }
+    this.waiting.add(org);
+  }
+
+  /**
+   * Before a client workspace's run: resolves while protection is on. Off, the run never starts unprotected: it
+   * is refused, and the workspace waits for the owner to turn protection on.
+   */
+  async ready(org: string, name = org): Promise<void> {
+    if (!this.supported()) {
+      throw new UserError(
+        `${name}'s agents run as a Windows user of their own, which needs majhi's host helper. Start majhi from its app, or give ${name} full access in its settings.`,
+        409,
+      );
+    }
+    if (await this.isOn()) return;
+    this.waiting.add(org);
+    throw new UserError(
+      `Client protection is off, so ${name}'s agents did not start. Turn it on in ${name}'s settings, or give ${name} full access there.`,
+      409,
+    );
+  }
+}

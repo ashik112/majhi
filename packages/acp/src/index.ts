@@ -203,6 +203,7 @@ export {
   type SandboxSpawnerConfig,
   sandboxSpawner,
 } from "./runner/sandbox.ts";
+export { sandboxRunArgs, type WindowsSpawnerConfig, windowsSpawner } from "./runner/windows.ts";
 export {
   type AgentSession,
   type McpServerSpec,

@@ -89,6 +89,7 @@ import { backupHandlers } from "../../system/backup/handlers.ts";
 import { editorPath } from "../../system/editor/allowed.ts";
 import type { HealthService } from "../../system/health/service.ts";
 import { HostJobError, type HostLink, HostOfflineError } from "../../system/host/link.ts";
+import { protectionHandlers } from "../../system/protection/handlers.ts";
 import type { SshHostProbe } from "../../system/ssh/hosts.ts";
 import type { SystemService } from "../../system/updates/service.ts";
 import { openBossChat, openChat } from "../../team/admin/boss.ts";
@@ -307,6 +308,11 @@ export function createHandlers({
     }
     return [...hosts];
   };
+  /** A client workspace gets its own Windows user, or waits for client protection to be turned on (Windows). */
+  const clientProtection = <T extends { id: string; pcAccess: string }>(org: T): T => {
+    if (org.pcAccess === "sandboxed") void services.protection.workspaceAdded(org.id).catch(() => undefined);
+    return org;
+  };
   const viewOf = async (id: string) => {
     const org = (await orgs.list()).find((o) => o.id === id);
     if (org === undefined) throw new UserError(`Org "${id}" does not exist.`, 404);
@@ -388,6 +394,7 @@ export function createHandlers({
       handoff: services.handoff,
     }),
     ...backupHandlers(services.backup),
+    ...protectionHandlers(services.protection),
     ...connectHandlers(services.connect),
     ...connectionHandlers(services.connections, services.connectionTests, services.secretService, {
       connect: services.connect,
@@ -714,8 +721,11 @@ export function createHandlers({
     },
 
     "orgs.list": () => orgs.list(),
-    "orgs.create": (input, ctx) => orgs.create(input, ctx.command, ctx.meta),
-    "orgs.update": (input, ctx) => orgs.update(input, ctx.command, ctx.meta),
+    "orgs.create": async (input, ctx) => clientProtection(await orgs.create(input, ctx.command, ctx.meta)),
+    "orgs.update": async (input, ctx) => {
+      const org = await orgs.update(input, ctx.command, ctx.meta);
+      return input.pc_access === "sandboxed" ? clientProtection(org) : org;
+    },
 
     "orgs.rename": (input, ctx) => orgs.rename(input.id, input.newId, ctx.command, ctx.meta),
 
