@@ -21,6 +21,7 @@ var (
 	procImpersonateNamedPipeClient = advapi32.NewProc("ImpersonateNamedPipeClient")
 	procLsaOpenPolicy              = advapi32.NewProc("LsaOpenPolicy")
 	procLsaAddAccountRights        = advapi32.NewProc("LsaAddAccountRights")
+	procLsaRemoveAccountRights     = advapi32.NewProc("LsaRemoveAccountRights")
 	procLsaClose                   = advapi32.NewProc("LsaClose")
 	procLsaNtStatusToWinError      = advapi32.NewProc("LsaNtStatusToWinError")
 	procNetUserAdd                 = netapi32.NewProc("NetUserAdd")
@@ -208,6 +209,21 @@ func addAccountRights(sid *windows.SID, rights []string) error {
 		list[i] = lsaUnicodeString{Length: uint16((len(u) - 1) * 2), MaximumLength: uint16(len(u) * 2), Buffer: &u[0]}
 	}
 	r, _, _ := procLsaAddAccountRights.Call(policy, uintptr(unsafe.Pointer(sid)), uintptr(unsafe.Pointer(&list[0])), uintptr(len(list)))
+	return lsaStatus(r)
+}
+
+// removeAllAccountRights takes every right a user or group was given, so no entry for a deleted SID is left in
+// the security policy.
+func removeAllAccountRights(sid *windows.SID) error {
+	attrs := lsaObjectAttributes{}
+	attrs.Length = uint32(unsafe.Sizeof(attrs))
+	var policy uintptr
+	if err := lsaStatus(callLsaOpen(&attrs, &policy)); err != nil {
+		return err
+	}
+	defer procLsaClose.Call(policy)
+	// AllRights TRUE: the list is ignored and the account object is deleted.
+	r, _, _ := procLsaRemoveAccountRights.Call(policy, uintptr(unsafe.Pointer(sid)), 1, 0, 0)
 	return lsaStatus(r)
 }
 

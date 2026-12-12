@@ -317,6 +317,8 @@ func uninstall() error {
 	}
 	_ = os.RemoveAll(dir)
 	_ = os.Remove(filepath.Join(InstallDir(), "majhi-host.exe"))
+	// The folder too, once empty: Program Files keeps nothing of majhi.
+	_ = os.Remove(InstallDir())
 	return nil
 }
 

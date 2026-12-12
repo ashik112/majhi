@@ -502,5 +502,10 @@ func (b *realBackend) removeAll() {
 	ps := filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe")
 	_ = exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command",
 		"Get-NetFirewallRule -Group 'majhi client protection' -ErrorAction SilentlyContinue | Remove-NetFirewallRule").Run()
+	if sid, _, _, err := windows.LookupSID("", GroupName); err == nil {
+		if err := removeAllAccountRights(sid); err != nil {
+			b.log("cannot take the logon rights of " + GroupName + ": " + err.Error())
+		}
+	}
 	_ = netLocalGroupDel(GroupName)
 }

@@ -35,6 +35,8 @@ nsis:
   createDesktopShortcut: true
   createStartMenuShortcut: true
   shortcutName: majhi
+  # Uninstalling also removes client protection's service, users and firewall rules.
+  include: build/installer.nsh
   artifactName: majhi-setup-${version}-${arch}.${ext}
 linux:
   target: AppImage
