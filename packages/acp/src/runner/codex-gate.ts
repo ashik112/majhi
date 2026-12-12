@@ -14,8 +14,7 @@ import { join } from "node:path";
  * it computes. Its recipe is not documented and changes between versions, so majhi asks Codex itself (`hooks/list`)
  * once, passes that hash in the same layer, and asks again, against a config.toml that tries to turn it all off,
  * to see the hook load trusted and enabled with hooks on and unified_exec off. If it does not, no Codex session
- * starts: Codex in full access would run every call without asking. The desktop app runs the same check on the
- * Codex it carries when it is built (apps/desktop/scripts/check-codex-gate.mts), so that never reaches the owner.
+ * starts: Codex in full access would run every call without asking.
  */
 
 /** The hook's key in the session flags layer: its one PreToolUse group and handler. */
