@@ -211,10 +211,22 @@ export function useStartFresh() {
         { org, ...(urgent === true ? { urgent } : {}) },
         { reason: `Owner started fresh in the captain's ${name} thread` },
       ),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: (result, input) => {
+      // The new empty thread shows at once, before the status is read again.
+      client.setQueryData<CaptainStatus>(statusKey, (status) =>
+        status === undefined
+          ? status
+          : {
+              ...status,
+              orgs: status.orgs.map((o) =>
+                o.org === input.org ? { ...o, lane: result.chat, onCall: undefined } : o,
+              ),
+            },
+      );
+      return Promise.all([
         client.invalidateQueries({ queryKey: queryKeys.captain }),
         client.invalidateQueries({ queryKey: queryKeys.tasks }),
-      ]),
+      ]);
+    },
   });
 }

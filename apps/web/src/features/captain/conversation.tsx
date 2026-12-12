@@ -1,4 +1,4 @@
-import type { CaptainOrg } from "@majhi/shared";
+import type { CaptainOrg, TaskSummary } from "@majhi/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { History, RotateCcw, SquarePen } from "lucide-react";
 import { useState } from "react";
@@ -55,34 +55,53 @@ function TalkActions() {
   const navigate = useNavigate();
   const now = useNow(60_000);
   const boss = chat.data?.team[0];
-  const past = (chats.data ?? [])
-    .filter((t) => t.id !== chat.data?.id && t.team[0] === boss && t.org === undefined)
-    .slice(0, 15);
+  const past = (chats.data ?? []).filter(
+    (t) => t.id !== chat.data?.id && t.team[0] === boss && t.org === undefined && t.lane !== true,
+  );
   return (
     <>
+      <PastChats past={past} now={now} onOpen={(id) => void navigate({ to: "/", search: { chat: id } })} />
       <Button
         variant="ghost"
         size="sm"
         disabled={fresh.isPending || !chat.data}
         onClick={() => fresh.mutate()}
-        title="Start a new conversation. This one stays in the chat list"
+        title="Start a new conversation. This one stays in Past chats"
       >
         <SquarePen aria-hidden="true" />
         New chat
       </Button>
-      {past.length > 0 && (
-        <Menu
-          label="Past chats"
-          icon={<History aria-hidden="true" />}
-          items={[
-            ...past.map((t) => ({
-              label: `${chatTitle(t)} · ${formatAgo(t.updatedAt, now)}`,
-              onSelect: () => void navigate({ to: "/", search: { chat: t.id } }),
-            })),
-          ]}
-        />
-      )}
     </>
+  );
+}
+
+/** Earlier conversations, newest first, with their history: opening one shows it in the chat pane. */
+function PastChats({
+  past,
+  now,
+  onOpen,
+}: {
+  past: readonly TaskSummary[];
+  now: number;
+  onOpen: (id: string) => void;
+}) {
+  if (past.length === 0) return null;
+  const newest = [...past].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 20);
+  return (
+    <Menu
+      label="Past chats"
+      align="right"
+      items={newest.map((t) => ({
+        label: `${chatTitle(t)} · ${formatAgo(t.updatedAt, now)}`,
+        onSelect: () => onOpen(t.id),
+      }))}
+      trigger={(t) => (
+        <Button variant="ghost" size="sm" {...t}>
+          <History aria-hidden="true" />
+          Past chats ({past.length})
+        </Button>
+      )}
+    />
   );
 }
 
@@ -91,9 +110,20 @@ function ThreadActions({ org }: { org: CaptainOrg }) {
   const toast = useToast();
   const fresh = useStartFresh();
   const [asking, setAsking] = useState(false);
-  if (org.lane === undefined) return null;
+  const chats = useChats();
+  const navigate = useNavigate();
+  const now = useNow(60_000);
+  // This workspace's earlier captain threads.
+  const past = (chats.data ?? []).filter(
+    (t) => t.lane === true && t.org === org.org && t.id !== org.lane && t.id !== org.onCall,
+  );
+  const history = (
+    <PastChats past={past} now={now} onOpen={(id) => void navigate({ to: "/", search: { chat: id } })} />
+  );
+  if (org.lane === undefined) return history;
   return (
     <>
+      {history}
       <Button
         variant="ghost"
         size="sm"
