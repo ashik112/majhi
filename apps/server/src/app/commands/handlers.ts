@@ -148,6 +148,22 @@ export interface HandlerDeps {
  * agent, which is recorded as the captain with the reason it gave (the origin kinds name no other agent).
  */
 /** The ordinary chat with an agent a call comes from, or undefined: only an agent's call from one counts. */
+/**
+ * Where a task's shipping stands, for its own agent to tell the owner. An agent never pushes, merges or opens a merge
+ * request itself: majhi does, after its turn, on the owner's click or the workspace's ship rule.
+ */
+export function shipStateForAgent(task: Task): string {
+  const open = task.repos.flatMap((r) =>
+    r.mr === undefined ? [] : [`${r.project}: ${r.mr.url} (${r.mr.state})`],
+  );
+  const never =
+    "Shipping is never yours: majhi pushes, merges or opens the merge request after your turn, on the owner's click or the workspace's ship rule. The reasons above that say an agent is working mean you.";
+  if (open.length > 0) return `Already shipped: merge requests are open, ${open.join("; ")}. ${never}`;
+  if (task.status === "mr") return `Already shipped: merge requests are being opened. ${never}`;
+  if (task.status === "done") return `The task is done. ${never}`;
+  return `Not shipped yet. ${never}`;
+}
+
 function chatOf(store: Services["store"], ctx: CommandContext): Task | undefined {
   if (ctx.meta.actor.kind !== "agent" || ctx.meta.task === undefined) return undefined;
   const from = store.tasks.get(ctx.meta.task);
@@ -1116,9 +1132,16 @@ export function createHandlers({
         // The task's own agent asks mid-turn; the clean-worktree check still guards its files.
         fromOwnTask: ctx.meta.actor.kind === "agent" && ctx.meta.task === input.id,
       }),
-    "tasks.shipOptions": async (input) => {
+    "tasks.shipOptions": async (input, ctx) => {
       const queued = services.queuedMerges.shown(input.id);
-      return { ...(await services.mrs.shipOptions(input.id)), ...(queued === undefined ? {} : { queued }) };
+      const options = await services.mrs.shipOptions(input.id);
+      // The task's own agent asking: "an agent is working" is itself, and shipping is never its to do.
+      const own = ctx.meta.actor.kind === "agent" && ctx.meta.task === input.id;
+      return {
+        ...options,
+        ...(queued === undefined ? {} : { queued }),
+        ...(own ? { forYou: shipStateForAgent(services.tasks.get(input.id)) } : {}),
+      };
     },
     // Owner only: an agent or the captain never decides to merge ahead of a check.
     "tasks.queueMerge": async ({ id, ...input }, ctx) => {

@@ -647,6 +647,11 @@ export const ShipOptionsSchema = z.object({
   checks: MergeChecksSchema.optional(),
   /** A merge waiting for the checks of its head to pass. */
   queued: QueuedMergeSchema.optional(),
+  /**
+   * For the task's own agent asking mid-turn: where shipping stands, in words to repeat to the owner. The reasons
+   * above that say an agent is working are about that agent itself.
+   */
+  forYou: z.string().optional(),
 });
 export type ShipOptions = z.infer<typeof ShipOptionsSchema>;
 const ById = z.object({ id: IdSchema });

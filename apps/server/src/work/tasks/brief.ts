@@ -147,7 +147,7 @@ export function renderTaskMd(
   else if (task.typing?.type === "incident") lines.push(...incidentLines(), "");
   if (connections.length > 0) lines.push(...connectionLines(connections, task.kind === "ops"), "");
   if (wiki.length > 0) lines.push(...wikiLines(wiki), "");
-  lines.push(...rememberLines(), "");
+  lines.push(...rememberLines(), "", ...shippingLines(), "");
   if (task.kind === "chat") lines.push(...chatTaskLines(), "");
   if (task.attachments.length > 0) {
     lines.push("## Attachments", "", ...task.attachments.map(attachmentLine), "");
@@ -248,6 +248,15 @@ function chatTaskLines(): string[] {
     "",
     "When the owner asks for work in a repo, create the task with the majhi-tasks create tool and list the repos it changes. By default this chat becomes the task: same conversation, same room, now with a branch and worktrees, so the owner keeps one chat. Leave `separate` out. Set `separate: true` only when the owner asked for a second task or the work is clearly a side job.",
     "For a task this chat made separately, or one the owner names here, you can steer it: tell writes to its working agent, add_repo and remove_repo change its repos (a repo with uncommitted work is not removed: tell the owner what is uncommitted and ask), look reads its working folder and read_room its room. You never need the owner to relay these.",
+  ];
+}
+
+/** Who ships, and where an agent reads whether its task shipped. */
+function shippingLines(): string[] {
+  return [
+    "## Shipping",
+    "",
+    "You never push, merge or open a merge request: majhi does it after your turn, on the owner's click or the workspace's ship rule. When the owner asks whether the work is pushed or shipped, answer from the `forYou` line of majhi-admin's majhi_tasks_shipOptions tool when you have it, else the task's status, which has any open merge request's link, not from git: a ship can happen seconds after you look.",
   ];
 }
 
