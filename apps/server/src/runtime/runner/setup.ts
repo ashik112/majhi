@@ -73,10 +73,9 @@ export function runnerSetup(
   }
   // Next to majhi, Codex asks through the same hook. A runner's image installs it itself (docker/codex/).
   if (r.mode !== "container") {
-    return {
-      sessionOptions: { ...env.runtime, codexGate: codexGate(env.runtime, r.codex) },
-      runner: undefined,
-    };
+    // The same options object as before, not a copy: what changes on it later (tests swap adapters) still counts.
+    env.runtime.codexGate = codexGate(env.runtime, r.codex);
+    return { sessionOptions: env.runtime, runner: undefined };
   }
   const network = new RunnerNetwork(r.network, inspect ?? dockerInspect(r.docker, r.cliEnv));
   const cleaned = removeStaleRunners({ docker: r.docker, cliEnv: r.cliEnv });
