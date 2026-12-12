@@ -58,13 +58,13 @@
       need: ["need", "t-need"], work: ["work", "t-work"], idle: ["idle", "t-idle"], done: ["done", "t-done"],
     };
     const DEF = {
-      "ACM-9": { o: "A", t: "Reset email links expire too early" },
-      "ACM-12": { o: "A", t: "Fix the login bug" },
-      "GLB-7": { o: "G", t: "Move invoices to the v2 billing API" },
-      "NWN-3": { o: "N", t: "Add CSV export to reports" },
-      "GLB-8": { o: "G", t: "Upgrade the mailer package" },
-      "NWN-4": { o: "N", t: "Speed up the report page" },
-      "ACM-8": { o: "A", t: "Fix the typo on the pricing page" },
+      "ACME-9": { o: "A", t: "Reset email links expire too early" },
+      "ACME-12": { o: "A", t: "Fix the login bug" },
+      "GLOBEX-7": { o: "G", t: "Move invoices to the v2 billing API" },
+      "NORTHWIND-3": { o: "N", t: "Add CSV export to reports" },
+      "GLOBEX-8": { o: "G", t: "Upgrade the mailer package" },
+      "NORTHWIND-4": { o: "N", t: "Speed up the report page" },
+      "ACME-8": { o: "A", t: "Fix the typo on the pricing page" },
     };
     const P = {
       review: { st: "need", chip: "Review", de: "Ready to ship, checks green, 3 files", wt: "12m", btn: "Review" },
@@ -73,7 +73,7 @@
       glb7: { st: "work", chip: "Working", de: "@globex-lead is editing 4 files", wt: "21m" },
       nwn3: { st: "work", chip: "Working", de: "@northwind-builder is reading the schema", wt: "4m" },
       glb8w: { st: "work", chip: "Working", de: "@globex-builder just started", wt: "now" },
-      glb8: { st: "idle", chip: "Ready", de: "Waits for GLB-7", wt: "", btn: "Start" },
+      glb8: { st: "idle", chip: "Ready", de: "Waits for GLOBEX-7", wt: "", btn: "Start" },
       nwn4: { st: "idle", chip: "Ready", de: "Nobody on it yet", wt: "", btn: "Start" },
       acm8: { st: "done", chip: "Done", de: "Merged into main, 1 file", wt: "2h" },
       acm9d: { st: "done", chip: "Done", de: "Merged into main, 3 files", wt: "now" },
@@ -129,17 +129,17 @@
     }
     const flash = (id) => { const r = rows[id]; r.classList.remove("flash"); void r.offsetWidth; r.classList.add("flash"); };
     const initial = () => {
-      put("ACM-9", "needs", P.review);
-      put("ACM-12", "running", P.acm12); put("GLB-7", "running", P.glb7); put("NWN-3", "running", P.nwn3);
-      put("GLB-8", "next", P.glb8); put("NWN-4", "next", P.nwn4);
-      put("ACM-8", "done", P.acm8);
+      put("ACME-9", "needs", P.review);
+      put("ACME-12", "running", P.acm12); put("GLOBEX-7", "running", P.glb7); put("NORTHWIND-3", "running", P.nwn3);
+      put("GLOBEX-8", "next", P.glb8); put("NORTHWIND-4", "next", P.nwn4);
+      put("ACME-8", "done", P.acm8);
       counts(false);
     };
     const end = () => {
-      put("GLB-7", "needs", P.answer);
-      put("ACM-12", "running", P.acm12); put("NWN-3", "running", P.nwn3); put("GLB-8", "running", P.glb8w);
-      put("NWN-4", "next", P.nwn4);
-      put("ACM-9", "done", P.acm9d); put("ACM-8", "done", P.acm8);
+      put("GLOBEX-7", "needs", P.answer);
+      put("ACME-12", "running", P.acm12); put("NORTHWIND-3", "running", P.nwn3); put("GLOBEX-8", "running", P.glb8w);
+      put("NORTHWIND-4", "next", P.nwn4);
+      put("ACME-9", "done", P.acm9d); put("ACME-8", "done", P.acm8);
       counts(false);
     };
     const tg = $("#ap-tg");
@@ -148,12 +148,12 @@
       reset() { tg.classList.add("on"); initial(); },
       async play(tok) {
         await wait(tok, 2400);
-        flip(() => put("GLB-7", "needs", P.answer)); flash("GLB-7");
+        flip(() => put("GLOBEX-7", "needs", P.answer)); flash("GLOBEX-7");
         await wait(tok, 3000);
-        await press(tok, rows["ACM-9"].querySelector(".abtn"));
-        flip(() => put("ACM-9", "done", P.acm9d, true)); flash("ACM-9");
+        await press(tok, rows["ACME-9"].querySelector(".abtn"));
+        flip(() => put("ACME-9", "done", P.acm9d, true)); flash("ACME-9");
         await wait(tok, 3000);
-        flip(() => put("GLB-8", "running", P.glb8w)); flash("GLB-8");
+        flip(() => put("GLOBEX-8", "running", P.glb8w)); flash("GLOBEX-8");
         await wait(tok, 3600);
       },
       final: () => {},
@@ -324,13 +324,13 @@
     if (!$(".runl", c2)) c2.insertAdjacentHTML("beforeend", '<div class="runl"><span class="lamp idle"></span><span data-run>Ready for work</span></div>');
     const first = () => {
       c1.classList.remove("lim"); c2.classList.remove("lit");
-      val(c1, 0, 82, "82%", "amber"); status(c1, "work", "t-work", "Working"); run(c1, "work", "@acme-builder is working on ACM-12");
+      val(c1, 0, 82, "82%", "amber"); status(c1, "work", "t-work", "Working"); run(c1, "work", "@acme-builder is working on ACME-12");
       val(c2, 0, 6, "6%", ""); status(c2, "idle", "t-idle", "Ready"); run(c2, "idle", "Ready for work");
     };
     const last = () => {
       c1.classList.add("lim"); c2.classList.add("lit");
       val(c1, 0, 100, "100%", "red"); status(c1, "pause", "t-pause", "At limit"); run(c1, "pause", "Paused until the limit resets");
-      val(c2, 0, 11, "11%", ""); status(c2, "work", "t-work", "Working"); run(c2, "work", "@acme-builder continued ACM-12");
+      val(c2, 0, 11, "11%", ""); status(c2, "work", "t-work", "Working"); run(c2, "work", "@acme-builder continued ACME-12");
     };
     last(); setAt(root, 99);
     live(root, {
@@ -342,7 +342,7 @@
         c1.classList.add("lim"); status(c1, "pause", "t-pause", "At limit"); run(c1, "pause", "Paused until the limit resets");
         await wait(tok, 1000);
         setAt(root, 1); await wait(tok, 900);
-        c2.classList.add("lit"); status(c2, "work", "t-work", "Working"); run(c2, "work", "@acme-builder continued ACM-12");
+        c2.classList.add("lit"); status(c2, "work", "t-work", "Working"); run(c2, "work", "@acme-builder continued ACME-12");
         val(c2, 0, 11, "11%", ""); await wait(tok, 3800);
       },
       final: () => {},

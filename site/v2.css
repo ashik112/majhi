@@ -112,7 +112,7 @@
 .v2 .hr.flash{animation:flash 1.6s ease-out}
 @keyframes flash{0%{background:rgb(227 154 43/.32)}100%{background:rgb(255 255 255/.55)}}
 .v2 .hr .chip{width:64px;flex:none;font-size:12px;font-weight:500;white-space:nowrap}
-.v2 .hr .id{width:58px;flex:none;color:var(--fg4)}
+.v2 .hr .id{width:96px;flex:none;color:var(--fg4);white-space:nowrap}
 .v2 .hr .ti{flex:3;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:500}
 .v2 .hr .org{display:flex;align-items:center;gap:6px;width:88px;flex:none;font-size:12px;color:var(--fg2)}
 .v2 .hr .de{flex:2;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg2);font-size:12.5px}
