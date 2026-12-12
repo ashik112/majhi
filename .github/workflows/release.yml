@@ -1,8 +1,10 @@
-# Releases majhi on every push to main (docs/DECISIONS.md, "Automated releases"):
+# Releases majhi on every push to the release branch (docs/DECISIONS.md, "Automated releases"). Main takes
+# merges as usual; a release is `git push origin main:release`:
 #   1. version: the next version from the conventional commits since the last release
 #      (scripts/next-version.sh). No feat, fix, perf or breaking change: nothing else runs.
 #   2. build: the server, runner, browser and Laya images for linux/amd64 and linux/arm64, each CPU on its own
 #      runner, natively, pushed by digest only: no version tag yet.
+#   2b. windows: the desktop installer, majhi-setup-<version>-x64.exe, built on Windows with native Go.
 #   3. release, only when every build passed: tags the images ghcr.io/<owner>/majhi-*:<version>,
 #      publishes runtime assets to majhi-releases, whose workflow creates the public release,
 #      then records the source tag here.
@@ -13,7 +15,7 @@ name: Release
 
 on:
   push:
-    branches: [main]
+    branches: [release]
 
 # One release at a time, in push order. GitHub keeps one waiting run: a newer push replaces it, and
 # its release then covers both pushes' commits, so none is skipped.
@@ -147,8 +149,59 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The Windows desktop app: one per-user installer, built on Windows so its native modules are Windows builds.
+  windows:
+    name: build Windows installer
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      # The host helper is Go: stage.mjs builds it with this Go, natively.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/host/go.mod
+          cache-dependency-path: apps/host/go.sum
+
+      - name: Install
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+
+      - name: Build the installer
+        working-directory: apps/desktop
+        run: |
+          set -eu
+          node -e 'const fs=require("node:fs"); const p=JSON.parse(fs.readFileSync("package.json","utf8")); p.version=process.env.VERSION.slice(1); fs.writeFileSync("package.json", JSON.stringify(p,null,2)+"\n")'
+          pnpm run dist
+          cd release
+          file="majhi-setup-${VERSION#v}-x64.exe"
+          [ -f "$file" ]
+          sha256sum "$file" | sed 's/ \*/  /' >"$file.sha256"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-installer
+          path: |
+            apps/desktop/release/majhi-setup-*-x64.exe
+            apps/desktop/release/majhi-setup-*-x64.exe.sha256
+          if-no-files-found: error
+          retention-days: 3
   release:
-    needs: [version, build]
+    needs: [version, build, windows]
     if: needs.version.outputs.version != ''
     runs-on: ubuntu-24.04
     permissions:
@@ -215,6 +268,22 @@ jobs:
       - name: Package runtime files
         run: sh scripts/package-release.sh "$VERSION" "$GITHUB_SHA" "$RUNNER_TEMP/runtime"
 
+      # The installer is too big for the distribution repository's git: it goes on this repository's release,
+      # and the public workflow copies it from there to its own release.
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-installer
+          path: ${{ runner.temp }}/windows
+
+      - name: Attach the Windows installer
+        run: |
+          set -eu
+          if ! gh release view "$VERSION" >/dev/null 2>&1; then
+            gh release create "$VERSION" --target "$GITHUB_SHA" --title "majhi $VERSION (build)" --prerelease --latest=false \
+              --notes "Build files for the public release. Download majhi from https://github.com/${{ github.repository_owner }}/majhi-releases/releases."
+          fi
+          gh release upload "$VERSION" "$RUNNER_TEMP"/windows/majhi-setup-* --clobber
+
       - name: Publish to the public distribution repository
         env:
           RELEASES_DEPLOY_KEY: ${{ secrets.MAJHI_RELEASES_DEPLOY_KEY }}
@@ -254,6 +323,7 @@ jobs:
         run: |
           set -eu
           # Source versioning keeps its tags here. Public tags contain only distribution files.
-          if ! git rev-parse --quiet --verify "refs/tags/$VERSION" >/dev/null; then
+          # Attaching the Windows installer may have made the tag already (at this commit).
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$VERSION" -f "sha=$GITHUB_SHA" >/dev/null
           fi

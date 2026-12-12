@@ -43,6 +43,21 @@ jobs:
           gh release upload "$VERSION" runtime/majhi-runtime.tar.gz \
             runtime/majhi-runtime.tar.gz.sha256 runtime/release.json --clobber
 
+      # The Windows installer is too big for git: it waits on the source repository's release of this version.
+      - name: Copy the Windows installer
+        env:
+          SOURCE_REPO: ${{ github.repository_owner }}/majhi
+        run: |
+          set -eu
+          file="majhi-setup-${VERSION#v}-x64.exe"
+          mkdir -p windows
+          gh release download "$VERSION" --repo "$SOURCE_REPO" --dir windows --pattern "$file" --pattern "$file.sha256" --clobber
+          # Only the expected filename is given to sha256sum, never one read from the checksum file.
+          expected=$(awk 'NR == 1 {print $1}' "windows/$file.sha256")
+          printf '%s\n' "$expected" | grep -qE '^[0-9a-f]{64}$'
+          [ "$expected" = "$(sha256sum "windows/$file" | awk '{print $1}')" ]
+          gh release upload "$VERSION" "windows/$file" "windows/$file.sha256" --clobber
+
       - name: Mark current release latest
         run: |
           # Rerunning an older tag must not move the installer back to an older version.

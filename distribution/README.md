@@ -1,21 +1,28 @@
-# majhi releases
+# majhi
 
-Public installers and packaged releases for majhi. Application source is maintained separately.
+Run Claude Code and Codex agents for several clients from one desktop app, with each client's code, accounts and git logins kept apart.
 
-## Install majhi
+## Windows
 
-Install Docker with Compose, then run:
+1. Install [Git for Windows](https://git-scm.com/download/win).
+2. Install [Claude Code](https://docs.claude.com/en/docs/claude-code/setup), [Codex](https://developers.openai.com/codex/cli), or both.
+3. Download `majhi-setup-<version>-x64.exe` from the [latest release](https://github.com/ashik112/majhi-releases/releases/latest) and run it.
+
+No admin rights, WSL or Docker needed.
+
+## macOS and Linux
+
+Install Docker, then run:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ashik112/majhi-releases/main/install.sh | sh
 ```
 
-The installer downloads the latest runtime package, verifies its checksum, pulls prebuilt Docker images and opens majhi. It does not clone the app source. Updates are available inside majhi.
+It installs majhi into `~/.majhi/app` and opens it. Updates are one click inside majhi.
 
-The first runtime package will appear here after the source release workflow is connected and a packaged version is released. Until then, the installer reports that no release is available.
+## Release files
 
-## Release contents
+- `majhi-setup-<version>-x64.exe` and its `.sha256`: the Windows app.
+- `majhi-runtime.tar.gz`, its `.sha256` and `release.json`: what `install.sh` downloads on macOS and Linux.
 
-Each release has `majhi-runtime.tar.gz`, its SHA-256 checksum and `release.json`. The runtime package contains setup scripts and Docker configuration. The application and host helper are delivered in the Docker images.
-
-Commercial use requires a separate commercial license. See [LICENSE](LICENSE).
+Commercial use needs a separate license. See [LICENSE](LICENSE).
