@@ -1,8 +1,18 @@
-/** Expands a leading `~` against `home`. Leaves absolute paths alone. */
+/**
+ * Whether a path is absolute on any system majhi runs on: `/Users/owner` on macOS and Linux, `C:\Users\owner` or
+ * `C:/Users/owner` on Windows. Read by the browser too, so it does not depend on the server's own system.
+ */
+export function isAbsolutePath(path: string): boolean {
+  return path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(path);
+}
+
+/** Expands a leading `~` (`~/` or, on Windows, `~\`) against `home`. Leaves absolute paths alone. */
 export function expandHome(path: string, home: string): string {
   const trimmed = path.trim();
   if (trimmed === "~") return stripTrailingSlash(home);
-  if (trimmed.startsWith("~/")) return stripTrailingSlash(`${stripTrailingSlash(home)}/${trimmed.slice(2)}`);
+  if (trimmed.startsWith("~/") || trimmed.startsWith("~\\")) {
+    return stripTrailingSlash(`${stripTrailingSlash(home)}/${trimmed.slice(2)}`);
+  }
   return stripTrailingSlash(trimmed);
 }
 
@@ -15,7 +25,9 @@ export function collapseHome(path: string, home: string): string {
 }
 
 function stripTrailingSlash(p: string): string {
-  return p.length > 1 && p.endsWith("/") ? p.replace(/\/+$/, "") : p;
+  // `C:\` and `/` are roots and keep theirs.
+  if (/^[A-Za-z]:[\\/]$/.test(p)) return p;
+  return p.length > 1 && /[\\/]$/.test(p) ? p.replace(/[\\/]+$/, "") : p;
 }
 
 /** Folders that hold the operating system, never project folders. */

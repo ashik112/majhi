@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { DecisionPatchSchema } from "../autopilot/decisions.ts";
 import { GitAppsConfigSchema } from "../code/git-signin.ts";
+import { isAbsolutePath } from "../common/paths.ts";
 import {
   ConnectionConfigSchema,
   duplicateConnectionIds,
@@ -31,7 +32,7 @@ export const ConfigPath = z
   .string()
   .trim()
   .min(1, { message: "Path is empty", abort: true })
-  .refine((p) => p.startsWith("/") || p === "~" || p.startsWith("~/"), {
+  .refine((p) => isAbsolutePath(p) || p === "~" || p.startsWith("~/") || p.startsWith("~\\"), {
     message: "Use an absolute path, or one starting with ~/",
   });
 

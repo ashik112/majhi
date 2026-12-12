@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { delimiter, isAbsolute, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RuntimeOptions } from "@majhi/acp";
-import { DEFAULT_MAJHI_ORIGIN, expandHome } from "@majhi/shared";
+import { DEFAULT_MAJHI_ORIGIN, expandHome, isAbsolutePath } from "@majhi/shared";
 import { z } from "zod";
 import pkg from "../package.json" with { type: "json" };
 import { formatIssues } from "./platform/errors.ts";
@@ -17,7 +17,7 @@ const AbsolutePath = z
   .string()
   .trim()
   .min(1)
-  .refine((p) => p.startsWith("/"), { message: "Use an absolute path" });
+  .refine((p) => isAbsolute(p), { message: "Use an absolute path" });
 
 /** A command as a JSON array, `["node","/path/fake-adapter.js"]`, for MAJHI_ADAPTER_CLAUDE and MAJHI_ADAPTER_CODEX. */
 const JsonCommand = z
@@ -206,7 +206,7 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
   const env = result.data;
   const hostHome = resolve(env.HOST_HOME ?? homedir());
   const majhiHome = expandHome(env.MAJHI_HOME ?? `${hostHome}/.majhi`, hostHome);
-  if (!majhiHome.startsWith("/")) {
+  if (!isAbsolutePath(majhiHome)) {
     throw new Error("Invalid environment:\nMAJHI_HOME: Use an absolute path, or one starting with ~/");
   }
   const adapters: NonNullable<RuntimeOptions["adapters"]> = {};
