@@ -105,7 +105,7 @@ export class ClientProtection {
   }
 
   private async helperStatus(): Promise<z.infer<typeof HelperStatusSchema>> {
-    const off = { installed: false, running: false };
+    const off: z.infer<typeof HelperStatusSchema> = { installed: false, running: false };
     if (this.run === undefined) return off;
     const res = await this.run(this.args("protection", "status"), 15_000);
     const parsed = HelperStatusSchema.safeParse(lastJson(res.stdout));
