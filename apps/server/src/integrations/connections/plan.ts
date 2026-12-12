@@ -381,14 +381,21 @@ export async function planConnections(
           plan.problems.push(`${h.id}: ${answer.problem} The run does not get it.`);
           break;
         }
+        // The CLI's settings live in the run's own folder, never the owner's: gh and glab write their
+        // settings file wherever they look, and the owner's own login must stay untouched.
         if (provider === "github") {
           setVar(h.id, "GH_TOKEN", answer.token);
           if (host !== "github.com") setVar(h.id, "GH_HOST", host);
+          plan.files.push({ name: "gh/config.yml", data: "git_protocol: https\n" });
+          setVar(h.id, "GH_CONFIG_DIR", join(dir, "gh"));
         } else if (provider === "gitlab") {
           setVar(h.id, "GITLAB_TOKEN", answer.token);
           setVar(h.id, "GITLAB_HOST", host);
-          // glab sends GITLAB_TOKEN as a personal access token unless told: a signed-in one got 401.
+          // glab sends GITLAB_TOKEN as a personal access token unless told: a signed-in one got 401. Told,
+          // it will not start without an expiry date for the token in its settings.
           if (answer.oauth === true) setVar(h.id, "GLAB_IS_OAUTH2", "true");
+          plan.files.push({ name: "glab/config.yml", data: glabConfig(host, answer.oauth === true) });
+          setVar(h.id, "GLAB_CONFIG_DIR", join(dir, "glab"));
         } else {
           // A Bitbucket Cloud token is saved as `email:token`; Server's access token has no email.
           const at = answer.token.indexOf(":");
@@ -492,6 +499,28 @@ async function mcpServer(
     ...cliGate(c),
   });
   use(h, useLine(h, false, tokenName));
+}
+
+/**
+ * glab's settings for a run: its host, HTTPS for git, no update check, and for a signed-in token an
+ * expiry date glab needs before it starts. The token itself stays in GITLAB_TOKEN, never in the file.
+ */
+export function glabConfig(host: string, oauth: boolean, now: Date = new Date()): string {
+  // A run's token is fresh at session start; glab only needs a date it can read, not the true one.
+  const expiry = new Date(now.getTime() + 2 * 60 * 60_000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  return [
+    "git_protocol: https",
+    "check_update: false",
+    "telemetry: false",
+    `host: ${host}`,
+    "hosts:",
+    `  ${host}:`,
+    `    api_host: ${host}`,
+    "    api_protocol: https",
+    "    git_protocol: https",
+    ...(oauth ? ["    is_oauth2: true", `    oauth2_expiry_date: ${expiry}`] : []),
+    "",
+  ].join("\n");
 }
 
 /**

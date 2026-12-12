@@ -308,6 +308,7 @@ export function classifyTool(server: string, tool: string, held: readonly GateCo
 export function classifyCommand(line: string, held: readonly GateConnection[]): GateVerdict {
   if (held.length === 0) return { kind: "other" };
   const result = new LineResult();
+  result.signedIn = usesCredential(line);
   try {
     readLine(line, held, result, 0);
   } catch (err) {
@@ -479,6 +480,9 @@ class LineResult {
     this.others = true;
   }
 
+  /** The line names a credential variable, so a web request on it may carry a sign-in. */
+  signedIn = false;
+
   /** Commands whose program the gate cannot see. */
   readonly unseenPrograms: string[] = [];
 
@@ -526,14 +530,20 @@ function readCommand(
     if (setsVariable !== "") result.lineVariables.add(setsVariable);
     return;
   }
-  // PowerShell `$result = <command>` runs the command.
-  if (/^\$[A-Za-z_][A-Za-z0-9_]*$/.test(program) && args[0] === "=" && args.length > 1) {
+  // PowerShell `$result = <command>` runs the command, whatever it is stored in (`$h['Auth'] = ...`,
+  // `$o.Name += ...`).
+  if (new RegExp(`^${PS_TARGET}$`).test(program) && PS_ASSIGN.test(args[0] ?? "") && args.length > 1) {
     readCommand({ words: args.slice(1), redirects: cmd.redirects }, held, result, depth + 1);
+    return;
+  }
+  // A PowerShell expression (`$env:X -eq 'true'`, `$n -gt 3`, `$a -and $b`) is a value, not a program.
+  if (new RegExp(`^(?:\\[[\\w.]+\\])*${PS_VALUE}$`).test(program) && PS_OPERATOR.test(args[0] ?? "")) {
+    result.other();
     return;
   }
   // PowerShell `$x=<command>` (no spaces) is the same: what follows the `=` is read as the command, and a
   // plain value (`$k='C:\src'`) runs nothing.
-  const set = /^\$[A-Za-z_][A-Za-z0-9_]*=(.*)$/s.exec(program);
+  const set = new RegExp(`^${PS_TARGET}[+\\-*/]?=(.*)$`, "s").exec(program);
   if (set !== undefined && set !== null) {
     const words = [set[1] ?? "", ...args].filter((w) => w !== "");
     if (words.length > 0) readCommand({ words, redirects: cmd.redirects }, held, result, depth + 1);
@@ -566,6 +576,16 @@ function readCommand(
   // whole line whether it could be a connection's.
   if (/[$`]/.test(program)) {
     result.unseen(text);
+    return;
+  }
+  // A web request on a line with a sign-in (`curl -H "PRIVATE-TOKEN: $GITLAB_TOKEN"`, PowerShell's
+  // Invoke-RestMethod with a header built from one) reaches the service as the workspace: one that only
+  // asks (GET or HEAD, nothing sent) is free, one that sends or changes something asks the owner.
+  const client = HTTP_CLIENTS.has(name.toLowerCase()) ? name.toLowerCase() : undefined;
+  if (client !== undefined && result.signedIn) {
+    const sends = httpSends(client, args);
+    if (sends === undefined) result.other();
+    else result.write(undefined, text, `it ${sends} with a sign-in`, held);
     return;
   }
   if (SHELLS.has(name) || name === "eval") {
@@ -757,6 +777,84 @@ function findExecs(args: readonly string[]): string[][] {
     out.push(nested);
   }
   return out;
+}
+
+/** A PowerShell variable a value is stored in: `$x`, `$h['Auth']`, `$o.Name`, `$a[0].b`. Not `$env:`. */
+const PS_TARGET = String.raw`\$[A-Za-z_]\w*(?:\[[^\]]*\]|\.\w+)*`;
+/** A PowerShell value: a variable with its parts, `$env:NAME`, or the shell's own `$?`. */
+const PS_VALUE = String.raw`\$(?:[?$^]|(?:env:)?[A-Za-z_]\w*(?:\[[^\]]*\]|\.\w+)*)`;
+const PS_ASSIGN = /^[+\-*/]?=$/;
+/** PowerShell's comparison and logic operators, after which a variable is an expression's left side. */
+const PS_OPERATOR =
+  /^-(?:c|i)?(?:eq|ne|gt|ge|lt|le|like|notlike|match|notmatch|contains|notcontains|in|notin|replace|split|is|isnot|as)$|^-(?:and|or|xor|not|band|bor|bxor|join|f)$/i;
+
+/** Programs that send a web request. */
+const HTTP_CLIENTS = new Set([
+  "curl",
+  "curl.exe",
+  "wget",
+  "http",
+  "https",
+  "invoke-restmethod",
+  "invoke-webrequest",
+  "irm",
+  "iwr",
+]);
+
+/**
+ * What a web request sends beyond asking, in a few words, or undefined when it only asks: GET or HEAD,
+ * no body, no form, no upload. An option it does not know counts as sending.
+ */
+function httpSends(client: string, args: readonly string[]): string | undefined {
+  const lower = args.map((a) => a.toLowerCase());
+  const method = (i: number) => {
+    const value = (lower[i + 1] ?? "").toUpperCase();
+    return value === "GET" || value === "HEAD" ? undefined : `sends a ${value || "request"}`;
+  };
+  if (client === "curl" || client === "curl.exe") {
+    for (let i = 0; i < lower.length; i++) {
+      const a = lower[i] ?? "";
+      if (a === "-x" && args[i] === "-X") {
+        const sent = method(i);
+        if (sent !== undefined) return sent;
+      } else if (a === "--request") {
+        const sent = method(i);
+        if (sent !== undefined) return sent;
+      } else if (/^-(?:d|f|t)$/i.test(args[i] ?? "") && args[i] !== "-f") return "sends data";
+      else if (/^--(?:data|data-[\w-]+|form|form-string|upload-file|json|post\d*)/.test(a))
+        return "sends data";
+    }
+    return undefined;
+  }
+  if (client === "wget") {
+    return lower.some(
+      (a) => /^--(?:method|post-data|post-file|body-data|body-file)/.test(a) && !/=(?:get|head)$/.test(a),
+    )
+      ? "sends data"
+      : undefined;
+  }
+  if (client === "http" || client === "https") {
+    const first = (args[0] ?? "").toUpperCase();
+    if (/^[A-Z]+$/.test(first) && first !== "GET" && first !== "HEAD") return `sends a ${first}`;
+    return args.some((a) => /^[^-][^=:@]*(?::=|=|@)/.test(a)) ? "sends data" : undefined;
+  }
+  // PowerShell: -Method (or any unambiguous start of it), -Body, -InFile, -Form.
+  for (let i = 0; i < lower.length; i++) {
+    const a = lower[i] ?? "";
+    if (/^-(?:me|met|meth|metho|method|customm\w*)$/.test(a)) {
+      const sent = method(i);
+      if (sent !== undefined) return sent;
+    } else if (/^-(?:b|bo|bod|body|inf\w*|fo|for|form)$/.test(a)) return "sends data";
+  }
+  return undefined;
+}
+
+/** Whether a line names a credential variable: `$GITLAB_TOKEN`, `${API_KEY}`, `$env:GITLAB_TOKEN`. */
+function usesCredential(line: string): boolean {
+  for (const m of line.matchAll(/\$(?:\{)?(?:env:)?([A-Za-z_]\w*)/gi)) {
+    if (/(?:TOKEN|KEY|SECRET|PASSWORD|PASS|CREDENTIALS?|OAUTH2?)$/i.test(m[1] ?? "")) return true;
+  }
+  return false;
 }
 
 function isAssignment(word: string): boolean {

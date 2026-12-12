@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import type { RunMount } from "@majhi/acp";
 import { MAJHI_RUN_CONNECTIONS_DIR } from "@majhi/acp";
 import type { AgentFrontmatter, Task } from "@majhi/shared";
@@ -104,7 +104,11 @@ export async function prepareRunConnections(
       ...deps,
       browser: browser === undefined ? undefined : (org, id) => browser(task.id, org, id),
     });
-    for (const file of plan.files) await writeFile(join(dir, file.name), file.data, { mode: 0o600 });
+    for (const file of plan.files) {
+      // A name may hold a folder (`glab/config.yml`): a tool's own settings folder inside the run's.
+      await mkdir(dirname(join(dir, file.name)), { recursive: true, mode: 0o700 });
+      await writeFile(join(dir, file.name), file.data, { mode: 0o600 });
+    }
     for (const profile of plan.profiles) await ownerOnlyDir(profile);
     const reach = await startHostServices(deps, task.id, plan);
     return {

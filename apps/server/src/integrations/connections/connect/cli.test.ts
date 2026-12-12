@@ -52,6 +52,28 @@ describe("what a run of one workspace gets of a tool's sign-in", () => {
     expect(plan.gate.find((g) => g.id === "vercel")?.clis).toEqual(["vercel"]);
   });
 
+  it("gives a GitLab run its own glab settings, never the owner's", async () => {
+    const held = runConnections({
+      agent: { id: "acme-dev", scope: "acme" },
+      task: { org: "acme", connections: [] },
+      orgs: {
+        acme: {
+          connections: { "gitlab-acme": { type: "git", name: "GitLab", fields: { provider: "gitlab" } } },
+        },
+      },
+    });
+    const plan = await planConnections(held, "/run", {
+      ...deps(),
+      gitToken: async () => ({ token: "token-of-acme", oauth: true }),
+    });
+    expect(normalize(plan.env.GLAB_CONFIG_DIR ?? "")).toBe(join("/run", "glab"));
+    const config = plan.files.find((f) => f.name === "glab/config.yml");
+    expect(String(config?.data)).toContain("is_oauth2: true");
+    expect(String(config?.data)).toMatch(/oauth2_expiry_date: \d{4}-\d\d-\d\dT/);
+    // The token reaches glab through its variable only.
+    expect(String(config?.data)).not.toContain("token-of-acme");
+  });
+
   it("gives two sign-ins to one service each their own variable, both guarded", async () => {
     const signedIn = (name: string): ConnectionConfig => ({
       type: "mcp",

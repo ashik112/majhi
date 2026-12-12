@@ -142,6 +142,25 @@ describe("PowerShell lines", () => {
     ['cd acme; python -m py_compile a.py; if ($?) { "compiled ok" }; git diff --stat', "other"],
     ['"set: $([bool]$t)"; $n = [int]$x.Count', "other"],
     ["$? glab mr merge 4", "write"],
+    // A lookup with the workspace's sign-in is free; one that sends something asks.
+    [
+      `$h=@{}; if ($env:GLAB_IS_OAUTH2 -eq 'true') { $h['Authorization']="Bearer $env:GITLAB_TOKEN" } else { $h['PRIVATE-TOKEN']=$env:GITLAB_TOKEN }; try { $r = Invoke-RestMethod -Headers $h "https://gitlab.com/api/v4/projects?search=acme"; $r | Select-Object name | Format-List } catch { "ERR: $($_.Exception.Message)" }`,
+      "other",
+    ],
+    [
+      '$r = Invoke-RestMethod -Method Delete -Headers @{ "PRIVATE-TOKEN" = $env:GITLAB_TOKEN } https://gitlab.com/api/v4/projects/1',
+      "write",
+    ],
+    ['irm -Me Post -Headers @{ "PRIVATE-TOKEN" = $env:GITLAB_TOKEN } https://gitlab.com/api/v4/x', "write"],
+    [
+      'Invoke-RestMethod -Body "{}" -Headers @{ "PRIVATE-TOKEN" = $env:GITLAB_TOKEN } https://gitlab.com/api/v4/x',
+      "write",
+    ],
+    ['curl -s -H "PRIVATE-TOKEN: $GITLAB_TOKEN" https://gitlab.com/api/v4/projects', "other"],
+    ['curl -X POST -H "PRIVATE-TOKEN: $GITLAB_TOKEN" https://gitlab.com/api/v4/projects', "write"],
+    ['curl --data "a=1" -H "PRIVATE-TOKEN: $GITLAB_TOKEN" https://gitlab.com/api/v4/projects', "write"],
+    ["curl -X POST https://example.com/hook", "other"],
+    ["if ($n -gt 3) { 'many' }; $o.Name += 'x'", "other"],
     ["$tool --version; $runner build", "other"],
     ["$tool mr merge 4; glab mr list", "write"],
     ["$(which glab) mr merge 4", "write"],
