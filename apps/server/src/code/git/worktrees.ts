@@ -465,7 +465,8 @@ export function removeWorktree(source: string, path: string, force: boolean): Pr
         }
       }
       if (reason !== undefined) await git(source, ["worktree", "unlock", path]).catch(() => undefined);
-      await rm(path, { recursive: true, force: true });
+      // Retries: on Windows a process that was just stopped holds the folder for a moment (EBUSY).
+      await rm(path, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
       // Only this worktree's own entry. A `git worktree prune` would also drop the entry of a live
       // task whose folder is out of reach for a moment, and its checkout stops being a git repo.
       if (own !== undefined) await rm(own, { recursive: true, force: true });

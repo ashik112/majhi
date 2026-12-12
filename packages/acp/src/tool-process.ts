@@ -2,6 +2,7 @@ import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { resolveCommand, spawnEnv } from "./command.ts";
 import { collect, type ExecResult, exec, killTree } from "./exec.ts";
 import type { AccountRuntime, Command, RuntimeOptions } from "./index.ts";
 import type { SpawnRequest } from "./spawn.ts";
@@ -53,11 +54,14 @@ export async function startTool(
       close: async () => spawned.kill(),
     };
   }
+  const childEnv = spawnEnv(env);
+  const resolved = resolveCommand(command.command, command.args, childEnv);
   const cwd = await mkdtemp(join(tmpdir(), "majhi-probe-"));
-  const child = spawn(command.command, command.args, {
-    env,
+  const child = spawn(resolved.command, resolved.args, {
+    env: childEnv,
     cwd,
     detached: true,
+    windowsHide: true,
     stdio: ["pipe", "pipe", "pipe"],
   });
   return {

@@ -1,7 +1,7 @@
-import { existsSync } from "node:fs";
 import { realpath, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { isAbsolute, relative, sep } from "node:path";
-import type { BaseEnv, RunMount, SpawnRequest, TtyLaunch } from "@majhi/acp";
+import { type BaseEnv, hostShell, type RunMount, type SpawnRequest, type TtyLaunch } from "@majhi/acp";
 import type { Task } from "@majhi/shared";
 import { withExcludes } from "../../code/git/worktree-excludes.ts";
 import { UserError } from "../../platform/errors.ts";
@@ -34,10 +34,13 @@ const SHELL_SCRIPT = "if command -v bash >/dev/null 2>&1; then exec bash; else e
 
 /**
  * The shell's whole environment. Built from scratch: no account, no connection values and nothing
- * from majhi's own environment. HOME is `/tmp` unless a home folder is given, so the shell has no
+ * from majhi's own environment. HOME is `/tmp` (the temporary folder on Windows) unless a home folder is given, so the shell has no
  * account config to read. A hand-off check gives its workspace's own home, which holds no account.
  */
-export function taskTerminalEnv(base: BaseEnv, home = "/tmp"): Record<string, string> {
+export function taskTerminalEnv(
+  base: BaseEnv,
+  home = process.platform === "win32" ? tmpdir() : "/tmp",
+): Record<string, string> {
   return { PATH: base.PATH, HOME: home, TERM: "xterm-256color", LANG: base.LANG ?? "C.UTF-8" };
 }
 
@@ -78,7 +81,7 @@ export async function openTaskTerminal(deps: TaskTerminalDeps, taskId: string): 
   );
   let spec: TerminalSpec;
   if (deps.tty === undefined) {
-    const shell = existsSync("/bin/bash") ? "/bin/bash" : "/bin/sh";
+    const shell = hostShell().command;
     spec = { key, command: shell, args: [], env, cwd, maxRuntimeMs: TASK_TERMINAL_MAX_MS };
   } else {
     const launch = await deps.tty({

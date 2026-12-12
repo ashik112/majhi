@@ -1,4 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process";
+import { type ResolvedCommand, resolveCommand, spawnEnv } from "./command.ts";
 
 export interface ExecResult {
   /** Exit code, or null when the process did not start or was killed by the timeout. */
@@ -16,8 +17,22 @@ const MAX_OUTPUT = 64 * 1024;
  * Adapters start the real CLI as their own child, so killing only the
  * adapter would leave the CLI running.
  */
-export function killTree(child: ChildProcess): void {
+export function killTree(child: ChildProcess, platform: NodeJS.Platform = process.platform): void {
   if (child.pid === undefined || child.exitCode !== null) return;
+  if (platform === "win32") {
+    // Windows has no process groups or signals: taskkill ends the process and every child it started.
+    // It walks the tree from the parent, so the parent is killed by it, not before it.
+    const taskkill = spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    const fallback = () => {
+      if (child.exitCode === null) child.kill();
+    };
+    taskkill.on("error", fallback);
+    taskkill.on("close", (code) => code !== 0 && fallback());
+    return;
+  }
   try {
     process.kill(-child.pid, "SIGKILL");
   } catch {
@@ -29,10 +44,22 @@ export function killTree(child: ChildProcess): void {
 export function exec(
   command: string,
   args: string[],
-  env: Record<string, string>,
+  given: Record<string, string>,
   timeoutMs: number,
 ): Promise<ExecResult> {
-  const child = spawn(command, args, { env, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  const env = spawnEnv(given);
+  let resolved: ResolvedCommand;
+  try {
+    resolved = resolveCommand(command, args, env);
+  } catch (err) {
+    return Promise.resolve({ code: null, stdout: "", stderr: "", error: (err as Error).message });
+  }
+  const child = spawn(resolved.command, resolved.args, {
+    env,
+    detached: true,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
   return collect(child, () => killTree(child), command, timeoutMs);
 }
 

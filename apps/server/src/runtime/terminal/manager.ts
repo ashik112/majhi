@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { resolveCommand, shellCommand, spawnEnv } from "@majhi/acp";
 import type { HealthCheck, TerminalServerMessage } from "@majhi/shared";
 import * as nodePty from "node-pty";
 
@@ -127,12 +128,17 @@ export class TerminalManager {
   start(spec: TerminalSpec): Terminal {
     for (const old of this.terminals.values()) if (old.key === spec.key) old.kill();
 
-    const pty = nodePty.spawn(spec.command, spec.args, {
+    // On Windows the pty is a ConPTY: `/bin/sh -c` becomes the host's shell, a `.cmd` shim its own program,
+    // and the system variables every Windows program needs are added. Elsewhere all three leave it as given.
+    const env = spawnEnv({ TERM: "xterm-256color", ...spec.env });
+    const shell = shellCommand(spec.command, spec.args);
+    const { command, args } = resolveCommand(shell.command, shell.args, env);
+    const pty = nodePty.spawn(command, args, {
       name: "xterm-256color",
       cols: DEFAULT_COLS,
       rows: DEFAULT_ROWS,
       cwd: spec.cwd,
-      env: { TERM: "xterm-256color", ...spec.env },
+      env,
     });
     const terminal = new Terminal(spec.key, pty, spec.stop);
     this.terminals.set(terminal.id, terminal);

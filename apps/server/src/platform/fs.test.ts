@@ -21,6 +21,33 @@ describe("path containment", () => {
     expect(isBelow(path, root)).toBe(below);
   });
 
+  const windows: Array<[string, string, string, boolean, boolean]> = [
+    ["the root itself", "C:\\w\\a", "C:\\w\\a", true, false],
+    ["a file under the root", "C:\\w\\a\\b\\c.ts", "C:\\w\\a", true, true],
+    ["forward slashes", "C:/w/a/b", "C:\\w\\a", true, true],
+    ["mixed slashes and a trailing one", "C:\\w/a\\b", "C:/w/a/", true, true],
+    ["another case of letters", "c:\\W\\A\\b", "C:\\w\\a", true, true],
+    ["a neighbour with the same prefix", "C:\\w\\ab", "C:\\w\\a", false, false],
+    ["a path that climbs out with ..", "C:\\w\\a\\..\\b", "C:\\w\\a", false, false],
+    ["a path that climbs out with ../ forward", "C:/w/a/../../secret", "C:\\w\\a", false, false],
+    ["the same folder on another drive", "D:\\w\\a\\b", "C:\\w\\a", false, false],
+    ["a share", "\\\\server\\share\\w\\a", "C:\\w\\a", false, false],
+    ["a device path", "\\\\?\\C:\\w\\a\\b", "C:\\w\\a", false, false],
+    ["a drive-relative path", "C:w\\a\\b", "C:\\w\\a", false, false],
+    ["a bare drive as the path", "C:", "C:\\", false, false],
+    ["a bare drive as the root", "C:\\w", "C:", false, false],
+    ["anything under a drive root", "C:\\w", "C:\\", true, true],
+  ];
+  it.each(windows)("on Windows: %s", (_what, path, root, inside, below) => {
+    expect(isInside(path, root, "win32")).toBe(inside);
+    expect(isBelow(path, root, "win32")).toBe(below);
+  });
+
+  it("on Linux a backslash is part of a name, not a separator", () => {
+    expect(isInside("/w/a/x\\..\\..\\etc", "/w/a", "linux")).toBe(true);
+    expect(isInside("/w/ab", "/w/a", "linux")).toBe(false);
+  });
+
   describe("a link that leads out", () => {
     let dir: string | undefined;
     afterEach(async () => {
@@ -34,7 +61,8 @@ describe("path containment", () => {
       const secret = join(dir, "secret");
       await mkdir(root);
       await mkdir(secret);
-      await symlink(secret, join(root, "link"));
+      // A junction on Windows, which needs no admin rights; other systems ignore the type.
+      await symlink(secret, join(root, "link"), "junction");
       const viaLink = join(root, "link");
       expect(isInside(viaLink, root)).toBe(true);
       expect(isInside(await realpath(viaLink), await realpath(root))).toBe(false);

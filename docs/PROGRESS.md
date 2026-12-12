@@ -1,3 +1,23 @@
+## The server on Windows, natively (no WSL, no Docker), 2026-12-12
+
+Branch from `feat/windows-app`. With `MAJHI_RUNNER=local` the server and its packages run on Windows.
+
+**What works.**
+- The server and package tests pass on Windows (765 passed, 24 skipped, run per folder with two workers).
+- Agents, probes and CLIs start without a shell: a `.cmd` shim is read for its `.exe` or JS entry (`packages/acp/src/command.ts`). `/bin/sh -c` runs in Git Bash, else Windows PowerShell. Process trees end with `taskkill /T /F`.
+- A run's environment gets the Windows system variables and its `HOME` as `USERPROFILE`.
+- Path containment (`isInside`) reads Windows paths: both slashes, letters without case, other drives and shares outside, `C:x` never inside. Project roots refuse `C:\`, `C:\Users`, Windows, Program Files and ProgramData.
+- The task terminal opens Git Bash or PowerShell in ConPTY.
+- `MAJHI_RUNNER=sandbox` refuses to start agents on Windows until the Windows sandbox is plugged in.
+
+**Known.**
+- Codex does not run natively on Windows: its gate launcher (`docker/codex/launcher.sh`) is a sh script that codex-acp cannot start. majhi refuses Codex sessions there with a clear message.
+- The Go host helper's contract test is skipped on Windows (it builds the macOS/Linux helper in a container).
+- `chmod 0600` does nothing on Windows; the secrets key relies on the profile folder's access list. Restricting it with an ACL is not done.
+- The project Python environment still assumes `venv/bin` and `LD_LIBRARY_PATH`.
+- Task file links in the web view (`packages/shared/src/common/media.ts`) only read `/` paths.
+- The run tests need the vitest workers outside any process sandbox; inside one they do not start.
+
 ## Agents run in an OS sandbox instead of a container (native runtime, phase 1), 2026-12-11
 
 Branch `feat/native-runtime`, brief `docs/briefs/native-runtime.md`. Not merged.

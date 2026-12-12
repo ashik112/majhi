@@ -20,7 +20,7 @@ export function expandHome(path: string, home: string): string {
 export function collapseHome(path: string, home: string): string {
   const base = stripTrailingSlash(home);
   if (path === base) return "~";
-  if (path.startsWith(`${base}/`)) return `~${path.slice(base.length)}`;
+  if (path.startsWith(`${base}/`) || path.startsWith(`${base}\\`)) return `~${path.slice(base.length)}`;
   return path;
 }
 
@@ -54,6 +54,7 @@ const SYSTEM_ROOTS = [
  * project folders. `/var/folders` and `/private/tmp` style temporary folders are not blocked here.
  */
 export function isSystemFolder(path: string): boolean {
+  if (/^[A-Za-z]:/.test(path)) return isWindowsSystemFolder(path);
   const clean = path.replace(/\/+$/, "") || "/";
   if (clean === "/" || clean === "/Users" || clean === "/home") return true;
   if (
@@ -64,6 +65,32 @@ export function isSystemFolder(path: string): boolean {
     return false;
   }
   return SYSTEM_ROOTS.some((root) => clean === root || clean.startsWith(`${root}/`));
+}
+
+/** Windows folders that hold the system or installed programs, below a drive root, in lower case. */
+const WINDOWS_SYSTEM_ROOTS = [
+  "windows",
+  "program files",
+  "program files (x86)",
+  "programdata",
+  "$recycle.bin",
+];
+
+/**
+ * The Windows form of `isSystemFolder`: a drive root (`C:\`), `C:\Users`, or a folder in or under
+ * Windows, Program Files or ProgramData, on any drive. Either slash; letters compare without case.
+ */
+function isWindowsSystemFolder(path: string): boolean {
+  const parts = path
+    .slice(2)
+    .split(/[\\/]+/)
+    .filter((p) => p !== "" && p !== ".")
+    .map((p) => p.toLowerCase());
+  if (parts.includes("..")) return true;
+  const [first] = parts;
+  if (first === undefined) return true;
+  if (first === "users" && parts.length === 1) return true;
+  return WINDOWS_SYSTEM_ROOTS.includes(first);
 }
 
 export type ProtectedFolder = "Documents" | "Desktop" | "Downloads" | "iCloud Drive";

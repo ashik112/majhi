@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import type { RunMount } from "@majhi/acp";
 import { isId, PRIVATE, type Task } from "@majhi/shared";
 import { z } from "zod";
@@ -424,7 +424,7 @@ function factsOf(project: string, dir: string, ready: Ready, taskFolder: string)
     mounts: [{ path: dir, readOnly: true }],
     env: {
       VIRTUAL_ENV: venv,
-      MAJHI_ENV_PATH: ready.bin.map(abs).join(":"),
+      MAJHI_ENV_PATH: ready.bin.map(abs).join(delimiter),
       PYTHONPATH: extra,
       ...(libs.length === 0 ? {} : { LD_LIBRARY_PATH: libs.join(":") }),
     },

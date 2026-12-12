@@ -67,7 +67,8 @@ function sum(
   };
 }
 
-describe("tokens and cost from real turns", () => {
+// Globex runs Codex, which majhi refuses to start natively on Windows (its gate launcher is a sh script).
+describe.skipIf(process.platform === "win32")("tokens and cost from real turns", () => {
   it("records every turn on two orgs, and every total matches the sum of the rows", async () => {
     await twoOrgs();
     const { h } = w;

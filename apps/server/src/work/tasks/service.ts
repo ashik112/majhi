@@ -3357,7 +3357,8 @@ export class TaskService {
     const loaded = await this.deps.config.load();
     if (loaded.state.status === "loaded") {
       const folder = await removableFolder(loaded.state.config.tasksDir, task.folder);
-      if (folder !== undefined) await rm(folder, { recursive: true, force: true });
+      if (folder !== undefined)
+        await rm(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
     const { store } = this.deps;
     const held = store.tasks.linksTo(id);

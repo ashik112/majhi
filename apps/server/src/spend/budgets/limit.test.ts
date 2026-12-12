@@ -72,7 +72,8 @@ async function create(text: string, agent?: string): Promise<string> {
   return res.body.id as string;
 }
 
-describe("the 100% action", () => {
+// Globex runs Codex, which majhi refuses to start natively on Windows (its gate launcher is a sh script).
+describe.skipIf(process.platform === "win32")("the 100% action", () => {
   it("pauses the runs of the org that is over, and not other orgs", async () => {
     await world();
     await budget({ orgs: { acme: { tokens: TURN } } });

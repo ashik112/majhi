@@ -139,8 +139,10 @@ function isAssignment(word: string): boolean {
 function secretWord(word: string, scope: RiskScope): boolean {
   const value = word.startsWith("-") && word.includes("=") ? word.slice(word.indexOf("=") + 1) : word;
   const root = scope.tasksRoot;
-  const inTasks = root !== undefined && (value === root || value.startsWith(`${root}/`));
-  const parts = (inTasks ? value.slice(root.length) : value).split("/");
+  const inTasks =
+    root !== undefined && (value === root || value.startsWith(`${root}/`) || value.startsWith(`${root}\\`));
+  // Both slashes split: a Windows path names `.ssh` with a backslash. Splitting on more only flags more.
+  const parts = (inTasks ? value.slice(root.length) : value).split(/[\\/]/);
   const names = parts.some((p) => CREDENTIAL_SEGMENTS.has(p) || KEY_FILES.some((k) => p.startsWith(k)));
   return names && !insideRoots(value, scope);
 }
