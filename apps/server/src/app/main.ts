@@ -64,5 +64,17 @@ function shutdown(signal: string): void {
   server.close(() => void closed.finally(() => process.exit(0)));
 }
 
-process.once("SIGTERM", () => shutdown("SIGTERM"));
-process.once("SIGINT", () => shutdown("SIGINT"));
+let stoppingNow = false;
+function stopOnce(reason: string): void {
+  if (stoppingNow) return;
+  stoppingNow = true;
+  shutdown(reason);
+}
+
+process.once("SIGTERM", () => stopOnce("SIGTERM"));
+process.once("SIGINT", () => stopOnce("SIGINT"));
+if (env.stdinStop) {
+  process.stdin.once("end", () => stopOnce("stdin closed"));
+  process.stdin.once("close", () => stopOnce("stdin closed"));
+  process.stdin.resume();
+}

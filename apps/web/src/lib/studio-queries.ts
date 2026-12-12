@@ -18,7 +18,8 @@ export function useTools() {
   return useQuery<ToolInfo[], ApiRequestError>({
     queryKey: queryKeys.tools,
     queryFn: () => cmd("tools.list", {}),
-    staleTime: 5 * 60_000,
+    // Says whether each CLI is installed: an install made while a screen is open shows soon.
+    staleTime: 10_000,
   });
 }
 

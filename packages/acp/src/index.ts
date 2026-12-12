@@ -27,6 +27,11 @@ export interface BaseEnv {
   LANG?: string;
   /** Where the image keeps Playwright's browsers, so agents can run browser tests. */
   PLAYWRIGHT_BROWSERS_PATH?: string;
+  /**
+   * `1` when majhi runs as the desktop app's binary with Electron run as Node. On Windows the app starts the
+   * adapters as that binary (no sh wrapper sets it there), so every run carries it, as the wrapper's do elsewhere.
+   */
+  ELECTRON_RUN_AS_NODE?: string;
 }
 
 export interface RuntimeOptions {
@@ -64,6 +69,21 @@ export interface RuntimeOptions {
    * does not start.
    */
   codexGate?: () => Promise<Record<string, string>>;
+  /**
+   * The agent CLIs installed on this computer, which the adapters start. Set wherever agents run outside a runner
+   * container (whose image carries its own); absent, each adapter starts the CLI it brings itself.
+   */
+  clis?: InstalledClis;
+}
+
+/** Finds each tool's installed CLI, looked up again after a few seconds, so an install needs no restart. */
+export interface InstalledClis {
+  /**
+   * The variables that make the tool's adapter start the installed CLI (`CLAUDE_CODE_EXECUTABLE`, `CODEX_PATH`).
+   * Rejects with a sentence for the owner when the CLI is not installed.
+   */
+  env(tool: ToolId): Promise<Record<string, string>>;
+  installed(tool: ToolId): Promise<boolean>;
 }
 
 /** One account as the runtime needs it. */
@@ -127,6 +147,13 @@ export {
   signInFileOf,
 } from "./agent-home.ts";
 export { isAuthFailure, looksSignedOut, SignInExpired } from "./auth-failure.ts";
+export {
+  hostShell,
+  type ResolvedCommand,
+  resolveCommand,
+  shellCommand,
+  spawnEnv,
+} from "./command.ts";
 export {
   buildEnv,
   type GitAttribution,

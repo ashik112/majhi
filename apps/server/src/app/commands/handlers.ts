@@ -710,7 +710,15 @@ export function createHandlers({
 
     "fs.suggestRoots": () => hostLink.call("suggestRoots", {}),
 
-    "tools.list": async () => services.runtime.toolInfos(),
+    // Whether each CLI is installed, looked up again every few seconds: an install shows without a restart.
+    "tools.list": async () => {
+      const clis = services.runtimeOptions.clis;
+      return Promise.all(
+        services.runtime
+          .toolInfos()
+          .map(async (t) => (clis === undefined ? t : { ...t, installed: await clis.installed(t.id) })),
+      );
+    },
 
     "orgs.list": () => orgs.list(),
     "orgs.create": async (input, ctx) => clientProtection(await orgs.create(input, ctx.command, ctx.meta)),

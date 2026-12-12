@@ -23,8 +23,8 @@ const LAUNCHER = fileURLToPath(new URL("../../../../docker/codex/launcher.sh", i
 const HASH = "sha256:0123";
 
 const input = {
+  command: ["/opt/node/bin/node", "/opt/codex/bin/codex.js"],
   node: "/opt/node/bin/node",
-  codexJs: "/opt/codex/bin/codex.js",
   launcher: "/opt/majhi/codex/launcher.sh",
   hookScript: "/opt/majhi/codex/hook.mjs",
 };
@@ -90,12 +90,41 @@ describe("Codex's hook in a native run", () => {
   );
 
   it("asks a Codex app server over JSON-RPC: the fake tests and e2e use passes the same gate", async () => {
-    const codex = { node: process.execPath, codexJs: FAKE_CODEX_JS };
+    const codex = { command: [process.execPath, FAKE_CODEX_JS], node: process.execPath };
     const env = await prepareCodexGate({ ...input, ...codex });
-    expect(env.MAJHI_CODEX_JS).toBe(FAKE_CODEX_JS);
+    expect(env.MAJHI_CODEX_CMD).toBe(`${process.execPath}\n${FAKE_CODEX_JS}`);
     // Without the hash Codex gave, the hook is not trusted.
     const wrong = await probeCodex(codex, codexGateArgs("/opt/node /opt/hook.mjs", "sha256:wrong"));
     expect(wrong.hooks[0]?.trustStatus).toBe("modified");
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "checks a native Codex, one executable with no Node in front, the same way",
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), "majhi-gate-native-"));
+      try {
+        // Stands in for a native `codex` on PATH: one file that answers as Codex does.
+        const native = join(dir, "codex");
+        await writeFile(
+          native,
+          `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE_CODEX_JS)} "$@"\n`,
+        );
+        await chmod(native, 0o755);
+        const env = await prepareCodexGate({ ...input, command: [native], node: process.execPath });
+        expect(env.MAJHI_CODEX_CMD).toBe(native);
+        expect(env.CODEX_PATH).toBe(input.launcher);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it("refuses a Codex path the launcher could not split back", async () => {
+    for (const command of [[], ["/opt/co\ndex"], [""]]) {
+      await expect(prepareCodexGate({ ...input, command }, fakeCodex("trusted").list)).rejects.toThrow(
+        /line break/,
+      );
+    }
   });
 
   it("a Codex session gets the gate's variables over a connection's, and none starts when the gate fails", async () => {
@@ -132,36 +161,59 @@ describe("Codex's hook in a native run", () => {
     }
   });
 
-  it("the launcher starts only the app server, only with the hook, and passes each override as one argument", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "majhi-gate-"));
-    try {
-      // Stands in for Node: prints the arguments it got, one per line.
-      const echo = join(dir, "echo-args");
-      await writeFile(echo, '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done\n');
-      await chmod(echo, 0o755);
-      const env = { PATH: "/usr/bin:/bin", MAJHI_CODEX_NODE: echo, MAJHI_CODEX_JS: "/codex.js" };
-      await expect(run("/bin/sh", [LAUNCHER, "app-server"], { env })).rejects.toThrow();
-      const args = codexGateArgs("/opt/node/bin/node '/opt/my app/hook.mjs'", HASH);
-      const { stdout } = await run("/bin/sh", [LAUNCHER, "app-server", "--listen", "stdio://"], {
-        env: { ...env, MAJHI_CODEX_ARGS: args.join("\n") },
-      });
-      expect(stdout.trimEnd().split("\n")).toEqual([
-        "/codex.js",
-        "app-server",
-        ...args,
-        "--listen",
-        "stdio://",
-      ]);
-      const gated = { ...env, MAJHI_CODEX_ARGS: args.join("\n") };
-      // A flag before the subcommand: the overrides still follow `app-server`.
-      const flagged = await run("/bin/sh", [LAUNCHER, "--verbose", "app-server"], { env: gated });
-      expect(flagged.stdout.trimEnd().split("\n")).toEqual(["/codex.js", "--verbose", "app-server", ...args]);
-      // Anything but the app server would run in full access unasked: refused.
-      for (const other of [["exec", "rm -rf /"], ["login"], ["-c", "x=1", "exec", "ls"]]) {
-        await expect(run("/bin/sh", [LAUNCHER, ...other], { env: gated })).rejects.toThrow(/only as/);
+  // A shell script: Windows never starts it (sandbox.ts refuses Codex there first).
+  it.skipIf(process.platform === "win32")(
+    "the launcher starts only the app server, only with the hook, and passes each override as one argument",
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), "majhi-gate-"));
+      try {
+        // Stands in for Node: prints the arguments it got, one per line.
+        const echo = join(dir, "echo-args");
+        await writeFile(echo, '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done\n');
+        await chmod(echo, 0o755);
+        const env = { PATH: "/usr/bin:/bin", MAJHI_CODEX_CMD: `${echo}\n/codex.js` };
+        await expect(run("/bin/sh", [LAUNCHER, "app-server"], { env })).rejects.toThrow();
+        const args = codexGateArgs("/opt/node/bin/node '/opt/my app/hook.mjs'", HASH);
+        // No Codex named: nothing starts.
+        await expect(
+          run("/bin/sh", [LAUNCHER, "app-server"], {
+            env: { PATH: env.PATH, MAJHI_CODEX_ARGS: args.join("\n") },
+          }),
+        ).rejects.toThrow(/no Codex/);
+        const { stdout } = await run("/bin/sh", [LAUNCHER, "app-server", "--listen", "stdio://"], {
+          env: { ...env, MAJHI_CODEX_ARGS: args.join("\n") },
+        });
+        expect(stdout.trimEnd().split("\n")).toEqual([
+          "/codex.js",
+          "app-server",
+          ...args,
+          "--listen",
+          "stdio://",
+        ]);
+        const gated = { ...env, MAJHI_CODEX_ARGS: args.join("\n") };
+        // A flag before the subcommand: the overrides still follow `app-server`.
+        const flagged = await run("/bin/sh", [LAUNCHER, "--verbose", "app-server"], { env: gated });
+        expect(flagged.stdout.trimEnd().split("\n")).toEqual([
+          "/codex.js",
+          "--verbose",
+          "app-server",
+          ...args,
+        ]);
+        // A native Codex: one executable, nothing in front. A path with a space and a glob stays one argument.
+        const spaced = join(dir, "my codex*");
+        await writeFile(spaced, '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done\n');
+        await chmod(spaced, 0o755);
+        const native = await run("/bin/sh", [LAUNCHER, "app-server"], {
+          env: { ...gated, MAJHI_CODEX_CMD: spaced },
+        });
+        expect(native.stdout.trimEnd().split("\n")).toEqual(["app-server", ...args]);
+        // Anything but the app server would run in full access unasked: refused.
+        for (const other of [["exec", "rm -rf /"], ["login"], ["-c", "x=1", "exec", "ls"]]) {
+          await expect(run("/bin/sh", [LAUNCHER, ...other], { env: gated })).rejects.toThrow(/only as/);
+        }
+      } finally {
+        await rm(dir, { recursive: true, force: true });
       }
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
+    },
+  );
 });

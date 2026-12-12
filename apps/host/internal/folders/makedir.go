@@ -61,5 +61,5 @@ func insideHome(path, home string) bool {
 		return false
 	}
 	rel, err := filepath.Rel(realHome, filepath.Join(real, rest))
-	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, "../") && !filepath.IsAbs(rel)
+	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }

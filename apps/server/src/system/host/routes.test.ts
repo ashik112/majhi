@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { HOST_INFO_HEADER, HOST_TOKEN_FILE, type HostInfo } from "@majhi/shared";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createMajhiApp } from "../../app/server.ts";
+import { createMajhi, type Majhi } from "../../app/server.ts";
 import type { ServerEnv } from "../../env.ts";
 import { tempDir, testEnv } from "../../testing/fixtures.ts";
 import { HostLink } from "./link.ts";
@@ -16,6 +16,7 @@ describe("host helper link over HTTP", () => {
   let cleanup: () => Promise<void>;
   let env: ServerEnv;
   let app: Hono;
+  let majhi: Majhi;
 
   beforeEach(async () => {
     ({ dir, cleanup } = await tempDir());
@@ -23,9 +24,14 @@ describe("host helper link over HTTP", () => {
     await mkdir(env.majhiHome);
     await writeFile(join(env.majhiHome, HOST_TOKEN_FILE), `${TOKEN}\n`);
     // Long enough that a poll only ends when a job arrives or its request is aborted.
-    app = createMajhiApp(env, { hostLink: new HostLink({ pollTimeoutMs: 5_000 }) });
+    majhi = createMajhi(env, { hostLink: new HostLink({ pollTimeoutMs: 5_000 }) });
+    app = majhi.app;
   });
-  afterEach(() => cleanup());
+  // Closed first: Windows cannot delete the folder while the databases are open.
+  afterEach(async () => {
+    await majhi.close();
+    await cleanup();
+  });
 
   const poll = (info: HostInfo = CAN_REMOUNT, headers: Record<string, string> = {}, signal?: AbortSignal) =>
     app.request("/api/host/poll", {
@@ -77,7 +83,9 @@ describe("host helper link over HTTP", () => {
 
   it("with a token from the environment, refuses the one in host.token", async () => {
     const own = "fedcba9876543210".repeat(4);
-    app = createMajhiApp({ ...env, hostToken: own }, { hostLink: new HostLink({ pollTimeoutMs: 5_000 }) });
+    await majhi.close();
+    majhi = createMajhi({ ...env, hostToken: own }, { hostLink: new HostLink({ pollTimeoutMs: 5_000 }) });
+    app = majhi.app;
     expect((await quickPoll()).status).toBe(401);
     const res = await poll(CAN_REMOUNT, { authorization: `Bearer ${own}` }, AbortSignal.abort());
     expect(res.status).toBe(204);

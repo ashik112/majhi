@@ -58,13 +58,22 @@ async function* files(dir: string): AsyncGenerator<string> {
   }
 }
 
+/**
+ * The ways a file may name `dir`. On Windows git writes a path in its config with each backslash
+ * doubled, and some tools write it with forward slashes. Elsewhere only the path itself.
+ */
+function spellings(dir: string): string[] {
+  return [...new Set([dir.replaceAll("\\", "\\\\"), dir, dir.replaceAll("\\", "/")])];
+}
+
 /** Fails when a file other than the listed ones names the folder the template was built in. */
 async function assertRelocatable(built: BuiltTemplate): Promise<void> {
-  const needle = Buffer.from(built.dir);
+  const needles = spellings(built.dir).map((s) => Buffer.from(s));
   const allowed = new Set(built.patch.map((p) => join(built.dir, p)));
   for await (const path of files(built.dir)) {
     if (allowed.has(path)) continue;
-    if ((await readFile(path)).includes(needle)) {
+    const text = await readFile(path);
+    if (needles.some((needle) => text.includes(needle))) {
       throw new Error(`The test world template names its own folder in ${path}; list it in "patch".`);
     }
   }
@@ -130,6 +139,12 @@ export async function copyTemplate(
   await cp(from, target, { recursive: true });
   for (const file of origin.patch) {
     const path = join(target, file);
-    await writeFile(path, (await readFile(path, "utf8")).split(origin.dir).join(target));
+    let text = await readFile(path, "utf8");
+    // The doubled form first: it holds the plain one.
+    for (const [from, to] of spellings(origin.dir).map(
+      (s, i) => [s, spellings(target)[i] ?? target] as const,
+    ))
+      text = text.split(from).join(to);
+    await writeFile(path, text);
   }
 }

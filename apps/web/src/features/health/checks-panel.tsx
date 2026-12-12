@@ -1,4 +1,4 @@
-import { PAGE_PATH } from "@majhi/shared";
+import { PAGE_PATH, TOOL_INSTALL, ToolIdSchema } from "@majhi/shared";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, LoaderCircle, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -60,6 +60,11 @@ export function ChecksPanel({ checking }: { checking: boolean }) {
         to: PAGE_PATH.connections,
         search: { connection: row.id.slice("connection:".length) },
       });
+      return;
+    }
+    if (action?.kind === "open-install") {
+      const tool = ToolIdSchema.safeParse(row.id.slice("tool:".length));
+      if (tool.success) window.open(TOOL_INSTALL[tool.data].url, "_blank", "noopener,noreferrer");
       return;
     }
     setBusy(row.id);

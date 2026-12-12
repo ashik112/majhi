@@ -131,8 +131,11 @@ func New(o Options) (*App, error) {
 	}
 	plat := o.Platform
 	keyringName := "the keyring"
-	if plat.OS() == protocol.OSMacOS {
+	switch plat.OS() {
+	case protocol.OSMacOS:
 		keyringName = "the Keychain"
+	case protocol.OSWindows:
+		keyringName = "Windows Credential Manager"
 	}
 	a.keyBackup = secretskey.NewBackup(secretskey.BackupDeps{
 		Keyring: plat.Keyring(), Where: keyringName, ReadText: readText, KeyFile: secretsKeyFile, Log: deps.Log,
@@ -258,6 +261,12 @@ func New(o Options) (*App, error) {
 	sshBin := env["MAJHI_HOST_SSH"]
 	if sshBin == "" {
 		sshBin = "/usr/bin/ssh"
+		// Windows (and any system without it there): the ssh on PATH.
+		if !deps.Exists(sshBin) {
+			if found := deps.Find("ssh"); found != "" {
+				sshBin = found
+			}
+		}
 	}
 	logins := git.LoginsDeps{
 		Run: deps.Run, ReadText: git.ReadTextFile, Home: cfg.Home, Path: path,

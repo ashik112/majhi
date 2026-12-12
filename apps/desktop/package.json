@@ -17,9 +17,6 @@
     "@agentclientprotocol/claude-agent-acp": "0.84.0",
     "@agentclientprotocol/codex-acp": "2.0.0"
   },
-  "pinned": {
-    "@openai/codex": "0.158.0"
-  },
   "devDependencies": {
     "@electron/rebuild": "4.2.1",
     "electron": "45.7.0",

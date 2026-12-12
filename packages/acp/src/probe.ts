@@ -25,7 +25,6 @@ export async function probeAccount(account: AccountRuntime, options: RuntimeOpti
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const tool = getTool(account.tool);
   const adapter = adapterFor(account.tool, options);
-  const env = buildEnv(account, options.base);
   const steps: HealthStep[] = [];
   const result: AccountProbe = { health: { ok: false, checkedAt: "", durationMs: 0, steps } };
 
@@ -35,6 +34,15 @@ export async function probeAccount(account: AccountRuntime, options: RuntimeOpti
     result.health.durationMs = Date.now() - started;
     return result;
   };
+
+  let cli: Record<string, string> | undefined;
+  try {
+    cli = await options.clis?.env(account.tool);
+  } catch (err) {
+    steps.push({ name: "cli", ok: false, detail: err instanceof Error ? err.message : String(err) });
+    return finish();
+  }
+  const env = { ...buildEnv(account, options.base), ...cli };
 
   // cli
   const version = await execTool(
@@ -107,6 +115,8 @@ export async function cliVersion(tool: ToolId, options: RuntimeOptions): Promise
   const env: Record<string, string> = { PATH: options.base.PATH };
   if (options.base.TMPDIR) env.TMPDIR = options.base.TMPDIR;
   if (options.base.LANG) env.LANG = options.base.LANG;
+  if (options.base.ELECTRON_RUN_AS_NODE) env.ELECTRON_RUN_AS_NODE = options.base.ELECTRON_RUN_AS_NODE;
+  Object.assign(env, await options.clis?.env(tool));
   const res = await execTool(
     options,
     undefined,

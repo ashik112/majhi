@@ -204,26 +204,6 @@ func (s *Ssh) askpassRoot() string {
 	return s.deps.TmpRoot
 }
 
-func shellQuote(text string) string { return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'" }
-
-// askpassScript is an askpass that gives the passphrase in `<dir>/p` once. ssh-add asks a second
-// time only when the passphrase was wrong; that question gets an empty answer, which ends ssh-add
-// at once, and leaves `<dir>/again` behind. Only shell builtins, so it runs where `/bin/cat` is missing.
-func askpassScript(dir string) string {
-	asked := shellQuote(filepath.Join(dir, "asked"))
-	return strings.Join([]string{
-		"#!/bin/sh",
-		"if [ -e " + asked + " ]; then",
-		"  : > " + shellQuote(filepath.Join(dir, "again")),
-		"  exit 1",
-		"fi",
-		": > " + asked,
-		"IFS= read -r p < " + shellQuote(filepath.Join(dir, "p")),
-		`printf '%s\n' "$p"`,
-		"",
-	}, "\n")
-}
-
 type addResult int
 
 const (
@@ -251,7 +231,7 @@ func (s *Ssh) addWithPassphrase(sess *session, key, passphrase string) (addResul
 	if err := os.Chmod(dir, 0o700); err != nil {
 		return failedKey, err
 	}
-	script := filepath.Join(dir, "askpass.sh")
+	script := filepath.Join(dir, askpassFile)
 	if err := os.WriteFile(filepath.Join(dir, "p"), []byte(passphrase), 0o600); err != nil {
 		return failedKey, err
 	}
@@ -528,6 +508,10 @@ func (s *Ssh) Unlock(key, passphrase string) (protocol.SSHStatus, error) {
 // UnlockCommand is the terminal fallback that unlocks a passphrase-protected key. On macOS it also
 // gives the passphrase to the Keychain. Elsewhere it loads the key into the agent majhi uses.
 func UnlockCommand(key string, macos bool) string {
+	if windowsAgent {
+		// Windows' ssh-add reaches the OpenSSH agent's pipe by itself.
+		return "ssh-add " + key
+	}
 	if !macos {
 		return "SSH_AUTH_SOCK=" + protocol.HostSSHAgentSocket + " ssh-add " + key
 	}

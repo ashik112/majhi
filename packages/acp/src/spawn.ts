@@ -1,4 +1,5 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { resolveCommand, shellCommand, spawnEnv } from "./command.ts";
 import { killTree } from "./exec.ts";
 import type { AccountRuntime, Command } from "./index.ts";
 
@@ -70,10 +71,15 @@ export type Spawner = (request: SpawnRequest) => Promise<Spawned>;
 /** Starts the adapter as a child of majhi, in its own process group. */
 export const localSpawner: Spawner = async (req) => {
   if (req.isolated === true) throw new Error("An isolated run needs a runner container.");
-  const child = spawn(req.command.command, req.command.args, {
-    env: req.env,
+  const env = spawnEnv(req.env);
+  // `/bin/sh -c` (a process, a hand-off check) runs in the host's shell on Windows.
+  const shell = shellCommand(req.command.command, req.command.args);
+  const { command, args } = resolveCommand(shell.command, shell.args, env);
+  const child = spawn(command, args, {
+    env,
     cwd: req.cwd,
     detached: true,
+    windowsHide: true,
     stdio: ["pipe", "pipe", "pipe"],
   });
   return { child, cwd: req.cwd, kill: () => killTree(child) };

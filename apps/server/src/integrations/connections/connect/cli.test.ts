@@ -1,3 +1,4 @@
+import { join, normalize } from "node:path";
 import type { ConnectionConfig } from "@majhi/shared";
 import { describe, expect, it } from "vitest";
 import { runConnections } from "../access.ts";
@@ -30,11 +31,11 @@ describe("what a run of one workspace gets of a tool's sign-in", () => {
     const plan = await planConnections(held, "/run", deps());
     const text = JSON.stringify(plan);
     expect(plan.profiles.sort()).toEqual([
-      `${home}/connections/aws/profile`,
-      `${home}/connections/vercel/profile`,
+      join(home, "connections/aws/profile"),
+      join(home, "connections/vercel/profile"),
     ]);
-    expect(plan.env.XDG_DATA_HOME).toBe(`${home}/connections/vercel/profile/xdg/data`);
-    expect(plan.env.AWS_CONFIG_FILE).toBe(`${home}/connections/aws/profile/aws/config`);
+    expect(normalize(plan.env.XDG_DATA_HOME ?? "")).toBe(join(home, "connections/vercel/profile/xdg/data"));
+    expect(normalize(plan.env.AWS_CONFIG_FILE ?? "")).toBe(join(home, "connections/aws/profile/aws/config"));
     // Nothing of workspace B, and nothing that moves the agent's own home.
     expect(text).not.toContain("vercel-2");
     expect(plan.env.HOME).toBeUndefined();

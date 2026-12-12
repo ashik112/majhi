@@ -33,6 +33,9 @@ type candidate struct {
 // ListDirs lists the subfolders of path (`~` expands to home), sorted by name without regard to case.
 // Symlinks to folders are listed under their own name. It fails with a message fit to show.
 func ListDirs(params protocol.ListDirsParams, home string) (protocol.DirListing, error) {
+	if hasDrives && IsDrivesPath(params.Path) {
+		return listDrives(home, availableDrives()), nil
+	}
 	requested := paths.ExpandHome(params.Path, home)
 	if !filepath.IsAbs(requested) {
 		return protocol.DirListing{}, errors.New("Use an absolute path, or one starting with ~/")
@@ -59,7 +62,7 @@ func ListDirs(params protocol.ListDirsParams, home string) (protocol.DirListing,
 
 	var found []candidate
 	for _, entry := range entries {
-		hidden := strings.HasPrefix(entry.Name(), ".")
+		hidden := strings.HasPrefix(entry.Name(), ".") || hiddenByOS(entry)
 		if hidden && !params.ShowHidden {
 			continue
 		}
@@ -91,8 +94,11 @@ func ListDirs(params protocol.ListDirsParams, home string) (protocol.DirListing,
 		listed[i] = protocol.DirEntry{Name: c.name, Path: c.path, IsRepo: hasGitDir(c.target), Hidden: c.hidden}
 	}
 	var parent *string
-	if dir != "/" {
-		p := filepath.Dir(dir)
+	if p := filepath.Dir(dir); p != dir {
+		parent = &p
+	} else if hasDrives {
+		// A drive's root: up is the list of drives.
+		p := DrivesPath
 		parent = &p
 	}
 	return protocol.DirListing{

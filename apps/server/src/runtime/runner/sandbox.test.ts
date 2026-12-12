@@ -70,10 +70,11 @@ describe("Codex's hook gate", () => {
     await writeFile(join(pkg, "bin", "codex.js"), "");
     await writeFile(join(pkg, "package.json"), '{"version":"0.158.0"}');
     await writeFile(join(root, "node"), "");
+    const node = join(root, "node");
     let checks = 0;
     const gate = codexGate(
-      { base: { PATH: "/usr/bin" } },
-      { gate: "/opt/majhi/codex", js: join(pkg, "bin", "codex.js"), node: join(root, "node") },
+      { codex: async () => ({ command: [node, join(pkg, "bin", "codex.js")], node, path: undefined }) },
+      "/opt/majhi/codex",
       async () => {
         checks++;
         return { CODEX_PATH: "/opt/majhi/codex/launcher.sh" };
@@ -88,11 +89,38 @@ describe("Codex's hook gate", () => {
     expect(checks).toBe(2);
   });
 
+  it("checks a native Codex again when its executable changes", async () => {
+    const codex = join(root, "codex");
+    await writeFile(codex, "v1");
+    const seen: string[][] = [];
+    const gate = codexGate(
+      { codex: async () => ({ command: [codex], node: "/usr/bin/node", path: codex }) },
+      "/opt/majhi/codex",
+      async (input) => {
+        seen.push(input.command);
+        return {};
+      },
+      "linux",
+    );
+    await gate();
+    await gate();
+    await writeFile(codex, "version 2");
+    await gate();
+    expect(seen).toEqual([[codex], [codex]]);
+  });
+
+  it("starts no Codex session when Codex is not installed, and says so", async () => {
+    const gate = codexGate({ codex: async () => undefined }, "/opt/majhi/codex", async () => ({}), "linux");
+    await expect(gate()).rejects.toThrow(
+      "Codex is not installed on this computer. Install it, then try again.",
+    );
+  });
+
   it("refuses Codex on Windows, where the launcher cannot run", async () => {
     let checks = 0;
     const gate = codexGate(
-      { base: { PATH: "" } },
-      { gate: "C:\\majhi\\codex" },
+      { codex: async () => undefined },
+      "C:\\majhi\\codex",
       async () => {
         checks++;
         return {};

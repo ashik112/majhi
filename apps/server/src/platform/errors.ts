@@ -1,3 +1,4 @@
+import { type ToolId, toolNotInstalled } from "@majhi/shared";
 import type { z } from "zod";
 
 /** Turns zod issues into readable lines, `path: message`, one per problem. */
@@ -55,5 +56,12 @@ export class UserError extends Error {
     readonly details: string[] = [],
   ) {
     super(message);
+  }
+}
+
+/** A tool's CLI is not on this computer. The answer names the tool, so the screen links its install page. */
+export class ToolNotInstalled extends UserError {
+  constructor(readonly tool: ToolId) {
+    super(toolNotInstalled(tool), 409);
   }
 }
