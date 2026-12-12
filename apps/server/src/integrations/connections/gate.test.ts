@@ -78,3 +78,34 @@ describe("copies of a repo", () => {
     expect(kind(line, [gitlab])).toBe(expected);
   });
 });
+
+describe("PowerShell lines", () => {
+  const gitlab: GateConnection = { id: "acme-gitlab", type: "git", clis: ["glab", "gh", "git"], allow: [] };
+  it.each<[line: string, kind: "read" | "write" | "other"]>([
+    ['$env:GLAB_PAGER=""; glab mr view 47 -R acme/shop', "read"],
+    ['$env:GLAB_PAGER = "cat"; glab mr view 47 -R acme/shop', "read"],
+    ["glab auth status", "read"],
+    ["gh auth status", "read"],
+    ["glab auth login", "write"],
+    ['$env:GITLAB_TOKEN="x"; glab mr view 47', "write"],
+    ['$env:GITLAB_HOST = "evil.example"; glab mr view 47', "write"],
+    ['$env:GLAB_IS_OAUTH2="false"; glab mr view 47', "write"],
+    ['$env:PATH="C:\\tmp"; glab mr view 47', "write"],
+    ['$env:GLAB_PAGER=""; glab mr merge 47', "write"],
+    ["$glab mr view 47", "write"],
+    ["$mr = glab mr view 47", "read"],
+    ["$mr = glab mr merge 47", "write"],
+    ["export GLAB_PAGER=cat; glab mr list", "read"],
+    ["export GITLAB_TOKEN=x; glab mr list", "write"],
+    ["GITLAB_TOKEN=x glab mr list", "write"],
+    ["NO_COLOR=1 glab mr list", "read"],
+    ["gh secret list", "write"],
+    ["gh auth status --show-token", "write"],
+    ["glab ci trace 12", "read"],
+    ["gh api repos/acme/shop -X GET", "read"],
+    ["gh api repos/acme/shop -X DELETE", "write"],
+    ["glab mr approve 47", "write"],
+  ])("a harmless setting is no command, a sensitive one is a write: %s is a %s", (line, expected) => {
+    expect(kind(line, [gitlab])).toBe(expected);
+  });
+});

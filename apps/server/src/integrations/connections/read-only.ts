@@ -146,32 +146,7 @@ const set = (...words: string[]) => new Set(words);
 
 /** Programs with a subcommand table. A word in no list is not a read. */
 const READ_TABLE: Readonly<Record<string, ReadTable>> = {
-  gh: {
-    flat: set("status", "version"),
-    groups: {
-      pr: ["diff", "view", "list", "status", "checks"],
-      run: ["view", "list", "watch"],
-      issue: ["view", "list", "status"],
-      repo: ["view", "list", "clone"],
-      release: ["view", "list"],
-      workflow: ["view", "list"],
-      label: ["list"],
-      search: ["prs", "issues", "repos", "code", "commits"],
-      api: [],
-    },
-  },
-  glab: {
-    flat: set("version"),
-    groups: {
-      mr: ["view", "list", "diff"],
-      issue: ["view", "list"],
-      ci: ["view", "list", "status", "trace"],
-      pipeline: ["list", "view", "status"],
-      repo: ["view", "list", "clone"],
-      release: ["view", "list"],
-      api: [],
-    },
-  },
+  // gh and glab: `hostCliReads`.
   git: {
     flat: set(
       "log",
@@ -203,18 +178,6 @@ const READ_TABLE: Readonly<Record<string, ReadTable>> = {
   hcloud: { byVerb: true },
 };
 
-/** Flags of `gh api` and `glab api` that make the request a write or send a body. */
-const API_WRITE_FLAGS = set(
-  "-X",
-  "--method",
-  "-f",
-  "-F",
-  "--field",
-  "--raw-field",
-  "--input",
-  "-d",
-  "--data",
-);
 /** Words of a kubectl command that name what must not be read without asking. */
 const KUBECTL_SECRETS = set("secret", "secrets");
 /** Flags that make a git read write a file or run a program. */
@@ -235,6 +198,7 @@ export function programReads(
   program: string,
   args: readonly string[],
 ): "read" | "write" | "unknown" | undefined {
+  if (program === "gh" || program === "glab") return hostCliReads(args) ? "read" : "write";
   const table = READ_TABLE[program];
   if (table === undefined) return undefined;
   if (table.byVerb === true) return cliVerb(args);
@@ -260,12 +224,73 @@ export function programReads(
   )
     return "write";
   const group = table.groups?.[first];
-  if (group !== undefined) {
-    if (first === "api")
-      return args.some((a) => API_WRITE_FLAGS.has(a.split("=")[0] ?? "")) ? "write" : "read";
-    return second !== undefined && group.includes(second) ? "read" : "write";
-  }
+  if (group !== undefined) return second !== undefined && group.includes(second) ? "read" : "write";
   return table.flat?.has(first) === true ? "read" : "write";
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// gh and glab: one rule for the connection gate and the permission flow (shell-risk), on every system.
+
+/** Options of `gh` and `glab` that take the next word as their value. */
+const HOST_VALUED = set("-R", "--repo", "--hostname");
+/** The reading verbs of any `gh` or `glab` group. */
+const HOST_READ_VERBS = set("list", "view", "status", "diff", "checks", "trace", "watch");
+/** Groups that hold keys and secret values: their listing is not a plain read. */
+const HOST_KEY_GROUPS = set("secret", "variable", "ssh-key", "gpg-key");
+/** Words of `gh api` and `glab api` that send a body, whatever the method says. */
+const API_BODY_FLAGS = set("-f", "-F", "--field", "--raw-field", "--input", "-d", "--data");
+
+/** The first word that is not an option, skipping options that take a value as their next word. */
+function firstWordAt(args: readonly string[], valued: ReadonlySet<string>): number {
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i] ?? "";
+    if (valued.has(word)) i++;
+    else if (!word.startsWith("-")) return i;
+  }
+  return -1;
+}
+
+/** The request method of an `api` call, upper case, or undefined when none is named. */
+function apiMethod(args: readonly string[]): string | undefined {
+  for (let i = 0; i < args.length; i++) {
+    const word = args[i] ?? "";
+    if (word === "-X" || word === "--method") return (args[i + 1] ?? "").toUpperCase();
+    if (word.startsWith("--method=")) return word.slice("--method=".length).toUpperCase();
+    if (word.startsWith("-X") && word.length > 2) return word.slice(2).toUpperCase();
+  }
+  return undefined;
+}
+
+/** `api` reads when it is a GET or HEAD, named, or implied by sending no body. */
+export function apiReads(args: readonly string[]): boolean {
+  const method = apiMethod(args);
+  if (method !== undefined) return method === "GET" || method === "HEAD";
+  return !args.some((a) => API_BODY_FLAGS.has(a.split("=")[0] ?? ""));
+}
+
+/**
+ * Whether a `gh` or `glab` command only reads: the reading verbs of every group, `status` and `search`, a GET
+ * through `api`, a clone with no flag that runs a program, and `auth status` unless it shows the token.
+ * Groups that hold keys and secrets never read here.
+ */
+export function hostCliReads(args: readonly string[]): boolean {
+  if (args.length > 0 && args.every((a) => a.startsWith("-"))) {
+    return args.every((a) => a === "--version" || a === "--help" || a === "-h");
+  }
+  const at = firstWordAt(args, HOST_VALUED);
+  if (at === -1) return false;
+  const group = args[at] ?? "";
+  const after = args.slice(at + 1);
+  const verbAt = firstWordAt(after, HOST_VALUED);
+  const verb = verbAt === -1 ? "" : (after[verbAt] ?? "");
+  if (group === "version" || group === "status" || group === "search") return true;
+  if (group === "api") return apiReads(after);
+  if (group === "repo" && verb === "clone") {
+    return !args.some((a) => COPY_UNSAFE.some((u) => a === u || a.startsWith(`${u}=`)));
+  }
+  if (group === "auth") return verb === "status" && !after.includes("--show-token") && !after.includes("-t");
+  if (HOST_KEY_GROUPS.has(group)) return false;
+  return HOST_READ_VERBS.has(verb);
 }
 
 /** Programs that only read the files they are given. Every word that is not a flag must be a path inside the task. */

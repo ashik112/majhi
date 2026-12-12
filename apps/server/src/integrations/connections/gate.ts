@@ -359,6 +359,9 @@ class LineResult {
     this.others = true;
   }
 
+  /** Variables set earlier on the line for the commands after them: `export NAME=x;` or PowerShell `$env:NAME = x;`. */
+  readonly lineVariables = new Set<string>();
+
   verdict(): GateVerdict {
     if (this.writes.length > 0) return { kind: "write", writes: this.writes };
     if (this.reads.size > 0 && !this.others) return { kind: "read", connections: [...this.reads] };
@@ -388,6 +391,18 @@ function readCommand(
   const intoFile = cmd.redirects.some(isFileWrite);
   const text = oneLine(words.join(" "));
 
+  // Agents on Windows write PowerShell. A variable set for the rest of the line (`$env:NAME = "x"`, or
+  // `export NAME=x` in a POSIX shell) is no command itself: it counts against the commands after it.
+  const setsVariable = lineVariable(program, args);
+  if (setsVariable !== undefined) {
+    if (setsVariable !== "") result.lineVariables.add(setsVariable);
+    return;
+  }
+  // PowerShell `$result = <command>` runs the command.
+  if (/^\$[A-Za-z_][A-Za-z0-9_]*$/.test(program) && args[0] === "=" && args.length > 1) {
+    readCommand({ words: args.slice(1), redirects: cmd.redirects }, held, result, depth + 1);
+    return;
+  }
   // A program the gate cannot see, like `$KUBECTL` or `$(which kubectl)`.
   if (/[$`]/.test(program)) {
     result.write(undefined, text, "majhi cannot tell which program it runs", held);
@@ -409,10 +424,14 @@ function readCommand(
       readCommand({ words: nested, redirects: [] }, held, result, depth + 1);
   }
 
+  // A connection command run with a variable that changes who it acts as, where it reaches or what runs
+  // (set in front, or earlier on the line) is a write, whatever its verb.
+  const sensitive = [...assigned, ...result.lineVariables].find(sensitiveVariable);
+
   const kubectl = held.filter((c) => c.type === "kubectl");
   if (name === "kubectl" && kubectl.length > 0) {
-    if (assigned.includes("KUBECONFIG")) {
-      result.write(kubectl[0]?.id, text, "KUBECONFIG reaches the cluster as someone else", held);
+    if (sensitive !== undefined) {
+      result.write(kubectl[0]?.id, text, `${sensitive} can reach the cluster as someone else`, held);
       return;
     }
     readKubectl(args, text, intoFile, kubectl, held, result);
@@ -423,6 +442,10 @@ function readCommand(
       (c.type === "env" || c.type === "cli" || c.type === "git" || c.type === "mcp") &&
       c.clis?.includes(name),
   );
+  if (env !== undefined && sensitive !== undefined) {
+    result.write(env.id, text, `${sensitive} can make ${name} act as someone else`, held);
+    return;
+  }
   if (env !== undefined) {
     const verb = programReads(name, args) ?? cliVerb(args);
     if (verb === "read" && !intoFile) result.read(env.id);
@@ -573,6 +596,50 @@ function findExecs(args: readonly string[]): string[][] {
 
 function isAssignment(word: string): boolean {
   return /^[A-Za-z_][A-Za-z0-9_]*=/.test(word);
+}
+
+/**
+ * The name a command sets for the rest of the line, "" for one that sets nothing a later command reads
+ * (`export -p`), or undefined when it is no such command. PowerShell: `$env:NAME="x"`, `$env:NAME = "x"`.
+ * POSIX: `export NAME=x`.
+ */
+function lineVariable(program: string, args: readonly string[]): string | undefined {
+  const ps = /^\$env:([A-Za-z_][A-Za-z0-9_]*)(=.*)?$/i.exec(program);
+  if (ps !== null && (ps[2] !== undefined || args[0]?.startsWith("=") === true)) {
+    return (ps[1] ?? "").toUpperCase();
+  }
+  if (program === "export" && args.length > 0 && args.every((a) => isAssignment(a) || a.startsWith("-"))) {
+    const named = args.filter(isAssignment).map((a) => a.slice(0, a.indexOf("=")));
+    // Several names: the most sensitive one is the one that matters.
+    return named.find(sensitiveVariable) ?? named[0] ?? "";
+  }
+  return undefined;
+}
+
+/**
+ * A variable that changes who a tool acts as, where it reaches, or which program or code runs: any
+ * credential, host, config or profile, and the variables the shell and runtimes start programs by.
+ */
+function sensitiveVariable(name: string): boolean {
+  const upper = name.toUpperCase();
+  return (
+    /(?:TOKEN|KEY|SECRET|PASSWORD|PASS|HOST|HOSTNAME|CONFIG|CONFIG_DIR|CREDENTIALS?|PROFILE|URL|EMAIL|USER|ACCOUNT|CONTEXT|ENDPOINT|OAUTH2?)$/.test(
+      upper,
+    ) ||
+    /^(?:LD_|DYLD_|BASH_|PYTHON|NODE_|GIT_|SSH_|AWS_|KUBE|GOOGLE_|AZURE_|DOCKER_)/.test(upper) ||
+    [
+      "PATH",
+      "PATHEXT",
+      "PSMODULEPATH",
+      "IFS",
+      "ENV",
+      "SHELL",
+      "HOME",
+      "USERPROFILE",
+      "APPDATA",
+      "LOCALAPPDATA",
+    ].includes(upper)
+  );
 }
 
 /** A redirect that writes a file. /dev/null and descriptors do not count. */
