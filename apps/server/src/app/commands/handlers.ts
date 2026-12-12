@@ -954,10 +954,7 @@ export function createHandlers({
         const captured = await services.secretService.capture(input.text);
         const byOwner = ctx.meta.actor.kind === "owner";
         const maker = await resolveActor(services, ctx.meta);
-        // The captain and agents name what they make: the name is what the owner reads, the id is internal.
-        if (maker.kind !== "owner" && input.name === undefined) {
-          throw new UserError('Give the task a short name in "name": 2 to 4 words, like "Login redirect".');
-        }
+        // A task made without a name gets one from its text, whoever makes it: refusing it only cost a retry.
         const { type, separate, ...given } = input;
         // An agent that names another task as the parent files a follow-up: a backlog task linked to it, never a subtask
         // that would hold the source open. Only a lead splitting its own task makes subtasks.

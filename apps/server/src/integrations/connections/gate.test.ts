@@ -105,7 +105,62 @@ describe("PowerShell lines", () => {
     ["gh api repos/acme/shop -X GET", "read"],
     ["gh api repos/acme/shop -X DELETE", "write"],
     ["glab mr approve 47", "write"],
+    ["$k='C:\\Users\\owner\\acme\\src'", "other"],
   ])("a harmless setting is no command, a sensitive one is a write: %s is a %s", (line, expected) => {
+    expect(kind(line, [gitlab])).toBe(expected);
+  });
+
+  // Lines the POSIX parser cannot read (PowerShell backtick escapes): only a named connection program or a
+  // hidden command makes them a connection use.
+  it.each<[line: string, kind: "write" | "other"]>([
+    [
+      "$k='C:\\acme\\src'; Get-ChildItem $k -Recurse -File | % { \"{0}`t{1}\" -f $_.FullName, $_.Length }",
+      "other",
+    ],
+    [
+      'cd C:\\acme\\pkg; Get-ChildItem -Recurse -File | ForEach-Object { "{0}`t{1}" -f (Get-Content $_.FullName | Measure-Object -Line).Lines, $_.Name }',
+      "other",
+    ],
+    ['Write-Output "a`tb"; glab mr merge 47', "write"],
+    ['Write-Output "a`tb"; glab.exe mr view 47', "write"],
+    ['Write-Output "a`tb"; iex $cmd', "write"],
+    ['Write-Output "a`tb"; & $tool mr merge 47', "write"],
+    ['Write-Output "a`tb"; Invoke-Expression "gl$x mr merge 47"', "write"],
+    ['Write-Output "a`tb"; powershell -enc ZQBjAGgAbwA=', "write"],
+    ['Write-Output "a`tb"; Start-Process $p', "write"],
+    ['Write-Output "a`tb"; echo `whoami`', "write"],
+    [
+      'Write-Output "a`tb"; Invoke-RestMethod -Headers @{ "PRIVATE-TOKEN" = $env:GITLAB_TOKEN } -Method Post',
+      "write",
+    ],
+  ])("an unreadable line: %s is a %s", (line, expected) => {
+    expect(kind(line, [gitlab])).toBe(expected);
+  });
+
+  it.each<[line: string, kind: "read" | "write" | "other"]>([
+    ["$j.sha; $j.diff_refs.base_sha", "other"],
+    ["$KUBECTL delete pod x", "write"],
+    ["$f=C:\\acme\\a.tsx; $l=Get-Content $f; $l.Count; $l", "other"],
+    ["$m; $_.FullName; $m.Line } }", "other"],
+    ["$r=glab mr merge 47", "write"],
+    [
+      'foreach($n in 47,41){ $j = glab api "projects/acme%2Fshop/merge_requests/$n" | ConvertFrom-Json; "$n sha=$($j.sha)" }',
+      "other",
+    ],
+    ["foreach($n in 47,41){ glab mr merge $n }", "write"],
+    ['git -C C:\\acme\\shop merge-base --is-ancestor a b; "a-in-b=$LASTEXITCODE"', "other"],
+    ["git -C C:\\acme\\shop merge-tree $b a b", "other"],
+    ["$X in 47", "other"],
+    ["$r=glab mr view 47", "read"],
+    ["$b = git -C C:\\acme\\shop merge-base main topic", "other"],
+    ["git -C C:\\acme\\shop log --oneline -5", "other"],
+    ["git commit -m wip", "other"],
+    ["git push origin main", "write"],
+    ["git -c core.sshCommand=evil fetch", "write"],
+    ["git -c core.pager=x log", "write"],
+    ["git myalias", "write"],
+    ["GIT_SSH_COMMAND=x git status", "write"],
+  ])("a value or local git is no connection use: %s is a %s", (line, expected) => {
     expect(kind(line, [gitlab])).toBe(expected);
   });
 });

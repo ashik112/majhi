@@ -312,9 +312,122 @@ export function classifyCommand(line: string, held: readonly GateConnection[]): 
     readLine(line, held, result, 0);
   } catch (err) {
     if (!(err instanceof ShellParseError)) throw err;
-    result.write(undefined, oneLine(line), "majhi cannot read the command line", held);
+    // A line in another shell's syntax (PowerShell's backtick escapes, script blocks) cannot be parsed. It is
+    // a connection use only when it names a held connection's program or hides what it runs.
+    if (!mayUseConnection(line, held)) return { kind: "other" };
+    const fresh = new LineResult();
+    fresh.write(undefined, oneLine(line), "majhi cannot read the command line", held);
+    return fresh.verdict();
   }
   return result.verdict();
+}
+
+/** Git subcommands that work on the local repo only: none reaches a remote or runs a configured program by name. */
+const GIT_LOCAL = new Set([
+  "status",
+  "log",
+  "diff",
+  "show",
+  "merge-base",
+  "rev-parse",
+  "rev-list",
+  "cat-file",
+  "ls-files",
+  "ls-tree",
+  "blame",
+  "shortlog",
+  "describe",
+  "show-ref",
+  "for-each-ref",
+  "name-rev",
+  "grep",
+  "branch",
+  "tag",
+  "add",
+  "commit",
+  "checkout",
+  "switch",
+  "restore",
+  "reset",
+  "stash",
+  "merge",
+  "rebase",
+  "cherry-pick",
+  "revert",
+  "worktree",
+  "init",
+  "mv",
+  "rm",
+  "clean",
+  "apply",
+  "am",
+  "format-patch",
+  "reflog",
+  "range-diff",
+  "check-ignore",
+  "count-objects",
+  "version",
+  "help",
+  "symbolic-ref",
+  "hash-object",
+  "merge-tree",
+  "diff-tree",
+  "diff-index",
+  "diff-files",
+  "whatchanged",
+  "cherry",
+]);
+/** Git's options before the subcommand that take the next word as their value. */
+const GIT_VALUED = new Set(["-C", "--git-dir", "--work-tree", "--namespace"]);
+
+/**
+ * Whether a git command line works on the local repo only: its subcommand is a local one and no option sets
+ * config (`-c`, `--config-env`), which could point it at another program or credential. An alias is not local.
+ */
+function gitLocal(args: readonly string[]): boolean {
+  let i = 0;
+  while (i < args.length && (args[i] ?? "").startsWith("-")) {
+    const a = args[i] ?? "";
+    if (a === "-c" || a.startsWith("--config-env") || a.startsWith("--exec-path")) return false;
+    i += GIT_VALUED.has(a) ? 2 : 1;
+  }
+  const sub = args[i];
+  return sub !== undefined && GIT_LOCAL.has(sub);
+}
+
+/** Ways to run a command the line does not name: evaluated strings, invoked variables, encoded scripts. */
+const HIDDEN_RUN =
+  /\b(?:iex|invoke-expression|invoke-command|invoke-item|start-process|saps|eval|exec|xargs)\b|&\s*[$("'{[]|(?:^|[;|&]\s*)\.\s+[$("']|\[scriptblock\]|-enc(?:odedcommand)?\b|\b(?:powershell|pwsh)\b[^;|]*\s-e\b|frombase64|`/i;
+
+/**
+ * Whether a line majhi cannot parse may use one of the run's connections: it names one's program (kubectl,
+ * a CLI of an env, cli, git or MCP connection, a mail sender), or runs something it does not name.
+ */
+export function mayUseConnection(line: string, held: readonly GateConnection[]): boolean {
+  const words = new Set(
+    line
+      .toLowerCase()
+      .split(/[^a-z0-9_.-]+/)
+      .map((w) => w.replace(/\.(?:exe|cmd|bat|ps1)$/, ""))
+      .filter((w) => w !== ""),
+  );
+  const programs = new Set<string>();
+  for (const c of held) {
+    if (c.type === "kubectl") programs.add("kubectl");
+    if (c.type === "env" || c.type === "cli" || c.type === "git" || c.type === "mcp") {
+      for (const cli of c.clis ?? []) programs.add(cli.toLowerCase());
+    }
+    if (c.type === "mail") {
+      for (const sender of MAIL_SENDERS) programs.add(sender);
+      if (/MAIL_SMTP|smtps?:\/\/|smtplib|nodemailer|send-mailmessage/i.test(line)) return true;
+    }
+  }
+  if ([...programs].some((p) => words.has(p))) return true;
+  // A token or host in a variable can reach a connection without its program, like a raw HTTP call.
+  for (const m of line.matchAll(/\$(?:env:)?\{?([A-Za-z_][A-Za-z0-9_]*)/g)) {
+    if (sensitiveVariable(m[1] ?? "")) return true;
+  }
+  return HIDDEN_RUN.test(line.replace(/`[tnr0"'`$]/g, ""));
 }
 
 /**
@@ -403,6 +516,36 @@ function readCommand(
     readCommand({ words: args.slice(1), redirects: cmd.redirects }, held, result, depth + 1);
     return;
   }
+  // PowerShell `$x=<command>` (no spaces) is the same: what follows the `=` is read as the command, and a
+  // plain value (`$k='C:\src'`) runs nothing.
+  const set = /^\$[A-Za-z_][A-Za-z0-9_]*=(.*)$/s.exec(program);
+  if (set !== undefined && set !== null) {
+    const words = [set[1] ?? "", ...args].filter((w) => w !== "");
+    if (words.length > 0) readCommand({ words, redirects: cmd.redirects }, held, result, depth + 1);
+    else result.other();
+    return;
+  }
+  // A value on its own, like PowerShell's `$j.sha` (block braces around it are no arguments): it can act on
+  // no connection, in any shell.
+  const rest = args.filter((a) => !/^[{}()]+$/.test(a));
+  // ...and a loop variable (`foreach($n in 47,41)`, `for $n in`) is no program either.
+  if (
+    /^\$[A-Za-z_][\w.[\]:]*$/.test(program) &&
+    (rest.length === 0 || rest[0] === "in") &&
+    cmd.redirects.length === 0
+  ) {
+    result.other();
+    return;
+  }
+  // A word whose own text has a space or `=` (a printed string, `"a=$LASTEXITCODE"`) names no program, so
+  // no connection's: its `$(...)` parts were read on their own.
+  if (
+    /[$`]/.test(program) &&
+    /[\s=]/.test(program.replace(/\$\([^)]*\)|\$\{[^}]*\}|\$[A-Za-z_][\w.:]*/g, ""))
+  ) {
+    result.other();
+    return;
+  }
   // A program the gate cannot see, like `$KUBECTL` or `$(which kubectl)`.
   if (/[$`]/.test(program)) {
     result.write(undefined, text, "majhi cannot tell which program it runs", held);
@@ -442,6 +585,11 @@ function readCommand(
       (c.type === "env" || c.type === "cli" || c.type === "git" || c.type === "mcp") &&
       c.clis?.includes(name),
   );
+  // A git connection is access to the remote: git working on the local repo never uses it.
+  if (env?.type === "git" && name === "git" && sensitive === undefined && gitLocal(args)) {
+    result.other();
+    return;
+  }
   if (env !== undefined && sensitive !== undefined) {
     result.write(env.id, text, `${sensitive} can make ${name} act as someone else`, held);
     return;
