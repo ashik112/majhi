@@ -570,6 +570,10 @@ export interface Services {
 export function createServices(env: ServerEnv, options: ServiceOptions = {}): Services {
   const runtime = options.runtime ?? realRuntime;
   const config = new ConfigService({ majhiHome: env.majhiHome, hostHome: env.hostHome });
+  /** The captain manages every workspace as the owner, so a task it leads runs with full access anywhere. */
+  const captainId = async (): Promise<string | undefined> => (await config.sections()).boss;
+  const captainLeads = async (team: readonly string[]): Promise<boolean> =>
+    team[0] !== undefined && team[0] === (await captainId());
   // Hooks and chores started without waiting: `close` waits for them before the stores close.
   const background = new Background();
   // The task service is built after the accounts, which tell it when an account is back.
@@ -670,6 +674,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       access: async (task) => {
         const row = store.tasks.get(task);
         if (row === undefined) return "sandboxed";
+        if (await captainLeads(row.team)) return "full";
         const org = row.org ?? PRIVATE;
         return pcAccess(org, (await config.sections()).orgs[org]);
       },
@@ -681,6 +686,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
           const row = store.tasks.get(req.task);
           if (row === undefined) return undefined;
           org = row.org ?? PRIVATE;
+          if (await captainLeads(row.team)) return { org, access: "full" };
         } else if (
           req.account !== undefined &&
           dirname(req.account.home) === join(env.majhiHome, "accounts")
@@ -1040,6 +1046,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
           connectionFiles,
           containerRunner: env.runner.mode === "container",
           sharedHomes,
+          captain: captainId,
           // Bound late: the lanes are built after the processes.
           accountFor: (t, a) => lanes.accountFor(t, a),
           rooms: roomAccess,
@@ -1184,6 +1191,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     skills: skillStore,
     containerRunner: env.runner.mode === "container",
     sharedHomes,
+    captain: captainId,
     ...(env.runner.mode === "container" ? { serena: { command: SERENA_COMMAND } } : {}),
     onTasksChanged: (task, rows) => events.emitTask(task, rows ? true : undefined),
     onCardChange: () => events.emit(["captain"]),

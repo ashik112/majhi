@@ -14,6 +14,7 @@ import {
   type AgentFrontmatter,
   type PcAccess,
   PRIVATE,
+  PRIVATE_NAME,
   type Task,
   type TeamOverride,
 } from "@majhi/shared";
@@ -149,6 +150,8 @@ export interface LaunchDeps {
    * access, so full-access and sandboxed sessions never share an account (`homeRefusal`).
    */
   sharedHomes?: ((org: string) => Promise<PcAccess>) | undefined;
+  /** The captain's agent id. The captain is the owner's own agent: its sessions have full access in every workspace. */
+  captain?: (() => Promise<string | undefined>) | undefined;
   /**
    * Makes the task's folder again, with the files a task starts with, when it is gone. True when it had to. It runs
    * before anything mounts or opens the folder: a bind mount of a missing folder fails the whole start.
@@ -500,20 +503,22 @@ function hooksMount(hooks: string): RunMount[] {
  * (`taskHomeOrg`), with its API key when it has one.
  */
 async function runtimeAccountOf(
-  deps: Pick<LaunchDeps, "secrets" | "majhiHome" | "containerRunner" | "sharedHomes">,
+  deps: Pick<LaunchDeps, "secrets" | "majhiHome" | "containerRunner" | "sharedHomes" | "captain">,
   agent: ResolvedAgent,
   task: Pick<Task, "org" | "kind">,
 ) {
   const { fm, account } = agent;
   if (deps.sharedHomes !== undefined) {
     const org = task.org ?? PRIVATE;
+    // The captain manages every workspace as the owner: full access wherever it runs, on the owner's account.
+    const captain = fm.id === (await deps.captain?.());
     const refusal = homeRefusal({
       accountId: fm.account,
       account,
       org,
-      session: await deps.sharedHomes(org),
+      session: captain ? "full" : await deps.sharedHomes(org),
       owner: await deps.sharedHomes(account.org),
-      workspace: org === PRIVATE ? "Private" : org,
+      workspace: org === PRIVATE ? PRIVATE_NAME : org,
     });
     if (refusal !== undefined) throw new UserError(refusal, 409);
   }
@@ -540,7 +545,14 @@ async function runtimeAccountOf(
 export async function processLaunch(
   deps: Pick<
     LaunchDeps,
-    "store" | "options" | "secrets" | "majhiHome" | "connectionFiles" | "containerRunner" | "sharedHomes"
+    | "store"
+    | "options"
+    | "secrets"
+    | "majhiHome"
+    | "connectionFiles"
+    | "containerRunner"
+    | "sharedHomes"
+    | "captain"
   > & {
     agents: AgentStore;
     config: ConfigService;

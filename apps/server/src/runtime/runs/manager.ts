@@ -165,6 +165,8 @@ export interface RunDeps {
   containerRunner?: boolean;
   /** Full-access and sandboxed sessions never share an account's folder (see `LaunchDeps.sharedHomes`). */
   sharedHomes?: LaunchDeps["sharedHomes"];
+  /** The captain's agent id (see `LaunchDeps.captain`). */
+  captain?: LaunchDeps["captain"];
   /** Makes a missing task folder again before a session opens it (see `LaunchDeps.ensureFolder`). */
   ensureFolder?: LaunchDeps["ensureFolder"];
   /** Records the tokens and cost of every turn, majhi's own prompts included. */

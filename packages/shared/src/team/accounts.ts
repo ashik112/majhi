@@ -42,8 +42,8 @@ export {
   SecretRefSchema,
 } from "../common/ids.ts";
 
-/** Display name of the built-in org. */
-export const PRIVATE_NAME = "Private";
+/** Display name of the built-in org: the owner's own space over every workspace. Its id stays `private`. */
+export const PRIVATE_NAME = "Global";
 /** Default task key prefix of the built-in org. */
 export const PRIVATE_KEY = "PRV";
 /** Neutral dot color of the built-in org. */
