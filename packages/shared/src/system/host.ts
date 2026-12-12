@@ -84,6 +84,8 @@ export const HOST_SSH_AGENT_SOCKET = "~/.majhi/run/ssh-agent.sock";
  */
 export function sshUnlockCommand(key: string, os?: HostOs): string {
   if (os === "linux" || os === "wsl") return `SSH_AUTH_SOCK=${HOST_SSH_AGENT_SOCKET} ssh-add ${key}`;
+  // Windows' ssh-add reaches the OpenSSH agent's pipe by itself.
+  if (os === "windows") return `ssh-add ${key}`;
   return `ssh-add --apple-use-keychain ${key}`;
 }
 
@@ -136,32 +138,36 @@ export function dockerRuntimeName(runtime: DockerRuntime | undefined): string {
   return "Docker";
 }
 
-/** The operating system the host helper runs on. `wsl` is Linux inside Windows, through WSL2. */
-export const HostOsSchema = z.enum(["macos", "linux", "wsl"]);
+/** The operating system the host helper runs on. `wsl` is Linux inside Windows, through WSL2. `windows` is Windows itself. */
+export const HostOsSchema = z.enum(["macos", "linux", "wsl", "windows"]);
 export type HostOs = z.infer<typeof HostOsSchema>;
 
 /**
  * Where the helper keeps secrets: the copy of the secrets key, and on Linux and WSL2 the SSH key
  * passphrases. `keychain` is the macOS login Keychain. `secret-service` is a keyring reached through
- * libsecret's `secret-tool`: GNOME Keyring, KWallet or KeePassXC. `none` means no keyring answered,
+ * libsecret's `secret-tool`: GNOME Keyring, KWallet or KeePassXC. `credential-manager` is Windows
+ * Credential Manager. `none` means no keyring answered,
  * and `reason` says why in plain words. Then the passphrase-protected export is the only other copy
  * of the secrets key, and an unlocked SSH key stays loaded only until its agent stops.
  */
 export const KeyringStateSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("keychain") }),
   z.object({ kind: z.literal("secret-service") }),
+  z.object({ kind: z.literal("credential-manager") }),
   z.object({ kind: z.literal("none"), reason: z.string() }),
 ]);
 export type KeyringState = z.infer<typeof KeyringStateSchema>;
 
-/** How copy names where secrets are kept: "the Keychain" on macOS, "the keyring" elsewhere. */
+/** How copy names where secrets are kept: "the Keychain" on macOS, Credential Manager on Windows, "the keyring" elsewhere. */
 export function keyringName(os: HostOs | undefined): string {
-  return os === "macos" ? "the Keychain" : "the keyring";
+  if (os === "macos") return "the Keychain";
+  if (os === "windows") return "Windows Credential Manager";
+  return "the keyring";
 }
 
 /** The example workspace root forms show: `~/Work` on macOS, `~/code` on Linux and WSL2. */
 export function rootExample(os: HostOs | undefined): string {
-  return os === "linux" || os === "wsl" ? "~/code" : "~/Work";
+  return os === "linux" || os === "wsl" || os === "windows" ? "~/code" : "~/Work";
 }
 
 /** A git commit as `git rev-parse` prints it, or a prefix of one. */
@@ -720,6 +726,7 @@ export function hostOsOf(info: Pick<HostInfo, "os" | "platform"> | undefined): H
   if (info.os !== undefined) return info.os;
   if (info.platform === "darwin") return "macos";
   if (info.platform === "linux") return "linux";
+  if (info.platform === "win32") return "windows";
   return undefined;
 }
 

@@ -27,11 +27,13 @@ const (
 	EditorPathMax = 4096
 )
 
-// The operating systems the helper runs on. `wsl` is Linux inside Windows, through WSL2.
+// The operating systems the helper runs on. `wsl` is Linux inside Windows, through WSL2. `windows`
+// is Windows itself.
 const (
-	OSMacOS = "macos"
-	OSLinux = "linux"
-	OSWSL   = "wsl"
+	OSMacOS   = "macos"
+	OSLinux   = "linux"
+	OSWSL     = "wsl"
+	OSWindows = "windows"
 )
 
 // The docker runtimes the helper tells apart.
@@ -95,7 +97,7 @@ type SecretsKeyRestore struct {
 
 // KeyringState says where the helper keeps secrets.
 type KeyringState struct {
-	Kind   string `json:"kind"` // keychain, secret-service or none
+	Kind   string `json:"kind"` // keychain, secret-service, credential-manager or none
 	Reason string `json:"reason,omitempty"`
 }
 
@@ -103,7 +105,9 @@ type KeyringState struct {
 const (
 	KeyringKeychain      = "keychain"
 	KeyringSecretService = "secret-service"
-	KeyringNone          = "none"
+	// KeyringCredentialManager is Windows Credential Manager.
+	KeyringCredentialManager = "credential-manager"
+	KeyringNone              = "none"
 )
 
 // UpdateStatus is how an update is going, written to update.json.
