@@ -283,6 +283,8 @@ function PushLine({ org, status }: { org: string; status: GitAccountStatus }) {
     );
   }
   if (push.state === "https") return <State tone="green">Pushes with this computer's saved login</State>;
+  if (push.state === "token")
+    return <State tone="green">Pushes over HTTPS with this workspace's sign-in</State>;
   if (push.state === "unknown") return <State tone="neutral">Not known while the host helper is off</State>;
   const keys = SSH_KEYS_PAGE[status.kind]?.(status.host);
   return (

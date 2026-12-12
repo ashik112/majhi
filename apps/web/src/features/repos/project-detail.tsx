@@ -706,6 +706,7 @@ function PushesAs({
 const PUSH_LABEL: Record<GitStatus["accounts"][number]["push"]["state"], string> = {
   ssh: "SSH key",
   https: "saved login",
+  token: "workspace sign-in",
   unknown: "not checked",
   missing: "no SSH key",
 };

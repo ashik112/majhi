@@ -8,6 +8,8 @@ export const PushStatusSchema = z.discriminatedUnion("state", [
   z.object({ state: z.literal("ssh"), alias: z.string().optional() }),
   /** No SSH key fits; https pushes from this computer with the login its credential helper saved. */
   z.object({ state: z.literal("https") }),
+  /** No SSH key fits; https pushes with the token this workspace signed in with (pushAuthFor). */
+  z.object({ state: z.literal("token") }),
   /** The host helper is not connected, so this computer's keys and logins are not known. */
   z.object({ state: z.literal("unknown") }),
   z.object({

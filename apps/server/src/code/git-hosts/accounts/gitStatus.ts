@@ -78,26 +78,29 @@ export async function gitStatus(deps: GitStatusDeps, id: string): Promise<GitSta
           ? { state: "unknown" }
           : key !== undefined
             ? { state: "ssh", ...(key.alias === undefined ? {} : { alias: key.alias }) }
-            : saved !== "none"
-              ? { state: "https" }
-              : {
-                  state: "missing",
-                  ...(note === undefined ? {} : { note }),
-                  ...((hostEntry(a.host)?.keys?.length ?? 0) === 0
-                    ? {}
-                    : {
-                        tried: (hostEntry(a.host)?.keys ?? []).map((k) => ({
-                          ...(k.alias === undefined ? {} : { alias: k.alias }),
-                          ...(k.fingerprint === undefined ? {} : { fingerprint: k.fingerprint }),
-                        })),
-                      }),
-                  choices: logins
-                    .filter((l) => l.via === "ssh")
-                    .map((l) => ({
-                      ssh: l.alias ?? "default",
-                      label: l.alias === undefined ? `${a.host} default key` : `SSH alias ${l.alias}`,
-                    })),
-                };
+            : // The token this account signed in with pushes over https (pushAuthFor); its own check is `token`.
+              a.token !== undefined
+              ? { state: "token" }
+              : saved !== "none"
+                ? { state: "https" }
+                : {
+                    state: "missing",
+                    ...(note === undefined ? {} : { note }),
+                    ...((hostEntry(a.host)?.keys?.length ?? 0) === 0
+                      ? {}
+                      : {
+                          tried: (hostEntry(a.host)?.keys ?? []).map((k) => ({
+                            ...(k.alias === undefined ? {} : { alias: k.alias }),
+                            ...(k.fingerprint === undefined ? {} : { fingerprint: k.fingerprint }),
+                          })),
+                        }),
+                    choices: logins
+                      .filter((l) => l.via === "ssh")
+                      .map((l) => ({
+                        ssh: l.alias ?? "default",
+                        label: l.alias === undefined ? `${a.host} default key` : `SSH alias ${l.alias}`,
+                      })),
+                  };
       let token: GitAccountStatus["token"];
       if (ref === undefined) {
         const cli = logins.find((l) => l.via === "gh" || l.via === "glab")?.via;
