@@ -76,6 +76,7 @@ import {
 import type { RoomCoordinator } from "./coordinator.ts";
 import { drawDiagram } from "./diagram.ts";
 import type { RoomService } from "./feed/service.ts";
+import { fullTaskTools } from "./gating.ts";
 
 type Result = { content: { type: "text"; text: string }[]; isError?: boolean };
 const ok = (text: string): Result => ({ content: [{ type: "text", text }] });
@@ -647,14 +648,22 @@ function tasksServer(caller: ToolCaller, deps: RoomMcpDeps): Server {
   // Steps of a task are not tasks (workflow reset): an agent working in a task files none. In a chat with the
   // owner, create turns the chat into the task the owner asked for.
   const inChat = () => deps.tasks.get(caller.task).kind === "chat";
+  // Any agent of a task gets this server for its status lines; the task tools only as fullTaskTools says.
+  const full = async () => {
+    if (await isCaptain()) return true;
+    const fm = await frontmatter(deps.agents, caller.agent);
+    return fm !== undefined && fullTaskTools(fm, { opsTask: deps.tasks.get(caller.task).kind === "ops" });
+  };
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     const captain = await isCaptain();
     const files = captain || inChat();
+    const all = await full();
     return {
       tools: [
         ...listed(
           TASK_TOOLS.filter(
             (t) =>
+              all &&
               (captain || (t.command !== "tasks.setType" && t.command !== "tasks.setFields")) &&
               (files || t.command !== "tasks.create"),
           ),
@@ -679,7 +688,7 @@ function tasksServer(caller: ToolCaller, deps: RoomMcpDeps): Server {
       }
     }
     const tool = TASK_TOOLS.find((t) => t.name === request.params.name);
-    if (tool === undefined) return fail(`There is no tool ${request.params.name}.`);
+    if (tool === undefined || !(await full())) return fail(`There is no tool ${request.params.name}.`);
     const args = { ...(request.params.arguments ?? {}) } as Record<string, unknown>;
     try {
       const fm = await frontmatter(deps.agents, caller.agent);

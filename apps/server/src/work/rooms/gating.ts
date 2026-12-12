@@ -78,21 +78,34 @@ export function turnedOff(tools: readonly string[]): Set<string> {
  * - `majhi-decide`: only when the agent lists it (0 calls in five days of use, and its schema sits in every session's context).
  * - `majhi-processes`, `majhi-memory`: every session.
  * - `majhi-room`: a team of two or more, a lone lead of a lead-mode task, a chat (drawing tools only), or listed.
- * - `majhi-tasks`: leads and root agents, and every agent of an ops task (not the captain), or listed.
+ * - `majhi-tasks`: every agent working in a task (its status lines), and in a chat leads, root agents or listed; never the captain. Only `fullTaskTools` agents see more than status and read_room.
  * - `majhi-containers`: every session, when majhi can run containers.
  * - `serena`: builders of a task with worktrees, when it can start; or listed, with worktrees.
  * - `majhi-skills`: a session whose CLI does not list skills itself (not Claude Code in a runner) and that has some.
  * - `majhi-connections`: every session that holds a connection, and root agents, which can attach one.
  */
+/**
+ * Whether an agent gets every `majhi-tasks` tool (start, merge, staff and the rest): leads and root agents,
+ * every agent of an ops task, or one that lists the server. Any other agent of a task gets only its
+ * own status lines and read_room.
+ */
+export function fullTaskTools(
+  agent: Pick<GateAgent, "role" | "scope" | "tools">,
+  ctx: Pick<GateContext, "opsTask">,
+): boolean {
+  const lead = agent.role === "Lead" || agent.scope === "root";
+  return lead || ctx.opsTask === true || agent.tools.includes(TASKS_SERVER_NAME);
+}
+
 export function gateTools(agent: GateAgent, ctx: GateContext): GatedTool[] {
   const off = turnedOff(agent.tools);
   const listed = (name: string) => agent.tools.includes(name);
-  const lead = agent.role === "Lead" || agent.scope === "root";
   const defaults: Record<GatedTool, boolean> = {
     [ADMIN_TOOL_ID]: getsAdminTools(agent, ctx.boss),
     [DECIDE_SERVER_NAME]: listed(DECIDE_SERVER_NAME),
     [ROOM_SERVER_NAME]: ctx.teamSize > 1 || ctx.soloLead || ctx.chat === true || listed(ROOM_SERVER_NAME),
-    [TASKS_SERVER_NAME]: agent.id !== ctx.boss && (lead || ctx.opsTask === true || listed(TASKS_SERVER_NAME)),
+    // Every agent of a task, for the status tool its TASK.md asks for; the rest only as `fullTaskTools` says.
+    [TASKS_SERVER_NAME]: agent.id !== ctx.boss && (ctx.chat !== true || fullTaskTools(agent, ctx)),
     [PROCESSES_SERVER_NAME]: true,
     [MEMORY_SERVER_NAME]: true,
     [CONTAINERS_SERVER_NAME]: ctx.containersOn,
