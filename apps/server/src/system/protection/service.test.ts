@@ -76,21 +76,33 @@ describe("client protection", () => {
 
   it("locks majhi's roots before a client run, and again only when they change", async () => {
     const helper = fakeHelper({ running: true });
-    let roots = [{ path: "D:\\Work\\acme", workspace: "acme" }, { path: "D:\\Work\\.majhi" }];
+    let lock = {
+      roots: ["D:\\Work\\acme", "D:\\Work\\.majhi"],
+      projects: [{ path: "D:\\Work\\acme\\api", workspace: "acme" }],
+    };
     const protection = new ClientProtection({
       helper: "C:\\majhi\\majhi-host.exe",
       applies: true,
       port: () => 7070,
       run: helper.run,
-      roots: async () => roots,
+      lock: async () => lock,
     });
     await protection.ready("acme");
     await protection.ready("acme");
     const locks = () => helper.calls.filter((c) => c[1] === "lock");
     expect(locks()).toEqual([
-      ["protection", "lock", "--root", "acme|D:\\Work\\acme", "--root", "|D:\\Work\\.majhi"],
+      [
+        "protection",
+        "lock",
+        "--root",
+        "D:\\Work\\acme",
+        "--root",
+        "D:\\Work\\.majhi",
+        "--project",
+        "acme|D:\\Work\\acme\\api",
+      ],
     ]);
-    roots = [{ path: "D:\\Work\\acme" }];
+    lock = { roots: ["D:\\Work\\acme"], projects: [] };
     await protection.ready("acme");
     expect(locks()).toHaveLength(2);
   });

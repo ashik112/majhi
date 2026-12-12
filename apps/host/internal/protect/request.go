@@ -60,28 +60,29 @@ type Request struct {
 	Cwd  string            `json:"cwd,omitempty"`
 	// RunID names the run to kill (kill).
 	RunID string `json:"runId,omitempty"`
-	// Roots are majhi's workspace roots and its tasks folder, each locked to the owner and, for a client
-	// workspace's own root, that workspace's user (ensure, run, lock). The whole list each time.
-	Roots []Root `json:"roots,omitempty"`
+	// Roots are majhi's workspace roots and its tasks folder, closed to every workspace user by a deny entry
+	// for the group (ensure, lock). The whole list each time: a root no longer listed gets its entry removed.
+	Roots []string `json:"roots,omitempty"`
+	// Projects are client workspaces' project folders, which their own workspace's user may read (ensure, lock).
+	Projects []Project `json:"projects,omitempty"`
 }
 
-// Root is a folder majhi keeps its work in, and the client workspace it belongs to ("": the owner's only).
-type Root struct {
+// Project is a client workspace's project folder.
+type Project struct {
 	Path      string `json:"path"`
-	Workspace string `json:"workspace,omitempty"`
+	Workspace string `json:"workspace"`
 }
 
-// ParseRoot reads a root from the command line: `<workspace>|<path>`, or `|<path>` for the owner's only.
-// No Windows path holds a `|`.
-func ParseRoot(s string) (Root, error) {
+// ParseProject reads a project from the command line: `<workspace>|<path>`. No Windows path holds a `|`.
+func ParseProject(s string) (Project, error) {
 	ws, path, ok := strings.Cut(s, "|")
-	if !ok {
-		return Root{}, fmt.Errorf("%q is not <workspace>|<path>", s)
+	if !ok || !ValidWorkspace(ws) {
+		return Project{}, fmt.Errorf("%q is not <workspace>|<path>", s)
 	}
-	return Root{Path: path, Workspace: ws}, nil
+	return Project{Path: path, Workspace: ws}, nil
 }
 
-// Unlocked is a root the service could not lock, and why.
+// Unlocked is a folder the lock does not reach, and why.
 type Unlocked struct {
 	Path   string `json:"path"`
 	Reason string `json:"reason"`
@@ -109,8 +110,8 @@ type Status struct {
 	SSHAgent string `json:"sshAgent,omitempty"`
 	// SSHKeyLocked: the owner has an SSH key with a passphrase, which needs the agent to stay unlocked.
 	SSHKeyLocked bool `json:"sshKeyLocked,omitempty"`
-	// Unlocked are the roots the service could not lock the last time it tried: other workspaces' users can
-	// still read them.
+	// Unlocked are the folders the last lock did not reach: a root the deny entry could not be added to, or a
+	// folder in a root with rights of its own for all users. Other workspaces' users may still read them.
 	Unlocked []Unlocked `json:"unlocked,omitempty"`
 	// Network is why the network filters could not be set; while it is set, no run starts.
 	Network string `json:"network,omitempty"`
@@ -154,15 +155,20 @@ func (r *Request) Validate() error {
 	default:
 		return fmt.Errorf("unknown request %q", r.Op)
 	}
-	if len(r.Roots) > maxFolders {
+	if len(r.Roots)+len(r.Projects) > maxFolders {
 		return errors.New("too many roots")
 	}
 	for _, root := range r.Roots {
-		if !IsAbsWindows(root.Path) {
-			return fmt.Errorf("%q is not a full path", root.Path)
+		if !IsAbsWindows(root) {
+			return fmt.Errorf("%q is not a full path", root)
 		}
-		if root.Workspace != "" && !ValidWorkspace(root.Workspace) {
-			return fmt.Errorf("%q is not a workspace id", root.Workspace)
+	}
+	for _, p := range r.Projects {
+		if !IsAbsWindows(p.Path) {
+			return fmt.Errorf("%q is not a full path", p.Path)
+		}
+		if !ValidWorkspace(p.Workspace) {
+			return fmt.Errorf("%q is not a workspace id", p.Workspace)
 		}
 	}
 	if r.Op == "lock" {

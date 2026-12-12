@@ -26,8 +26,21 @@ type state struct {
 	Owner      string                `json:"owner"`
 	Port       int                   `json:"port,omitempty"`
 	Workspaces map[string]*workspace `json:"workspaces"`
-	// Roots are majhi's roots as last sent (Request.Roots): locked, and the tops a user gets traverse up to.
-	Roots []Root `json:"roots,omitempty"`
+	// Roots are majhi's roots as last sent (Request.Roots): the tops a user gets traverse entries up to.
+	Roots []string `json:"roots,omitempty"`
+	// Denied are the folders that have the group's deny entries; GroupFolders those with the group's allow
+	// entries (tool folders). Uninstall removes the group's entries from both, then the group.
+	Denied       []string `json:"denied,omitempty"`
+	GroupFolders []string `json:"groupFolders,omitempty"`
+	// MadeUserList: majhi made the registry key that hides users, so uninstall removes it once it is empty.
+	MadeUserList bool `json:"madeUserList,omitempty"`
+	// SSHAgent is how Windows' SSH agent was before majhi changed it, so uninstall puts it back.
+	SSHAgent *sshAgentBefore `json:"sshAgent,omitempty"`
+}
+
+type sshAgentBefore struct {
+	StartType uint32 `json:"startType"`
+	Running   bool   `json:"running"`
 }
 
 type workspace struct {
@@ -295,6 +308,9 @@ func (b *realBackend) Status() Status {
 	return st
 }
 
+// userComment marks the Windows users majhi made: a user of the same name without it is someone else's.
+const userComment = "majhi: runs the agents of one client workspace"
+
 // user makes the workspace's user when it has none: hidden from the sign-in screen, in the group, with a
 // password only the service knows.
 func (b *realBackend) user(id string) (*workspace, error) {
@@ -303,9 +319,13 @@ func (b *realBackend) user(id string) (*workspace, error) {
 	}
 	name := UserName(id)
 	password := newPassword()
-	err := netUserAdd(name, password, "majhi: runs the agents of one client workspace")
+	err := netUserAdd(name, password, userComment)
 	if err == windowsErrno(nerrUserExists) {
-		// Left by an earlier install: the service no longer knows its password, so it sets a new one.
+		// Left by an earlier install, the service no longer knows its password, so it sets a new one. A user
+		// of that name that majhi did not make is never touched.
+		if comment, cerr := netUserComment(name); cerr != nil || comment != userComment {
+			return nil, fmt.Errorf("a Windows user named %s is there and is not majhi's: remove or rename it", name)
+		}
 		err = netUserSetPassword(name, password)
 	}
 	if err != nil {
@@ -314,7 +334,10 @@ func (b *realBackend) user(id string) (*workspace, error) {
 	if err := netLocalGroupAddMember(GroupName, name); err != nil && err != windowsErrno(errorMemberInAlias) {
 		return nil, fmt.Errorf("cannot add %s to %s: %w", name, GroupName, err)
 	}
-	if k, _, err := registry.CreateKey(registry.LOCAL_MACHINE, userListKey, registry.SET_VALUE); err == nil {
+	if k, existed, err := registry.CreateKey(registry.LOCAL_MACHINE, userListKey, registry.SET_VALUE); err == nil {
+		if !existed {
+			b.st.MadeUserList = true
+		}
 		_ = k.SetDWordValue(name, 0)
 		k.Close()
 	}
@@ -335,78 +358,111 @@ func (b *realBackend) user(id string) (*workspace, error) {
 	return ws, nil
 }
 
-// remember notes a folder a workspace's user was given rights on, so removing the workspace takes them back.
-func (ws *workspace) remember(p string) bool {
-	for _, f := range ws.Folders {
+// addPath adds p to a list of folders majhi changed, so uninstall takes the change back.
+func addPath(list *[]string, p string) bool {
+	for _, f := range *list {
 		if strings.EqualFold(f, p) {
 			return false
 		}
 	}
-	if len(ws.Folders) >= maxFolders1 {
+	if len(*list) >= maxFolders1 {
 		return false
 	}
-	ws.Folders = append(ws.Folders, p)
+	*list = append(*list, p)
 	return true
 }
 
-// tops are the private folders a user gets traverse rights up to: the owner's profile and majhi's roots.
+// tops are the folders a user gets traverse entries up to: the owner's profile and majhi's roots.
 func (b *realBackend) tops() []string {
-	tops := []string{b.machine.Profile}
-	for _, r := range b.st.Roots {
-		tops = append(tops, r.Path)
-	}
-	return tops
+	return append([]string{b.machine.Profile}, b.st.Roots...)
 }
 
-func (b *realBackend) Lock(c Conn, roots []Root) error {
+func (b *realBackend) Lock(c Conn, r *Request) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.lock(c, roots)
+	return b.lock(c, r)
 }
 
-// lock gives each root its protected DACL (RootSDDL): the owner's only, or with its own client workspace's
-// user. Done as the owner, who may change the rights of folders they own. Missing roots are skipped: they
-// are locked the next time.
-func (b *realBackend) lock(c Conn, roots []Root) error {
-	clean := make([]Root, 0, len(roots))
-	users := map[string]*workspace{}
-	for _, r := range roots {
-		r.Path = CleanPath(r.Path)
-		clean = append(clean, r)
-		if r.Workspace != "" && users[r.Workspace] == nil {
-			ws, err := b.user(r.Workspace)
-			if err != nil {
-				return err
+// lock adds the group's deny entries to each root (RootDenySDDL), takes them off folders that are no longer
+// roots, and lets each client workspace's user read its own project folders. Every change is written to the
+// state before it is made, so uninstall finds it. Done as the owner. Missing roots are skipped: they are
+// locked the next time.
+func (b *realBackend) lock(c Conn, r *Request) error {
+	roots := make([]string, 0, len(r.Roots))
+	for _, p := range r.Roots {
+		roots = append(roots, CleanPath(p))
+	}
+	type project struct {
+		path string
+		sid  *windows.SID
+	}
+	var projects []project
+	for _, p := range r.Projects {
+		ws, err := b.user(p.Workspace)
+		if err != nil {
+			return err
+		}
+		sid, err := windows.StringToSid(ws.SID)
+		if err != nil {
+			return err
+		}
+		path := CleanPath(p.Path)
+		if b.machine.CheckFolder(path) != nil {
+			continue
+		}
+		addPath(&ws.Folders, path)
+		projects = append(projects, project{path, sid})
+	}
+	var gone []string
+	for _, p := range b.st.Denied {
+		still := false
+		for _, root := range roots {
+			if strings.EqualFold(p, root) {
+				still = true
 			}
-			users[r.Workspace] = ws
+		}
+		if !still {
+			gone = append(gone, p)
 		}
 	}
-	b.st.Roots = clean
-	sids := map[string]bool{}
-	for _, ws := range b.st.Workspaces {
-		sids[strings.ToUpper(ws.SID)] = true
-	}
-	isWorkspaceUser := func(sid string) bool { return sids[strings.ToUpper(sid)] }
+	var lockable []string
 	var unlocked []Unlocked
+	for _, root := range roots {
+		if err := b.machine.CheckFolder(root); err != nil {
+			unlocked = append(unlocked, Unlocked{Path: root, Reason: err.Error()})
+			continue
+		}
+		lockable = append(lockable, root)
+		addPath(&b.st.Denied, root)
+	}
+	b.st.Roots = roots
+	if err := writeState(b.dir, b.st); err != nil {
+		return err
+	}
 	err := c.AsCaller(func() error {
-		for _, r := range clean {
-			if _, err := os.Stat(r.Path); err != nil {
+		for _, p := range gone {
+			if err := revoke(p, b.group); err != nil {
+				b.log("cannot take the lock off " + p + ": " + err.Error())
 				continue
 			}
-			if err := b.machine.CheckFolder(r.Path); err != nil {
-				unlocked = append(unlocked, Unlocked{Path: r.Path, Reason: err.Error()})
+			b.st.Denied = without(b.st.Denied, p)
+		}
+		for _, root := range lockable {
+			if _, err := os.Stat(root); err != nil {
 				continue
 			}
-			user := ""
-			if ws := users[r.Workspace]; ws != nil {
-				user = ws.SID
-			}
-			if err := lockRoot(r.Path, b.st.Owner, user, isWorkspaceUser); err != nil {
-				unlocked = append(unlocked, Unlocked{Path: r.Path, Reason: err.Error()})
+			if err := denyRoot(root, b.group); err != nil {
+				unlocked = append(unlocked, Unlocked{Path: root, Reason: err.Error()})
 				continue
 			}
-			if ws := users[r.Workspace]; ws != nil {
-				ws.remember(r.Path)
+			unlocked = append(unlocked, openInside(root)...)
+		}
+		for _, p := range projects {
+			if _, err := os.Stat(p.path); err != nil {
+				continue
+			}
+			if err := grant(p.path, p.sid, MaskRead, true); err != nil {
+				unlocked = append(unlocked, Unlocked{Path: p.path, Reason: err.Error()})
 			}
 		}
 		return nil
@@ -419,6 +475,36 @@ func (b *realBackend) lock(c Conn, roots []Root) error {
 		err = werr
 	}
 	return err
+}
+
+func without(list []string, p string) []string {
+	out := list[:0:0]
+	for _, f := range list {
+		if !strings.EqualFold(f, p) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// openInside lists the folders right inside a root whose own entries let every account in: they are read
+// before the root's deny, so the lock does not reach them. majhi does not change them; the owner is told.
+func openInside(root string) []Unlocked {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil
+	}
+	var out []Unlocked
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		p := root + `\` + e.Name()
+		if _, list, err := readACEs(p); err == nil && OpensToAll(list) {
+			out = append(out, Unlocked{Path: p, Reason: "its own rights let every account in"})
+		}
+	}
+	return out
 }
 
 func (b *realBackend) Ensure(c Conn, r *Request) error {
@@ -435,8 +521,8 @@ func (b *realBackend) Ensure(c Conn, r *Request) error {
 	if err := b.setNetwork(b.st.Port); err != nil {
 		return err
 	}
-	if len(r.Roots) > 0 {
-		if err := b.lock(c, r.Roots); err != nil {
+	if len(r.Roots) > 0 || len(r.Projects) > 0 {
+		if err := b.lock(c, r); err != nil {
 			return err
 		}
 	}
@@ -451,50 +537,60 @@ func (b *realBackend) Ensure(c Conn, r *Request) error {
 			}
 		}
 	}
-	changed := false
-	remember := func(p string) {
-		if ws.remember(p) {
-			changed = true
+	// What is changed is written down first, so uninstall finds it even if the service stops half way.
+	type change struct {
+		path    string
+		sid     *windows.SID
+		mask    uint32
+		inherit bool
+		soft    bool // a failure is logged, not returned
+	}
+	var changes []change
+	tops := b.tops()
+	for i, list := range [][]string{r.Write, r.Read} {
+		mask := uint32(MaskModify)
+		if i == 1 {
+			mask = MaskRead
+		}
+		for _, p := range list {
+			p = CleanPath(p)
+			addPath(&ws.Folders, p)
+			changes = append(changes, change{p, userSID, mask, true, false})
+			for _, dir := range TraverseChain(p, tops...) {
+				addPath(&ws.Folders, dir)
+				changes = append(changes, change{dir, userSID, MaskTraverse, false, false})
+			}
 		}
 	}
-	tops := b.tops()
-	err = c.AsCaller(func() error {
-		for i, list := range [][]string{r.Write, r.Read} {
-			for _, p := range list {
-				p = CleanPath(p)
-				if err := makePrivate(p, b.st.Owner, userSID, i == 0); err != nil {
-					return err
-				}
-				remember(p)
-				for _, dir := range TraverseChain(p, tops...) {
-					if err := grant(dir, userSID, MaskTraverse, false); err != nil {
-						return err
-					}
-					remember(dir)
-				}
-			}
+	// Tool folders are shared by every workspace and often belong to Windows (Program Files), where the Users
+	// group already reads them: a folder the owner cannot change is left as it is.
+	for _, p := range r.Tools {
+		p = CleanPath(p)
+		if b.machine.CheckFolder(p) != nil {
+			continue
 		}
-		// Tool folders are shared by every workspace and often belong to Windows (Program Files), where the
-		// Users group already reads them: a folder the owner cannot change is left as it is.
-		for _, p := range r.Tools {
-			p = CleanPath(p)
-			if b.machine.CheckFolder(p) != nil {
-				continue
-			}
-			if err := grant(p, b.group, MaskRead, true); err != nil {
-				b.log("tools: " + err.Error())
-				continue
-			}
-			for _, dir := range TraverseChain(p, tops...) {
-				_ = grant(dir, b.group, MaskTraverse, false)
+		addPath(&b.st.GroupFolders, p)
+		changes = append(changes, change{p, b.group, MaskRead, true, true})
+		for _, dir := range TraverseChain(p, tops...) {
+			addPath(&b.st.GroupFolders, dir)
+			changes = append(changes, change{dir, b.group, MaskTraverse, false, true})
+		}
+	}
+	if err := writeState(b.dir, b.st); err != nil {
+		return err
+	}
+	return c.AsCaller(func() error {
+		for _, ch := range changes {
+			if err := grant(ch.path, ch.sid, ch.mask, ch.inherit); err != nil {
+				if ch.soft {
+					b.log("tools: " + err.Error())
+					continue
+				}
+				return err
 			}
 		}
 		return nil
 	})
-	if changed {
-		_ = writeState(b.dir, b.st)
-	}
-	return err
 }
 
 // profileVars are the variables that say whose files are whose: a run gets its user's, not the owner's.
@@ -578,21 +674,36 @@ func (b *realBackend) Start(c Conn, r *Request) (Process, error) {
 	return p, nil
 }
 
-// Remove deletes the workspace's user and takes back the rights it was given.
+// Remove takes back every entry the workspace's user was given, then deletes the user. A folder whose entry
+// cannot be taken off keeps the user, so nothing is left naming a deleted account; the error says which.
 func (b *realBackend) Remove(id string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	_, err := b.remove(id, false)
+	return err
+}
+
+// remove returns the folders that kept an entry of the user's.
+func (b *realBackend) remove(id string, force bool) (left []string, err error) {
 	ws := b.st.Workspaces[id]
 	if ws == nil {
-		return nil
+		return nil, nil
 	}
 	if sid, err := windows.StringToSid(ws.SID); err == nil {
 		for _, f := range ws.Folders {
-			_ = revoke(f, sid)
+			if err := revoke(f, sid); err != nil {
+				b.log(err.Error())
+				left = append(left, f)
+			}
+		}
+		ws.Folders = left
+		if len(left) > 0 && !force {
+			_ = writeState(b.dir, b.st)
+			return left, fmt.Errorf("cannot take %s's rights off %s", ws.User, strings.Join(left, ", "))
 		}
 	}
 	if err := netUserDel(ws.User); err != nil && err != windowsErrno(nerrUserNotFound) {
-		return fmt.Errorf("cannot delete the Windows user %s: %w", ws.User, err)
+		return left, fmt.Errorf("cannot delete the Windows user %s: %w", ws.User, err)
 	}
 	deleteProfile(ws.SID)
 	if k, err := registry.OpenKey(registry.LOCAL_MACHINE, userListKey, registry.SET_VALUE); err == nil {
@@ -600,21 +711,28 @@ func (b *realBackend) Remove(id string) error {
 		k.Close()
 	}
 	delete(b.st.Workspaces, id)
-	return writeState(b.dir, b.st)
+	return left, writeState(b.dir, b.st)
 }
 
-// removeAll undoes everything the service set up, when it is uninstalled.
-func (b *realBackend) removeAll() {
+// removeAll undoes everything the service set up, when it is uninstalled, in an order that leaves no entry
+// naming a deleted account: the users' entries, the users, the group's entries, then the group. It returns
+// the folders that kept an entry of majhi's.
+func (b *realBackend) removeAll() []string {
+	enablePrivilege("SeRestorePrivilege")
+	enablePrivilege("SeBackupPrivilege")
 	b.mu.Lock()
+	defer b.mu.Unlock()
+	var left []string
 	ids := make([]string, 0, len(b.st.Workspaces))
 	for id := range b.st.Workspaces {
 		ids = append(ids, id)
 	}
-	b.mu.Unlock()
 	for _, id := range ids {
-		if err := b.Remove(id); err != nil {
+		kept, err := b.remove(id, true)
+		if err != nil {
 			b.log(err.Error())
 		}
+		left = append(left, kept...)
 	}
 	removeOldFirewallRules()
 	if b.wfp != nil {
@@ -625,9 +743,27 @@ func (b *realBackend) removeAll() {
 		b.log("cannot remove the network filters: " + err.Error())
 	}
 	if sid, _, _, err := windows.LookupSID("", GroupName); err == nil {
+		for _, f := range append(append([]string(nil), b.st.Denied...), b.st.GroupFolders...) {
+			if err := revoke(f, sid); err != nil {
+				b.log(err.Error())
+				left = append(left, f)
+			}
+		}
+		b.st.Denied, b.st.GroupFolders = nil, nil
 		if err := removeAllAccountRights(sid); err != nil {
 			b.log("cannot take the logon rights of " + GroupName + ": " + err.Error())
 		}
 	}
 	_ = netLocalGroupDel(GroupName)
+	if b.st.MadeUserList {
+		// Only once empty: another program may have hidden a user there since.
+		if k, err := registry.OpenKey(registry.LOCAL_MACHINE, userListKey, registry.QUERY_VALUE); err == nil {
+			names, _ := k.ReadValueNames(-1)
+			k.Close()
+			if len(names) == 0 {
+				_ = registry.DeleteKey(registry.LOCAL_MACHINE, userListKey)
+			}
+		}
+	}
+	return left
 }

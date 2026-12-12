@@ -240,7 +240,7 @@ import type { HostLink } from "../system/host/link.ts";
 import { busyReason } from "../system/machine/busy.ts";
 import { MemoryWatch, noteHotContainers } from "../system/machine/memwatch.ts";
 import { MachineSensor } from "../system/machine/sensor.ts";
-import { protectionRoots } from "../system/protection/roots.ts";
+import { protectionLock } from "../system/protection/roots.ts";
 import { ClientProtection } from "../system/protection/service.ts";
 import { readUpdateStatus } from "../system/updates/service.ts";
 import { AccountCache } from "../team/accounts/cache.ts";
@@ -624,16 +624,16 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     pipe: env.runner.protect?.pipe,
     applies: process.platform === "win32" && env.runner.mode === "sandbox",
     port: () => Number(URL.parse(adminTokens.mcpUrl)?.port) || env.port,
-    roots: async () => {
+    lock: async () => {
       const loaded = await config.load();
-      if (loaded.state.status !== "loaded") return [];
+      if (loaded.state.status !== "loaded") return { roots: [], projects: [] };
       const sections = await config.sections();
       const clients = new Set(
         Object.entries(sections.orgs)
           .filter(([id, o]) => id !== PRIVATE && pcAccess(id, o) === "sandboxed")
           .map(([id]) => id),
       );
-      return protectionRoots({
+      return protectionLock({
         roots: loaded.state.config.workspaces,
         tasksDir: loaded.state.config.tasksDir,
         projects: Object.values(sections.projects).map((p) => ({

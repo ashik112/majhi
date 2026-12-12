@@ -34,21 +34,6 @@ func ace(sid string, mask uint32, inherit bool) string {
 	return fmt.Sprintf("(A;%s;0x%x;;;%s)", flags, mask, sid)
 }
 
-// PrivateFolderSDDL is the DACL a client folder gets: protected, so nothing it inherited (a drive's
-// "Authenticated Users: Modify", for one) lets another workspace's user in. SYSTEM, the Administrators and
-// the owner keep full control; the workspace's user gets Modify, or Read for a folder it only reads.
-func PrivateFolderSDDL(owner, user string, write bool) (string, error) {
-	if !ValidSID(owner) || !ValidSID(user) {
-		return "", fmt.Errorf("bad SID")
-	}
-	mask := uint32(MaskRead)
-	if write {
-		mask = MaskModify
-	}
-	return "D:PAI" + ace(sidSystem, 0x1F01FF, true) + ace(sidAdmins, 0x1F01FF, true) + ace(owner, 0x1F01FF, true) +
-		ace(user, mask, true), nil
-}
-
 // PipeSDDL is the service pipe's DACL: SYSTEM and the owner only. No workspace user may open it, so no run
 // can ask for a run as another workspace's user.
 func PipeSDDL(owner string) (string, error) {
@@ -62,69 +47,124 @@ func PipeSDDL(owner string) (string, error) {
 // Administrators only.
 const StateDirSDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
-// ACE is one explicit entry of a folder's DACL, as far as locking needs to know it.
-type ACE struct {
-	SID   string
-	Mask  uint32
-	Allow bool
-	// Inherit: the entry passes to everything inside (OICI); false: this folder only.
-	Inherit bool
-}
+// MaskRootSelf is what the group may not do on a root itself: everything but traverse, reading attributes
+// and waiting on it. Runs pass through a root to their own folders and Node reads each folder on the way.
+const MaskRootSelf = 0x1F01FF &^ (0x20 | 0x80 | 0x100000)
 
-// RootACEs are the entries of a locked root: SYSTEM, the Administrators and the owner with full control, and
-// the root's own client workspace user with Modify (none for a root that is the owner's only).
-func RootACEs(owner, user string) []ACE {
-	aces := []ACE{
-		{SID: sidSystem, Mask: 0x1F01FF, Allow: true, Inherit: true},
-		{SID: sidAdmins, Mask: 0x1F01FF, Allow: true, Inherit: true},
-		{SID: owner, Mask: 0x1F01FF, Allow: true, Inherit: true},
-	}
-	if user != "" {
-		aces = append(aces, ACE{SID: user, Mask: MaskModify, Allow: true, Inherit: true})
-	}
-	return aces
-}
-
-// RootSDDL is a locked root's protected DACL.
-func RootSDDL(owner, user string) (string, error) {
-	if !ValidSID(owner) || (user != "" && !ValidSID(user)) {
+// RootDenySDDL are the two entries majhi adds to a root for its group: nothing at all inside the root
+// (inherit only), and no listing, reading or change of the root itself. Nothing else on the root changes.
+func RootDenySDDL(group string) (string, error) {
+	if !ValidSID(group) {
 		return "", fmt.Errorf("bad SID")
 	}
-	text := "D:PAI"
-	for _, a := range RootACEs(owner, user) {
-		text += ace(a.SID, a.Mask, a.Inherit)
-	}
-	return text, nil
+	return fmt.Sprintf("D:(D;OICIIO;0x1f01ff;;;%s)(D;;0x%x;;;%s)", group, MaskRootSelf, group), nil
 }
 
-// LockedAsWanted reports whether a folder is locked as wanted: its DACL protected, every wanted entry in it,
-// and nothing else but this-folder-only traverse entries of workspace users, which runs add on the way to
-// their own folders. Anything more (an entry of another workspace's user, "Authenticated Users", a deny) means
-// the folder is locked again.
-func LockedAsWanted(protected bool, current, want []ACE, isWorkspaceUser func(sid string) bool) bool {
-	if !protected {
-		return false
+// GrantSDDL is one allow entry for sid: inherited by everything inside, or for the folder only.
+func GrantSDDL(sid string, mask uint32, inherit bool) (string, error) {
+	if !ValidSID(sid) {
+		return "", fmt.Errorf("bad SID")
 	}
-	found := make([]bool, len(want))
-	for _, c := range current {
-		matched := false
-		for i, w := range want {
-			if strings.EqualFold(c.SID, w.SID) && c.Mask == w.Mask && c.Allow == w.Allow && c.Inherit == w.Inherit {
-				found[i], matched = true, true
+	return "D:" + ace(sid, mask, inherit), nil
+}
+
+// ACE is one entry of an access list, as far as editing it needs to know.
+type ACE struct {
+	Deny      bool
+	Inherited bool
+	// SID is empty for entry types other than plain allow and deny.
+	SID string
+	// Raw is the whole entry: two entries are the same when their bytes are.
+	Raw []byte
+}
+
+func explicit(list []ACE) []ACE {
+	out := make([]ACE, 0, len(list))
+	for _, a := range list {
+		if !a.Inherited {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func hasRaw(list []ACE, a ACE) bool {
+	for _, b := range list {
+		if !b.Inherited && string(b.Raw) == string(a.Raw) {
+			return true
+		}
+	}
+	return false
+}
+
+// AddACEs is a folder's explicit entries with majhi's added, in Windows' order: a deny goes first, an allow
+// after the last explicit deny. Every other entry stays, in its place. Inherited entries are left out: Windows
+// computes them again from the parent. changed is false when every entry is there already.
+func AddACEs(current, add []ACE) (out []ACE, changed bool) {
+	missing := false
+	for _, a := range add {
+		if !hasRaw(current, a) {
+			missing = true
+		}
+	}
+	if !missing {
+		return explicit(current), false
+	}
+	var kept []ACE
+	for _, c := range explicit(current) {
+		if !hasRaw(add, c) {
+			kept = append(kept, c)
+		}
+	}
+	var denies, allows []ACE
+	for _, a := range add {
+		if a.Deny {
+			denies = append(denies, a)
+		} else {
+			allows = append(allows, a)
+		}
+	}
+	lastDeny := 0
+	for i, c := range kept {
+		if c.Deny {
+			lastDeny = i + 1
+		}
+	}
+	out = append(out, denies...)
+	out = append(out, kept[:lastDeny]...)
+	out = append(out, allows...)
+	out = append(out, kept[lastDeny:]...)
+	return out, true
+}
+
+// RemoveSID is a folder's explicit entries without any of sid's, which is majhi's own user or group: what
+// majhi added goes, nothing else moves.
+func RemoveSID(current []ACE, sid string) (out []ACE, changed bool) {
+	for _, c := range explicit(current) {
+		if c.SID != "" && strings.EqualFold(c.SID, sid) {
+			changed = true
+			continue
+		}
+		out = append(out, c)
+	}
+	return out, changed
+}
+
+// broadSIDs are the accounts every workspace user belongs to: Everyone, Authenticated Users, Users, INTERACTIVE.
+var broadSIDs = []string{"S-1-1-0", "S-1-5-11", "S-1-5-32-545", "S-1-5-4"}
+
+// OpensToAll reports whether entries hold an explicit allow for every account: such a folder inside a root is
+// read before the root's inherited deny, so the lock does not reach it.
+func OpensToAll(list []ACE) bool {
+	for _, a := range list {
+		if a.Inherited || a.Deny {
+			continue
+		}
+		for _, s := range broadSIDs {
+			if strings.EqualFold(a.SID, s) {
+				return true
 			}
 		}
-		if matched {
-			continue
-		}
-		if c.Allow && !c.Inherit && c.Mask == MaskTraverse && isWorkspaceUser(c.SID) {
-			continue
-		}
-		return false
 	}
-	for _, f := range found {
-		if !f {
-			return false
-		}
-	}
-	return true
+	return false
 }

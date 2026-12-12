@@ -27,7 +27,8 @@ func serviceCommand(args []string) int {
 	opts := flags(args[1:])
 	switch args[0] {
 	case "install":
-		err := install(opts["--owner"])
+		_, sshAgent := opts["--ssh-agent"]
+		err := install(opts["--owner"], sshAgent)
 		if path := opts["--result"]; path != "" {
 			res := TurnOnResult{State: "on"}
 			if err != nil {
@@ -218,7 +219,7 @@ func stopService(s *mgr.Service) {
 
 // install sets the service up for owner, from an elevated process: the helper is copied where only
 // administrators can change it, the service's folder is made, and the service registered and started.
-func install(owner string) error {
+func install(owner string, sshAgent bool) error {
 	if !ValidSID(owner) {
 		return errors.New("install needs --owner with the owner's SID")
 	}
@@ -256,6 +257,12 @@ func install(owner string) error {
 		st = &state{Workspaces: map[string]*workspace{}}
 	}
 	st.Owner = owner
+	// Windows' SSH agent changes only when a key with a passphrase needs it, and how it was is kept first.
+	if sshAgent {
+		if err := enableSSHAgent(m, dir, st); err != nil {
+			return err
+		}
+	}
 	if err := writeState(dir, st); err != nil {
 		return err
 	}
@@ -282,8 +289,6 @@ func install(owner string) error {
 		}
 	}
 	defer s.Close()
-	// The same yes also turns on Windows' SSH agent, for keys with a passphrase.
-	enableSSHAgent(m)
 	_ = s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 5 * time.Second}}, 24*60*60)
 	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
 		return fmt.Errorf("cannot start the service: %w", err)
@@ -317,13 +322,22 @@ func uninstall() error {
 		s.Close()
 	}
 	dir := StateDir()
-	if b, err := newRealBackend(dir, func(string) {}); err == nil {
-		b.removeAll()
+	var left []string
+	if b, err := newRealBackend(dir, func(line string) { fmt.Fprintln(os.Stderr, line) }); err == nil {
+		left = b.removeAll()
+	}
+	if st, err := readState(dir); err == nil && st.SSHAgent != nil {
+		restoreSSHAgent(m, st.SSHAgent)
 	}
 	_ = os.RemoveAll(dir)
+	// ProgramData\majhi too, once empty.
+	_ = os.Remove(filepath.Dir(dir))
 	_ = os.Remove(filepath.Join(InstallDir(), "majhi-host.exe"))
 	// The folder too, once empty: Program Files keeps nothing of majhi.
 	_ = os.Remove(InstallDir())
+	if len(left) > 0 {
+		return fmt.Errorf("majhi's entries are still on these folders: %s", strings.Join(left, ", "))
+	}
 	return nil
 }
 
@@ -376,23 +390,56 @@ func sshAgentState() string {
 // needsSSHAgent: a key with a passphrase and Windows' agent there but stopped. Keys without one need no agent.
 func (s Status) needsSSHAgent() bool { return s.SSHAgent == "stopped" && s.SSHKeyLocked }
 
-// enableSSHAgent sets Windows' OpenSSH agent to start with Windows and starts it, when it is there. Windows
-// ships it disabled; majhi's git needs it to keep a key with a passphrase unlocked.
-func enableSSHAgent(m *mgr.Mgr) {
+// enableSSHAgent starts Windows' OpenSSH agent and sets it to start with Windows, for a key with a
+// passphrase. How it was before is written to the state first (once), so uninstall puts it back.
+func enableSSHAgent(m *mgr.Mgr, dir string, st *state) error {
+	s, err := m.OpenService("ssh-agent")
+	if err != nil {
+		return nil
+	}
+	defer s.Close()
+	config, err := s.Config()
+	if err != nil {
+		return nil
+	}
+	status, err := s.Query()
+	if err != nil {
+		return nil
+	}
+	if config.StartType == mgr.StartAutomatic && status.State == svc.Running {
+		return nil
+	}
+	if st.SSHAgent == nil {
+		st.SSHAgent = &sshAgentBefore{StartType: config.StartType, Running: status.State == svc.Running}
+		if err := writeState(dir, st); err != nil {
+			return err
+		}
+	}
+	if config.StartType != mgr.StartAutomatic {
+		config.StartType = mgr.StartAutomatic
+		_ = s.UpdateConfig(config)
+	}
+	if status.State != svc.Running {
+		_ = s.Start()
+	}
+	return nil
+}
+
+// restoreSSHAgent puts Windows' SSH agent back as it was before majhi changed it.
+func restoreSSHAgent(m *mgr.Mgr, before *sshAgentBefore) {
 	s, err := m.OpenService("ssh-agent")
 	if err != nil {
 		return
 	}
 	defer s.Close()
-	if config, err := s.Config(); err == nil && config.StartType != mgr.StartAutomatic {
-		config.StartType = mgr.StartAutomatic
+	if config, err := s.Config(); err == nil && config.StartType != before.StartType {
+		config.StartType = before.StartType
 		_ = s.UpdateConfig(config)
 	}
-	if status, err := s.Query(); err == nil && status.State != svc.Running {
-		_ = s.Start()
+	if !before.Running {
+		stopService(s)
 	}
 }
-
 func protectionCommand(args []string) int {
 	if len(args) == 0 {
 		fmt.Fprintln(os.Stderr, "protection needs status, on, ensure, lock or remove")
@@ -419,13 +466,16 @@ func protectionCommand(args []string) int {
 		port, _ := strconv.Atoi(opts["--port"])
 		req := Request{Op: args[0], Workspace: opts["--workspace"], Port: port}
 		for i := 1; i+1 < len(args); i++ {
-			if args[i] == "--root" {
-				root, err := ParseRoot(args[i+1])
+			switch args[i] {
+			case "--root":
+				req.Roots = append(req.Roots, args[i+1])
+			case "--project":
+				p, err := ParseProject(args[i+1])
 				if err != nil {
 					printJSON(map[string]any{"ok": false, "error": err.Error()})
 					return 2
 				}
-				req.Roots = append(req.Roots, root)
+				req.Projects = append(req.Projects, p)
 			}
 		}
 		if err := req.Validate(); err != nil {
@@ -455,7 +505,8 @@ func protectionCommand(args []string) int {
 
 // turnOn asks Windows to run the install as an administrator: the owner sees Windows' own prompt once.
 func turnOn(pipe string, verify bool) TurnOnResult {
-	if st := status(pipe, verify); st.Running && !st.needsSSHAgent() {
+	st := status(pipe, verify)
+	if st.Running && !st.needsSSHAgent() {
 		return checkNetwork(st)
 	}
 	owner, err := currentSID()
@@ -473,7 +524,11 @@ func turnOn(pipe string, verify bool) TurnOnResult {
 	resultPath := result.Name()
 	result.Close()
 	defer os.Remove(resultPath)
-	process, err := runElevated(self, CommandLine([]string{"service", "install", "--owner", owner, "--result", resultPath}))
+	argv := []string{"service", "install", "--owner", owner, "--result", resultPath}
+	if st.needsSSHAgent() {
+		argv = append(argv, "--ssh-agent")
+	}
+	process, err := runElevated(self, CommandLine(argv))
 	if err == windows.ERROR_CANCELLED {
 		return TurnOnResult{State: "declined"}
 	}

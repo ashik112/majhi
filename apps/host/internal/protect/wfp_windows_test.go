@@ -3,8 +3,6 @@
 package protect
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"unsafe"
@@ -65,76 +63,4 @@ func TestWFPKeys(t *testing.T) {
 			}
 		}
 	}
-}
-
-// lockRoot on a folder in the working folder (the test is run from a scratch folder): the folder and what is
-// inside get only the wanted entries, and a second lock changes nothing.
-func TestLockRoot(t *testing.T) {
-	if os.Getenv("MAJHI_LOCK_TEST") == "" {
-		t.Skip("set MAJHI_LOCK_TEST=1 and run from a scratch folder")
-	}
-	wd, _ := os.Getwd()
-	root := filepath.Join(wd, "locktest")
-	_ = os.RemoveAll(root)
-	if err := os.MkdirAll(filepath.Join(root, "acme", "api"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	defer os.RemoveAll(root)
-	if err := os.WriteFile(filepath.Join(root, "acme", "api", "x.txt"), []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	owner, err := currentSID()
-	if err != nil {
-		t.Fatal(err)
-	}
-	user := "S-1-5-32-545" // stands in for a workspace user
-	isWS := func(sid string) bool { return sid == user }
-	if err := lockRoot(root, owner, user, isWS); err != nil {
-		t.Fatal(err)
-	}
-	protected, current, err := entries(root)
-	if err != nil || !LockedAsWanted(protected, current, RootACEs(owner, user), isWS) {
-		t.Fatal("not locked", protected, current, err)
-	}
-	// A file deep inside inherits only the locked root's entries.
-	_, inner, err := entries(filepath.Join(root, "acme", "api", "x.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range inner {
-		if e.SID != "" && e.SID != owner && e.SID != user && e.SID != sidSystem && e.SID != sidAdmins {
-			t.Errorf("an entry of %s is left inside", e.SID)
-		}
-	}
-	if err := grant(root, mustSID(t, user), MaskTraverse, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := lockRoot(root, owner, user, isWS); err != nil {
-		t.Fatal(err)
-	}
-	// Owner only now: the user's Modify goes, its traverse entry stays.
-	if err := lockRoot(root, owner, "", isWS); err != nil {
-		t.Fatal(err)
-	}
-	_, current, _ = entries(root)
-	traverse := false
-	for _, e := range current {
-		if e.SID == user && e.Mask == MaskModify {
-			t.Fatal("the user's Modify is left")
-		}
-		if e.SID == user && e.Mask == MaskTraverse && !e.Inherit {
-			traverse = true
-		}
-	}
-	if !traverse {
-		t.Fatal("the traverse entry went")
-	}
-}
-
-func mustSID(t *testing.T, s string) *windows.SID {
-	sid, err := windows.StringToSid(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return sid
 }

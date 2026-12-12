@@ -268,3 +268,14 @@ func runElevated(file, params string) (windows.Handle, error) {
 	}
 	return info.Process, nil
 }
+
+// netUserComment is a local user's comment.
+func netUserComment(name string) (string, error) {
+	var buf *byte
+	if err := windows.NetUserGetInfo(nil, utf16(name), 10, &buf); err != nil {
+		return "", err
+	}
+	defer windows.NetApiBufferFree(buf)
+	info := (*windows.UserInfo10)(unsafe.Pointer(buf))
+	return windows.UTF16PtrToString(info.Comment), nil
+}

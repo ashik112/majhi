@@ -1,19 +1,20 @@
 import { win32 } from "node:path";
 
 /**
- * Which of majhi's folders client protection locks, and for whom (docs/DECISIONS.md, 2026-12-12). Every
- * workspace root and the tasks folder get a protected DACL: the owner's only, except a root that holds only one
- * client workspace's projects, which that workspace's Windows user may also change. A client run reaches its own
- * project and task folders through rights the service gives those folders, never through the root.
+ * What client protection locks (docs/DECISIONS.md, 2026-12-12). majhi only adds entries for its own group and
+ * users: every workspace root and the tasks folder get a deny entry for the group of workspace users, and each
+ * client project folder an allow entry (read) for its own workspace's user. Nothing else on the owner's folders
+ * changes. A client run reaches its task and repo folders through the allow entries the service adds there.
  */
 
-export interface ProtectionRoot {
-  path: string;
-  /** The client workspace whose user may change the root. Absent: the owner's only. */
-  workspace?: string;
+export interface ProtectionLock {
+  /** Workspace roots and the tasks folder. */
+  roots: string[];
+  /** Client workspaces' project folders, each for its own workspace's user. */
+  projects: { path: string; workspace: string }[];
 }
 
-export interface RootsInput {
+export interface LockInput {
   roots: readonly string[];
   tasksDir: string;
   projects: readonly { path: string; org: string }[];
@@ -25,35 +26,24 @@ function key(p: string): string {
   return win32.resolve(p).toLowerCase();
 }
 
-/** Whether p is dir or inside it, as Windows compares paths. */
-export function insideWin(p: string, dir: string): boolean {
-  const rel = win32.relative(key(dir), key(p));
-  return rel === "" || (!rel.startsWith("..") && !win32.isAbsolute(rel));
-}
-
-export function protectionRoots(input: RootsInput): ProtectionRoot[] {
-  const out: ProtectionRoot[] = [];
+export function protectionLock(input: LockInput): ProtectionLock {
+  const roots: string[] = [];
   const seen = new Set<string>();
-  const tasks = key(input.tasksDir);
-  for (const root of input.roots) {
-    const k = key(root);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    const orgs = new Set(input.projects.filter((p) => insideWin(p.path, root)).map((p) => p.org));
-    const only = orgs.size === 1 ? [...orgs][0] : undefined;
-    // A root that holds the tasks folder holds every workspace's tasks: the owner's only.
-    const holdsTasks = insideWin(input.tasksDir, root);
-    out.push(
-      only !== undefined && input.clients.has(only) && !holdsTasks
-        ? { path: root, workspace: only }
-        : { path: root },
-    );
+  for (const root of [...input.roots, input.tasksDir]) {
+    if (seen.has(key(root))) continue;
+    seen.add(key(root));
+    roots.push(root);
   }
-  if (!seen.has(tasks)) out.push({ path: input.tasksDir });
-  return out;
+  const projects = input.projects
+    .filter((p) => input.clients.has(p.org))
+    .map((p) => ({ path: p.path, workspace: p.org }));
+  return { roots, projects };
 }
 
-/** The helper's command-line form of each root: `<workspace>|<path>`. */
-export function rootArgs(roots: readonly ProtectionRoot[]): string[] {
-  return roots.flatMap((r) => ["--root", `${r.workspace ?? ""}|${r.path}`]);
+/** The helper's command-line form: `--root <path>` and `--project <workspace>|<path>`. */
+export function lockArgs(lock: ProtectionLock): string[] {
+  return [
+    ...lock.roots.flatMap((r) => ["--root", r]),
+    ...lock.projects.flatMap((p) => ["--project", `${p.workspace}|${p.path}`]),
+  ];
 }

@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { type ProtectionStatus, type ProtectionTurnOn, ProtectionTurnOnSchema } from "@majhi/shared";
 import { z } from "zod";
 import { UserError } from "../../platform/errors.ts";
-import { type ProtectionRoot, rootArgs } from "./roots.ts";
+import { lockArgs, type ProtectionLock } from "./roots.ts";
 
 /**
  * Client protection on Windows (docs/DECISIONS.md, 2026-12-12): each client workspace's agents run as a hidden
@@ -38,8 +38,8 @@ export interface ClientProtectionDeps {
   applies: boolean;
   /** majhi's port, the one local port client runs reach. */
   port: () => number | undefined;
-  /** majhi's roots and tasks folder, locked while protection is on (roots.ts). */
-  roots?: () => Promise<ProtectionRoot[]>;
+  /** What protection locks while it is on: majhi's roots and tasks folder, and client projects (roots.ts). */
+  lock?: () => Promise<ProtectionLock>;
   /** Runs the helper. Tests pass a fake. */
   run?: HelperRun;
 }
@@ -173,7 +173,7 @@ export class ClientProtection {
   }
 
   private async rootArgs(): Promise<string[]> {
-    return this.deps.roots === undefined ? [] : rootArgs(await this.deps.roots());
+    return this.deps.lock === undefined ? [] : lockArgs(await this.deps.lock());
   }
 
   /** Lock timeout: the first lock of a big root rewrites the rights of everything inside it. */

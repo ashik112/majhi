@@ -101,23 +101,24 @@ func TestPaths(t *testing.T) {
 }
 
 func TestSDDL(t *testing.T) {
-	got, err := PrivateFolderSDDL("S-1-5-21-1-2-3-1001", "S-1-5-21-1-2-3-1002", true)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := "D:PAI(A;OICI;0x1f01ff;;;S-1-5-18)(A;OICI;0x1f01ff;;;S-1-5-32-544)(A;OICI;0x1f01ff;;;S-1-5-21-1-2-3-1001)(A;OICI;0x1301bf;;;S-1-5-21-1-2-3-1002)"
-	if got != want {
-		t.Fatal(got)
-	}
-	if read, _ := PrivateFolderSDDL("S-1-5-21-1-2-3-1001", "S-1-5-21-1-2-3-1002", false); !strings.HasSuffix(read, "(A;OICI;0x1200a9;;;S-1-5-21-1-2-3-1002)") {
-		t.Fatal(read)
-	}
-	// A SID is spliced into SDDL text: anything else is refused, so nothing can add entries of its own.
-	if _, err := PrivateFolderSDDL("S-1-5-21-1)(A;;FA;;;WD", "S-1-5-21-1-2-3-1002", true); err == nil {
-		t.Fatal("want a refusal")
-	}
 	if pipe, _ := PipeSDDL("S-1-5-21-1-2-3-1001"); pipe != "D:P(A;;0x1f01ff;;;S-1-5-18)(A;;0x12019f;;;S-1-5-21-1-2-3-1001)" {
 		t.Fatal(pipe)
+	}
+	deny, _ := RootDenySDDL("S-1-5-21-1-2-3-1100")
+	if deny != "D:(D;OICIIO;0x1f01ff;;;S-1-5-21-1-2-3-1100)(D;;0xf015f;;;S-1-5-21-1-2-3-1100)" {
+		t.Fatal(deny)
+	}
+	if g, _ := GrantSDDL("S-1-5-21-1-2-3-1101", MaskTraverse, false); g != "D:(A;;0x1000a0;;;S-1-5-21-1-2-3-1101)" {
+		t.Fatal(g)
+	}
+	// A SID is spliced into SDDL text: anything else is refused, so nothing can add entries of its own.
+	for _, bad := range []string{"S-1-5-21-1)(A;;FA;;;WD", "WD", ""} {
+		if _, err := RootDenySDDL(bad); err == nil {
+			t.Errorf("%q: want a refusal", bad)
+		}
+		if _, err := GrantSDDL(bad, MaskRead, true); err == nil {
+			t.Errorf("%q: want a refusal", bad)
+		}
 	}
 }
 
@@ -187,51 +188,63 @@ func TestNetFilters(t *testing.T) {
 	}
 }
 
-func TestRootLock(t *testing.T) {
-	owner, acme, globex := "S-1-5-21-1-2-3-1001", "S-1-5-21-1-2-3-1101", "S-1-5-21-1-2-3-1102"
-	got, _ := RootSDDL(owner, acme)
-	if got != "D:PAI(A;OICI;0x1f01ff;;;S-1-5-18)(A;OICI;0x1f01ff;;;S-1-5-32-544)(A;OICI;0x1f01ff;;;"+owner+")(A;OICI;0x1301bf;;;"+acme+")" {
-		t.Fatal(got)
+func entry(name string, deny, inherited bool, sid string) ACE {
+	return ACE{Deny: deny, Inherited: inherited, SID: sid, Raw: []byte(name)}
+}
+
+func names(list []ACE) string {
+	var out []string
+	for _, a := range list {
+		out = append(out, string(a.Raw))
 	}
-	if only, _ := RootSDDL(owner, ""); strings.Contains(only, "0x1301bf") {
-		t.Fatal(only)
+	return strings.Join(out, ",")
+}
+
+func TestEditACEs(t *testing.T) {
+	group, user := "S-1-5-21-1-2-3-1100", "S-1-5-21-1-2-3-1101"
+	current := []ACE{
+		entry("ownDeny", true, false, "S-1-5-21-9"),
+		entry("ownAllow", false, false, "S-1-5-21-1-2-3-1001"),
+		entry("users", false, true, "S-1-5-32-545"),
+		entry("authUsers", false, true, "S-1-5-11"),
 	}
-	if _, err := RootSDDL(owner, "S-1-5-21-1)(A;;FA;;;WD"); err == nil {
+	add := []ACE{entry("groupDeny", true, false, group), entry("groupSelf", true, false, group)}
+	out, changed := AddACEs(current, add)
+	if !changed || names(out) != "groupDeny,groupSelf,ownDeny,ownAllow" {
+		t.Fatal(names(out))
+	}
+	// An allow goes after the last explicit deny, before every other allow.
+	withUser, _ := AddACEs(out, []ACE{entry("userAllow", false, false, user)})
+	if names(withUser) != "groupDeny,groupSelf,ownDeny,userAllow,ownAllow" {
+		t.Fatal(names(withUser))
+	}
+	if _, again := AddACEs(append(out, current[2:]...), add); again {
+		t.Fatal("entries already there are added again")
+	}
+	// Removing majhi's SIDs gives back exactly the owner's explicit entries, in their order.
+	back, _ := RemoveSID(withUser, user)
+	back, _ = RemoveSID(back, group)
+	if names(back) != "ownDeny,ownAllow" {
+		t.Fatal(names(back))
+	}
+	if _, changed := RemoveSID(current, group); changed {
+		t.Fatal("nothing of the group's was there")
+	}
+	if !OpensToAll([]ACE{entry("x", false, false, "S-1-5-11")}) || OpensToAll(current) {
+		t.Fatal("open to all")
+	}
+	if p, err := ParseProject(`acme|D:\Work\acme`); err != nil || p.Workspace != "acme" || p.Path != `D:\Work\acme` {
+		t.Fatal(p, err)
+	}
+	if _, err := ParseProject(`|D:\Work\acme`); err == nil {
 		t.Fatal("want a refusal")
 	}
-	ws := func(sid string) bool { return sid == acme || sid == globex }
-	want := RootACEs(owner, acme)
-	traverse := ACE{SID: globex, Mask: MaskTraverse, Allow: true}
-	if !LockedAsWanted(true, append(append([]ACE{}, want...), traverse), want, ws) {
-		t.Fatal("a traverse entry of a workspace user relocks the root")
+	if bad := (&Request{Op: "lock", Projects: []Project{{Path: `D:\Work`, Workspace: "Acme Corp"}}}).Validate(); bad == nil {
+		t.Fatal("want a refusal")
 	}
-	// A drive's default entries, another workspace's Modify, a missing entry or an unprotected DACL: lock again.
-	authUsers := ACE{SID: "S-1-5-11", Mask: MaskModify, Allow: true, Inherit: true}
-	globexModify := ACE{SID: globex, Mask: MaskModify, Allow: true, Inherit: true}
-	for name, current := range map[string][]ACE{
-		"authenticated users": append(append([]ACE{}, want...), authUsers),
-		"another workspace":   append(append([]ACE{}, want...), globexModify),
-		"missing entry":       want[:3],
-		"traverse of a stranger": append(append([]ACE{}, want...),
-			ACE{SID: "S-1-5-11", Mask: MaskTraverse, Allow: true}),
-	} {
-		if LockedAsWanted(true, current, want, ws) {
-			t.Errorf("%s: counted as locked", name)
-		}
-	}
-	if LockedAsWanted(false, want, want, ws) {
-		t.Fatal("unprotected counted as locked")
-	}
-	// A run on a locked root gets traverse on each folder above its own, up to the outermost private top.
-	chain := TraverseChain(`D:\Work\acme\api`, `C:\Users\owner`, `D:\Work`, `D:\Work\acme`)
+	chain := TraverseChain(`D:\Work\acme\api`, `C:\Users\owner`, `D:\Work`)
 	if strings.Join(chain, "|") != `D:\Work\acme|D:\Work` {
 		t.Fatal(chain)
-	}
-	if r, err := ParseRoot(`acme|D:\Work\acme`); err != nil || r.Workspace != "acme" || r.Path != `D:\Work\acme` {
-		t.Fatal(r, err)
-	}
-	if bad := (&Request{Op: "lock", Roots: []Root{{Path: `D:\Work`, Workspace: "Acme Corp"}}}).Validate(); bad == nil {
-		t.Fatal("want a refusal")
 	}
 }
 
@@ -404,8 +417,8 @@ func (b *fakeBackend) Start(c Conn, r *Request) (Process, error) {
 	b.mu.Unlock()
 	return p, nil
 }
-func (b *fakeBackend) Remove(string) error     { return nil }
-func (b *fakeBackend) Lock(Conn, []Root) error { return nil }
+func (b *fakeBackend) Remove(string) error       { return nil }
+func (b *fakeBackend) Lock(Conn, *Request) error { return nil }
 
 type testConn struct{ net.Conn }
 

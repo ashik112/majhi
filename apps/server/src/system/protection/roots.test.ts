@@ -1,56 +1,38 @@
 import { describe, expect, it } from "vitest";
-import { protectionRoots, rootArgs } from "./roots.ts";
+import { lockArgs, protectionLock } from "./roots.ts";
 
-const clients = new Set(["acme", "globex"]);
-
-describe("protection roots", () => {
-  it("gives a root to a client workspace only when it holds that workspace's projects alone", () => {
-    const roots = protectionRoots({
-      roots: [
-        "D:\\Work\\acme",
-        "D:\\Work\\globex",
-        "D:\\Work\\personal",
-        "D:\\Work\\mixed",
-        "D:\\Work\\empty",
-      ],
+describe("protection lock", () => {
+  it("closes every root and the tasks folder, and opens each client project to its own workspace only", () => {
+    const lock = protectionLock({
+      roots: ["D:\\Work\\acme", "D:\\Work\\personal", "d:\\work\\ACME"],
       tasksDir: "D:\\Work\\tasks",
       projects: [
         { path: "D:\\Work\\acme\\api", org: "acme" },
-        { path: "d:\\work\\ACME\\web", org: "acme" },
-        { path: "D:\\Work\\globex\\app", org: "globex" },
         { path: "D:\\Work\\personal\\notes", org: "private" },
-        { path: "D:\\Work\\mixed\\a", org: "acme" },
-        { path: "D:\\Work\\mixed\\b", org: "globex" },
-        // Starts like a root but is not inside it.
-        { path: "D:\\Work\\emptyish\\x", org: "acme" },
+        { path: "D:\\Work\\personal\\northwind", org: "northwind" },
+        { path: "D:\\Work\\globex\\app", org: "globex" },
       ],
-      clients,
+      clients: new Set(["acme", "globex"]),
     });
-    expect(roots).toEqual([
-      { path: "D:\\Work\\acme", workspace: "acme" },
-      { path: "D:\\Work\\globex", workspace: "globex" },
-      { path: "D:\\Work\\personal" },
-      { path: "D:\\Work\\mixed" },
-      { path: "D:\\Work\\empty" },
-      { path: "D:\\Work\\tasks" },
-    ]);
+    expect(lock).toEqual({
+      roots: ["D:\\Work\\acme", "D:\\Work\\personal", "D:\\Work\\tasks"],
+      projects: [
+        { path: "D:\\Work\\acme\\api", workspace: "acme" },
+        { path: "D:\\Work\\globex\\app", workspace: "globex" },
+      ],
+    });
+    expect(
+      lockArgs({ roots: ["D:\\Work"], projects: [{ path: "D:\\Work\\acme\\api", workspace: "acme" }] }),
+    ).toEqual(["--root", "D:\\Work", "--project", "acme|D:\\Work\\acme\\api"]);
   });
 
-  it("keeps a full-access workspace's root and a root holding the tasks folder to the owner", () => {
-    const roots = protectionRoots({
-      roots: ["D:\\Work\\northwind", "D:\\Work\\acme"],
-      tasksDir: "D:\\Work\\acme\\.majhi",
-      projects: [
-        { path: "D:\\Work\\northwind\\api", org: "northwind" },
-        { path: "D:\\Work\\acme\\api", org: "acme" },
-      ],
-      clients,
+  it("does not list the tasks folder twice when it is a root", () => {
+    const lock = protectionLock({
+      roots: ["D:\\Work"],
+      tasksDir: "d:\\work\\",
+      projects: [],
+      clients: new Set(),
     });
-    expect(roots).toEqual([
-      { path: "D:\\Work\\northwind" },
-      { path: "D:\\Work\\acme" },
-      { path: "D:\\Work\\acme\\.majhi" },
-    ]);
-    expect(rootArgs(roots.slice(0, 1))).toEqual(["--root", "|D:\\Work\\northwind"]);
+    expect(lock.roots).toEqual(["D:\\Work"]);
   });
 });

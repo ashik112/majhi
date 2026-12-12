@@ -47,7 +47,7 @@ func (d *dryBackend) Ensure(c Conn, r *Request) error {
 	d.workspaces[r.Workspace] = true
 	if len(r.Roots) > 0 {
 		d.mu.Unlock()
-		_ = d.Lock(c, r.Roots)
+		_ = d.Lock(c, r)
 		d.mu.Lock()
 	}
 	if r.Port != 0 {
@@ -62,11 +62,11 @@ func (d *dryBackend) Start(c Conn, r *Request) (Process, error) {
 }
 
 // Lock only checks the roots as the real one does: a root it would refuse is listed as unlocked.
-func (d *dryBackend) Lock(c Conn, roots []Root) error {
+func (d *dryBackend) Lock(c Conn, r *Request) error {
 	var unlocked []Unlocked
-	for _, root := range roots {
-		if err := d.machine.CheckFolder(root.Path); err != nil {
-			unlocked = append(unlocked, Unlocked{Path: root.Path, Reason: err.Error()})
+	for _, root := range r.Roots {
+		if err := d.machine.CheckFolder(root); err != nil {
+			unlocked = append(unlocked, Unlocked{Path: root, Reason: err.Error()})
 		}
 	}
 	d.mu.Lock()
