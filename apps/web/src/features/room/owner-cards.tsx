@@ -149,6 +149,8 @@ function PendingReview({ item, owner }: { item: Of<"review">; owner: OwnerContex
   const red = handoff?.current?.verdict === "red" && !checking;
   const notReady = (failed || red) && !checking;
   const queuedMerge = options.data?.queued;
+  // The checks passed and majhi merges it now: the card waits for it instead of offering it again.
+  const merging = queuedMerge?.running === true;
   // No git sign-in for the host the task pushes to: asked here, the first time it matters.
   const blocked = [options.data?.mr, options.data?.push].find(
     (o) => o?.ok === false && o.fix?.page === "orgs",
@@ -182,29 +184,49 @@ function PendingReview({ item, owner }: { item: Of<"review">; owner: OwnerContex
       : doneOption?.ok === true && unshipped.length > 0
         ? `${unshippedCount(unshipped)}. Ship it, or mark it done to leave the commits on the branch.`
         : undefined;
-  const line = checking
-    ? progress
-    : why !== undefined && failed
-      ? why
-      : (note ??
-        (notReady
-          ? (handoff?.current?.summary ?? "The agents are done, but the check found a problem.")
-          : nothing
-            ? "The agents are done. Mark it done to close the task."
-            : "The agents are done and wait for you."));
+  const line = merging
+    ? `${queuedMerge?.action === "mergePush" ? "Merging and pushing" : "Merging"} now. This takes a minute.`
+    : checking
+      ? progress
+      : why !== undefined && failed
+        ? why
+        : (note ??
+          (notReady
+            ? (handoff?.current?.summary ?? "The agents are done, but the check found a problem.")
+            : nothing
+              ? "The agents are done. Mark it done to close the task."
+              : "The agents are done and wait for you."));
 
   return (
     <>
       <DockBar
-        label={notReady ? "Done, checks failed" : nothing ? "No code changes" : "Ready to ship"}
-        lamp={checking ? "working" : notReady ? "needs" : "done"}
-        title={checking ? "Checking" : notReady ? "Not ready" : nothing ? "No code changes" : "Ready to ship"}
+        label={
+          merging
+            ? "Shipping"
+            : notReady
+              ? "Done, checks failed"
+              : nothing
+                ? "No code changes"
+                : "Ready to ship"
+        }
+        lamp={merging || checking ? "working" : notReady ? "needs" : "done"}
+        title={
+          merging
+            ? "Shipping"
+            : checking
+              ? "Checking"
+              : notReady
+                ? "Not ready"
+                : nothing
+                  ? "No code changes"
+                  : "Ready to ship"
+        }
         line={line}
         below={
           <>
             {notReady && task.repos.length > 0 && <FailedStep task={task.id} />}
             {gitFix !== undefined && <GitSignInCard org={gitFix} />}
-            {queuedMerge !== undefined && (
+            {queuedMerge !== undefined && !merging && (
               <p className="m-0 flex items-center gap-2 pl-4 text-sm text-fg-soft">
                 <span>
                   Will {queuedMerge.action === "mergePush" ? "merge and push" : "merge"} when checks pass
@@ -224,45 +246,47 @@ function PendingReview({ item, owner }: { item: Of<"review">; owner: OwnerContex
           </>
         }
         actions={
-          <>
-            {notReady && lead !== undefined && failedChecks.length > 0 && (
+          merging ? undefined : (
+            <>
+              {notReady && lead !== undefined && failedChecks.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  data-primary-action=""
+                  disabled={fix.isPending}
+                  onClick={() => fix.mutate()}
+                >
+                  Fix with agent
+                </Button>
+              )}
+              {shipping && (
+                <Ship
+                  task={task}
+                  run={run}
+                  lead={lead}
+                  align="left"
+                  variant={notReady && failedChecks.length > 0 ? "secondary" : "primary"}
+                  primaryAction={!(notReady && failedChecks.length > 0)}
+                />
+              )}
               <Button
                 size="sm"
-                variant="primary"
-                data-primary-action=""
-                disabled={fix.isPending}
-                onClick={() => fix.mutate()}
+                variant={shipping ? "secondary" : "primary"}
+                {...(task.repos.length > 0 ? {} : { "data-primary-action": "" })}
+                disabled={done.isPending || doneOption?.ok === false}
+                title={doneOption?.ok === false ? doneOption.why : "Mark the task done. Nothing is merged."}
+                onClick={() => (unshipped.length > 0 ? setConfirming(true) : done.mutate(false))}
               >
-                Fix with agent
+                <Check aria-hidden="true" />
+                Mark done
               </Button>
-            )}
-            {shipping && (
-              <Ship
-                task={task}
-                run={run}
-                lead={lead}
-                align="left"
-                variant={notReady && failedChecks.length > 0 ? "secondary" : "primary"}
-                primaryAction={!(notReady && failedChecks.length > 0)}
-              />
-            )}
-            <Button
-              size="sm"
-              variant={shipping ? "secondary" : "primary"}
-              {...(task.repos.length > 0 ? {} : { "data-primary-action": "" })}
-              disabled={done.isPending || doneOption?.ok === false}
-              title={doneOption?.ok === false ? doneOption.why : "Mark the task done. Nothing is merged."}
-              onClick={() => (unshipped.length > 0 ? setConfirming(true) : done.mutate(false))}
-            >
-              <Check aria-hidden="true" />
-              Mark done
-            </Button>
-            {lead !== undefined && (
-              <Button size="sm" onClick={() => owner.compose(`@${lead} `)}>
-                Ask for changes
-              </Button>
-            )}
-          </>
+              {lead !== undefined && (
+                <Button size="sm" onClick={() => owner.compose(`@${lead} `)}>
+                  Ask for changes
+                </Button>
+              )}
+            </>
+          )
         }
         details={
           <>

@@ -311,6 +311,8 @@ export const QueuedMergeSchema = z.object({
   head: z.string().min(1),
   by: z.string(),
   at: z.string(),
+  /** The checks passed and majhi is merging it now: nothing on the task's card may ship or close it meanwhile. */
+  running: z.boolean().optional(),
 });
 export type QueuedMerge = z.infer<typeof QueuedMergeSchema>;
 

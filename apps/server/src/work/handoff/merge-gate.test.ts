@@ -146,4 +146,38 @@ describe("the merge rule", { timeout: 90_000 }, () => {
   ])("merges only with green checks on the exact head: refuses %s", async ([_name, run], ctx) => {
     await run(ctx);
   });
+
+  it("shows a queued merge as running while it merges, so its card offers nothing twice", async () => {
+    const db = new Database(":memory:");
+    const table = MIGRATIONS.find((m) => m.name === "queued merges");
+    if (table === undefined) throw new Error("no migration");
+    db.exec(table.sql);
+    let checks: MergeChecks = { head: "api@aaaaaaaaaaaa", verdict: { kind: "running" } };
+    let seen: QueuedMerge | undefined;
+    const queued: QueuedMerges = new QueuedMerges(db, {
+      task: (id) => ({ id, status: "review", repos: 1 }),
+      checks: async () => checks,
+      run: async () => {
+        seen = queued.shown("ACM-1");
+        return undefined;
+      },
+      say: () => undefined,
+      refuse: () => undefined,
+      changed: () => undefined,
+      now: () => new Date("2026-01-01T00:00:00.000Z"),
+    });
+    await queued.request({
+      task: "ACM-1",
+      action: "mergePush",
+      into: "main",
+      method: "merge",
+      deleteAfter: false,
+      by: "owner",
+    });
+    expect(queued.shown("ACM-1")?.running).toBeUndefined();
+    checks = { head: "api@aaaaaaaaaaaa", verdict: { kind: "ok" } };
+    await queued.evaluate("ACM-1");
+    expect(seen?.running).toBe(true);
+    expect(queued.shown("ACM-1")).toBeUndefined();
+  });
 });

@@ -1110,7 +1110,7 @@ export function createHandlers({
         fromOwnTask: ctx.meta.actor.kind === "agent" && ctx.meta.task === input.id,
       }),
     "tasks.shipOptions": async (input) => {
-      const queued = services.queuedMerges.get(input.id);
+      const queued = services.queuedMerges.shown(input.id);
       return { ...(await services.mrs.shipOptions(input.id)), ...(queued === undefined ? {} : { queued }) };
     },
     // Owner only: an agent or the captain never decides to merge ahead of a check.

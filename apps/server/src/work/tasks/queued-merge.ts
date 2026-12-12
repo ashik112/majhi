@@ -59,6 +59,8 @@ export function decideQueued(queued: Pick<QueuedMerge, "head">, now: MergeChecks
 
 export class QueuedMerges {
   private readonly evaluating = new Set<string>();
+  /** Intents taken off the queue whose merge runs now, by task. */
+  private readonly merging = new Map<string, QueuedMerge>();
   private timer: NodeJS.Timeout | undefined;
 
   constructor(
@@ -77,6 +79,12 @@ export class QueuedMerges {
     } catch {
       return undefined;
     }
+  }
+
+  /** What the task's card shows: the waiting intent, or the one whose merge runs now (`running`). */
+  shown(task: string): QueuedMerge | undefined {
+    const now = this.merging.get(task);
+    return now === undefined ? this.get(task) : { ...now, running: true };
   }
 
   private put(q: QueuedMerge): void {
@@ -183,7 +191,15 @@ export class QueuedMerges {
         return;
       }
       this.ports.say(id, `The checks passed. majhi will ${shipWords(queued)}, as you asked.`);
-      const failed = await this.ports.run(queued).catch((err: unknown) => errorMessage(err));
+      this.merging.set(id, queued);
+      this.ports.changed(id);
+      const failed = await this.ports
+        .run(queued)
+        .catch((err: unknown) => errorMessage(err))
+        .finally(() => {
+          this.merging.delete(id);
+          this.ports.changed(id);
+        });
       if (failed !== undefined) {
         this.ports.refuse(
           id,
