@@ -121,7 +121,11 @@ export function planStepsOf(task: string, views: readonly (ProjectDeployView | u
       .flatMap((r): PlanStep[] => {
         if (seen.has(r.env)) return [];
         seen.add(r.env);
-        const tier = view.environments.find((e) => e.env === r.env)?.tier;
+        // An environment the owner took off the project (its server is gone) is no step of the plan any more: it
+        // neither keeps the card open nor offers a retry. Its record stays in the project's history.
+        const env = view.environments.find((e) => e.env === r.env);
+        if (env === undefined) return [];
+        const tier = env.tier;
         return [
           {
             view: deployStepOfRecord(r, tier),

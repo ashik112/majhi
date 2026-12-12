@@ -82,13 +82,17 @@ export class DeployPlanner {
       if (plan === undefined) plan = await this.deps.ship(task.id);
       return plan;
     };
-    const environments = new Map<string, readonly DeployEnvironment[]>();
+    const environments = new Map<string, readonly DeployEnvironment[] | undefined>();
     for (const rec of mine) {
-      this.deps.service.reconcilePlanned?.(rec);
       if (!environments.has(rec.project)) {
-        environments.set(rec.project, await this.deps.environments(rec.project).catch(() => []));
+        environments.set(rec.project, await this.deps.environments(rec.project).catch(() => undefined));
       }
-      const tier = environments.get(rec.project)?.find((e) => e.env === rec.env)?.tier;
+      const known = environments.get(rec.project);
+      // An environment the owner took off the project (its server is gone) is no step any more. When the
+      // environments could not be read, every step stays.
+      if (known !== undefined && !known.some((e) => e.env === rec.env)) continue;
+      this.deps.service.reconcilePlanned?.(rec);
+      const tier = known?.find((e) => e.env === rec.env)?.tier;
       const landed = task.repos.some((r) => r.project === rec.project && r.landed !== undefined);
       // What already happened, or a step that waits for the merge: the record says it.
       const step =

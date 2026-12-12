@@ -186,6 +186,32 @@ describe("a finished task's deploy", () => {
     }
   });
 
+  it("leaves out a step whose environment the owner took off the project", async () => {
+    const r = await plannedWorld();
+    try {
+      const planner = new DeployPlanner({
+        service: r.service,
+        repo: r.store.deploys,
+        ship: async () =>
+          ({
+            steps: { deployStaging: "owner", deployProduction: "owner" },
+            rest: undefined,
+            facts: {},
+          }) as never,
+        environments: async () => r.project.environments,
+      });
+      expect((await planner.stepsOf(task)).map((s) => s.env)).toEqual(["globex", "acme", "initech"]);
+      // initech's server is gone, and the owner removed the environment: the plan has two steps, its history keeps three.
+      r.project.environments = r.project.environments.filter((e) => e.env !== "initech");
+      expect((await planner.stepsOf(task)).map((s) => s.env)).toEqual(["globex", "acme"]);
+      expect(r.store.deploys.ofTask("ACM-1")).toHaveLength(3);
+    } finally {
+      await r.service.idle();
+      await r.hosts.close();
+      r.store.close();
+    }
+  });
+
   it("puts the target that failed back and does not start the next", async () => {
     const r = await plannedWorld();
     try {
