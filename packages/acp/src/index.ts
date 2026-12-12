@@ -128,6 +128,13 @@ export {
 } from "./agent-home.ts";
 export { isAuthFailure, looksSignedOut, SignInExpired } from "./auth-failure.ts";
 export {
+  hostShell,
+  type ResolvedCommand,
+  resolveCommand,
+  shellCommand,
+  spawnEnv,
+} from "./command.ts";
+export {
   buildEnv,
   type GitAttribution,
   type GitIdentity,

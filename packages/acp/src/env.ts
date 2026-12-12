@@ -127,9 +127,13 @@ export function withGitConfig(
 
 /**
  * Puts the workspace's tools folder (`MAJHI_TOOLS`, when the run has one) first on PATH, and before it the
- * folders of the project's environment (`MAJHI_ENV_PATH`, a `:` list: its interpreter's `bin` first).
+ * folders of the project's environment (`MAJHI_ENV_PATH`, a PATH-style list: its interpreter's `bin` first).
+ * The list separator is `;` on Windows and `:` elsewhere.
  */
-export function withToolsPath(env: Record<string, string>): Record<string, string> {
+export function withToolsPath(
+  env: Record<string, string>,
+  platform: NodeJS.Platform = process.platform,
+): Record<string, string> {
   const tools = env.MAJHI_TOOLS;
   const project = env.MAJHI_ENV_PATH;
   const front = [
@@ -137,5 +141,6 @@ export function withToolsPath(env: Record<string, string>): Record<string, strin
     ...(tools === undefined || tools === "" ? [] : [`${tools}/bin`]),
   ];
   if (front.length === 0) return env;
-  return { ...env, PATH: `${front.join(":")}:${env.PATH ?? ""}` };
+  const sep = platform === "win32" ? ";" : ":";
+  return { ...env, PATH: `${front.join(sep)}${sep}${env.PATH ?? ""}` };
 }
