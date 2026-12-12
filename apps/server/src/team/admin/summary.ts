@@ -24,6 +24,8 @@ const TEMPLATES: Partial<Record<CommandName, (i: Input) => string>> = {
   "accounts.remove": (i) => `Remove account ${str(i.id)}`,
   "accounts.hideModel": (i) =>
     `${i.hidden === true ? "Hide" : "Show"} ${str(i.model)} on account ${str(i.id)}`,
+  "accounts.setClients": (i) =>
+    `Keep account ${str(i.id)} for ${i.clients === true ? "client workspaces" : "Private's own work"}`,
   "accounts.login.start": (i) => `Start sign-in for account ${str(i.id)}`,
   "tasks.terminal.open": (i) => `Open a terminal in the folder of task ${str(i.task)}`,
   "agents.create": (i) => `Create agent ${str(i.id)}`,

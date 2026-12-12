@@ -723,6 +723,8 @@ export function createHandlers({
     "accounts.usage": (input) => accounts.usage(input.id, input.refresh === true),
     "accounts.hideModel": (input, ctx) =>
       accounts.hideModel(input.id, input.model, input.hidden, ctx.command, ctx.meta),
+    "accounts.setClients": (input, ctx) =>
+      accounts.setClients(input.id, input.clients, ctx.command, ctx.meta),
     "accounts.models": (input) => accounts.models(input.id, input.refresh === true),
 
     "agents.list": () => agents.list(),

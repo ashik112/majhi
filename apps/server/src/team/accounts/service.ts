@@ -173,6 +173,25 @@ export class AccountService {
     return this.view(id, next);
   }
 
+  /** Keeps a Private account for client workspaces (`clients`), or for Private's own work. */
+  async setClients(id: string, clients: boolean, command: string, meta: CommandMeta): Promise<AccountView> {
+    const config = await this.require(id);
+    if (config.org !== PRIVATE) {
+      throw new UserError(
+        `${id} belongs to one workspace already: only a Private account is kept for clients.`,
+        409,
+      );
+    }
+    if ((config.clients === true) === clients) return this.view(id, config);
+    const { clients: _old, ...rest } = config;
+    const next: AccountConfig = clients ? { ...rest, clients: true } : rest;
+    await this.deps.config.change(
+      { command, meta, summary: `${id} is now for ${clients ? "client workspaces" : "Private's own work"}` },
+      () => writeAccount(this.deps.config.file, id, next),
+    );
+    return this.view(id, next);
+  }
+
   async health(id: string, force = false): Promise<{ account: AccountView; health: HealthCheck }> {
     const config = await this.require(id);
     const health = await this.deps.probes.check(id, config, force);
@@ -326,6 +345,7 @@ export class AccountService {
       auth: config.auth,
       home: accountHome(this.deps.majhiHome, id),
       hiddenModels: config.hidden_models ?? [],
+      clients: config.clients === true,
       agentCount: users.length,
       status: statusFromHealthAndUsage(cached.health, cached.usage, cached.limit, this.now()),
     };

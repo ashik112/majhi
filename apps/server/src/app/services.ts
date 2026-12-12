@@ -1128,6 +1128,10 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     connections: { addTool: (...args) => connections.addTool(...args) },
     skills: skillStore,
     containerRunner: env.runner.mode === "container",
+    // Natively an account's folder is every session's home on it: full-access and sandboxed work never share one.
+    ...(env.runner.mode === "sandbox"
+      ? { sharedHomes: async (org: string) => pcAccess(org, (await config.sections()).orgs[org]) }
+      : {}),
     ...(env.runner.mode === "container" ? { serena: { command: SERENA_COMMAND } } : {}),
     onTasksChanged: (task, rows) => events.emitTask(task, rows ? true : undefined),
     onCardChange: () => events.emit(["captain"]),

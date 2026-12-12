@@ -1817,6 +1817,9 @@ export function refuseForAgents(command: CommandName, input: Record<string, unkn
   if (command === "tasks.remove" && (input.force !== undefined || input.confirm !== undefined)) {
     return "Agents cannot remove a task with force. Say in the room what should go; the owner removes it.";
   }
+  if (command === "accounts.setClients") {
+    return "Agents cannot change which workspaces share an account's sign-in. Only the owner changes it, on the account's page.";
+  }
   if (command === "orgs.update" && input.pc_access !== undefined) {
     return "Agents cannot change how much of the computer a workspace's agents may use. Only the owner changes it, on the workspace's page.";
   }

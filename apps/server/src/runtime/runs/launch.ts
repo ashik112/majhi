@@ -12,6 +12,7 @@ import {
 import {
   type AccountConfig,
   type AgentFrontmatter,
+  type PcAccess,
   PRIVATE,
   type Task,
   type TeamOverride,
@@ -34,7 +35,7 @@ import { isDirectory } from "../../platform/fs.ts";
 import type { AcpRuntime } from "../../platform/runtime.ts";
 import type { SecretStore } from "../../platform/secrets/store.ts";
 import type { Store } from "../../platform/store/index.ts";
-import { secretName, sessionRuntime, taskHomeOrg } from "../../team/accounts/homes.ts";
+import { homeRefusal, secretName, sessionRuntime, taskHomeOrg } from "../../team/accounts/homes.ts";
 import { ADMIN_SERVER_NAME, type AdminAccess } from "../../team/admin/access.ts";
 import { isBossChat } from "../../team/admin/boss.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
@@ -143,6 +144,11 @@ export interface LaunchDeps {
    * it a run gets a one-line note and `majhi-skills` to look skills up.
    */
   containerRunner?: boolean | undefined;
+  /**
+   * Set where every session on an account shares its folder as home (MAJHI_RUNNER=sandbox): a workspace's computer
+   * access, so full-access and sandboxed sessions never share an account (`homeRefusal`).
+   */
+  sharedHomes?: ((org: string) => Promise<PcAccess>) | undefined;
   /**
    * Makes the task's folder again, with the files a task starts with, when it is gone. True when it had to. It runs
    * before anything mounts or opens the folder: a bind mount of a missing folder fails the whole start.
@@ -494,11 +500,22 @@ function hooksMount(hooks: string): RunMount[] {
  * (`taskHomeOrg`), with its API key when it has one.
  */
 async function runtimeAccountOf(
-  deps: Pick<LaunchDeps, "secrets" | "majhiHome" | "containerRunner">,
+  deps: Pick<LaunchDeps, "secrets" | "majhiHome" | "containerRunner" | "sharedHomes">,
   agent: ResolvedAgent,
   task: Pick<Task, "org" | "kind">,
 ) {
   const { fm, account } = agent;
+  if (deps.sharedHomes !== undefined) {
+    const org = task.org ?? PRIVATE;
+    const refusal = homeRefusal({
+      accountId: fm.account,
+      account,
+      session: await deps.sharedHomes(org),
+      owner: await deps.sharedHomes(account.org),
+      workspace: org === PRIVATE ? "Private" : org,
+    });
+    if (refusal !== undefined) throw new UserError(refusal, 409);
+  }
   let apiKey: string | undefined;
   if (account.auth === "api-key" && account.key !== undefined) {
     apiKey = await deps.secrets.get(secretName(account.key));

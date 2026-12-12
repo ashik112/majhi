@@ -158,6 +158,17 @@ export function useHideModel() {
   });
 }
 
+/** Keeps a Private account for client workspaces, or for Private's own work. */
+export function useSetAccountClients() {
+  const client = useQueryClient();
+  return useMutation<CommandOutput<"accounts.setClients">, ApiRequestError, { id: string; clients: boolean }>(
+    {
+      mutationFn: (input) => cmd("accounts.setClients", input),
+      onSuccess: () => refresh(client, queryKeys.accounts),
+    },
+  );
+}
+
 export function useStartLogin() {
   return useMutation<CommandOutput<"accounts.login.start">, ApiRequestError, string>({
     mutationFn: (id) => cmd("accounts.login.start", { id }),
