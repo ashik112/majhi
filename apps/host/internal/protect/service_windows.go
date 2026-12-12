@@ -277,6 +277,8 @@ func install(owner string) error {
 		}
 	}
 	defer s.Close()
+	// The same yes also turns on Windows' SSH agent, for keys with a passphrase.
+	enableSSHAgent(m)
 	_ = s.SetRecoveryActions([]mgr.RecoveryAction{{Type: mgr.ServiceRestart, Delay: 5 * time.Second}}, 24*60*60)
 	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
 		return fmt.Errorf("cannot start the service: %w", err)
@@ -318,14 +320,14 @@ func uninstall() error {
 	return nil
 }
 
-// serviceInstalled reports whether the service is registered, which any user may ask.
-func serviceInstalled() bool {
+// serviceInstalled reports whether a service is registered, which any user may ask.
+func serviceInstalled(name string) bool {
 	m, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
 	if err != nil {
 		return false
 	}
 	defer windows.CloseServiceHandle(m)
-	s, err := windows.OpenService(m, utf16(ServiceName), windows.SERVICE_QUERY_STATUS)
+	s, err := windows.OpenService(m, utf16(name), windows.SERVICE_QUERY_STATUS)
 	if err != nil {
 		return false
 	}
@@ -334,13 +336,54 @@ func serviceInstalled() bool {
 }
 
 func status(pipe string, verify bool) Status {
-	conn, err := dial(pipe, verify)
-	if err == nil {
+	st := Status{Installed: serviceInstalled(ServiceName), Running: false, Workspaces: []string{}}
+	if conn, err := dial(pipe, verify); err == nil {
 		if res, err := Ask(conn, Request{Op: "status"}); err == nil && res.Status != nil {
-			return *res.Status
+			st = *res.Status
 		}
 	}
-	return Status{Installed: serviceInstalled(), Running: false, Workspaces: []string{}}
+	st.SSHAgent = sshAgentState()
+	if home, err := os.UserHomeDir(); err == nil {
+		st.SSHKeyLocked = LockedKey(home)
+	}
+	return st
+}
+
+// sshAgentPipe is the pipe of Windows' own OpenSSH agent (the ssh-agent service).
+const sshAgentPipe = `\\.\pipe\openssh-ssh-agent`
+
+// sshAgentState is running when the agent's pipe is there, stopped when its service is not running, absent when
+// Windows has no OpenSSH agent. The pipe is looked up by name, never opened: that would take a connection.
+func sshAgentState() string {
+	var data windows.Win32finddata
+	if h, err := windows.FindFirstFile(utf16(sshAgentPipe), &data); err == nil {
+		_ = windows.FindClose(h)
+		return "running"
+	}
+	if serviceInstalled("ssh-agent") {
+		return "stopped"
+	}
+	return "absent"
+}
+
+// needsSSHAgent: a key with a passphrase and Windows' agent there but stopped. Keys without one need no agent.
+func (s Status) needsSSHAgent() bool { return s.SSHAgent == "stopped" && s.SSHKeyLocked }
+
+// enableSSHAgent sets Windows' OpenSSH agent to start with Windows and starts it, when it is there. Windows
+// ships it disabled; majhi's git needs it to keep a key with a passphrase unlocked.
+func enableSSHAgent(m *mgr.Mgr) {
+	s, err := m.OpenService("ssh-agent")
+	if err != nil {
+		return
+	}
+	defer s.Close()
+	if config, err := s.Config(); err == nil && config.StartType != mgr.StartAutomatic {
+		config.StartType = mgr.StartAutomatic
+		_ = s.UpdateConfig(config)
+	}
+	if status, err := s.Query(); err == nil && status.State != svc.Running {
+		_ = s.Start()
+	}
 }
 
 func protectionCommand(args []string) int {
@@ -390,7 +433,7 @@ func protectionCommand(args []string) int {
 
 // turnOn asks Windows to run the install as an administrator: the owner sees Windows' own prompt once.
 func turnOn(pipe string, verify bool) TurnOnResult {
-	if status(pipe, verify).Running {
+	if st := status(pipe, verify); st.Running && !st.needsSSHAgent() {
 		return TurnOnResult{State: "on"}
 	}
 	owner, err := currentSID()

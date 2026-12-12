@@ -80,6 +80,10 @@ type Status struct {
 	Workspaces []string `json:"workspaces"`
 	Port       int      `json:"port,omitempty"`
 	Dry        bool     `json:"dry,omitempty"`
+	// SSHAgent is Windows' own SSH agent: running, stopped or absent. Filled in by `protection status`.
+	SSHAgent string `json:"sshAgent,omitempty"`
+	// SSHKeyLocked: the owner has an SSH key with a passphrase, which needs the agent to stay unlocked.
+	SSHKeyLocked bool `json:"sshKeyLocked,omitempty"`
 }
 
 var workspaceID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)

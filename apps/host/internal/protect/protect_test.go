@@ -2,9 +2,13 @@ package protect
 
 import (
 	"bytes"
+	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -425,5 +429,39 @@ func TestParseRunFlags(t *testing.T) {
 	}
 	if _, err := parseRunFlags([]string{"--workspace", "acme"}); err == nil {
 		t.Fatal("want an error without --")
+	}
+}
+
+func opensshKey(cipher string) string {
+	data := []byte("openssh-key-v1\x00")
+	var n [4]byte
+	binary.BigEndian.PutUint32(n[:], uint32(len(cipher)))
+	data = append(append(data, n[:]...), cipher...)
+	data = append(data, bytes.Repeat([]byte{7}, 90)...)
+	b := base64.StdEncoding.EncodeToString(data)
+	return "-----BEGIN OPENSSH PRIVATE KEY-----\n" + b[:70] + "\n" + b[70:] + "\n-----END OPENSSH PRIVATE KEY-----\n"
+}
+
+func TestKeyHasPassphrase(t *testing.T) {
+	if !KeyHasPassphrase(opensshKey("aes256-ctr")) || KeyHasPassphrase(opensshKey("none")) {
+		t.Fatal("openssh format")
+	}
+	if !KeyHasPassphrase("-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nabc\n-----END RSA PRIVATE KEY-----") {
+		t.Fatal("pem")
+	}
+	if KeyHasPassphrase("-----BEGIN RSA PRIVATE KEY-----\nabc\n-----END RSA PRIVATE KEY-----") || KeyHasPassphrase("garbage") {
+		t.Fatal("plain key")
+	}
+	home := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(home, ".ssh"), 0o700)
+	_ = os.WriteFile(filepath.Join(home, ".ssh", "id_ed25519"), []byte(opensshKey("none")), 0o600)
+	_ = os.WriteFile(filepath.Join(home, ".ssh", "id_ed25519.pub"), []byte("ssh-ed25519 AAAA owner@acme"), 0o600)
+	if LockedKey(home) {
+		t.Fatal("a key without a passphrase needs no agent")
+	}
+	_ = os.WriteFile(filepath.Join(home, ".ssh", "globex"), []byte(opensshKey("aes256-ctr")), 0o600)
+	_ = os.WriteFile(filepath.Join(home, ".ssh", "globex.pub"), []byte("ssh-ed25519 AAAA owner@globex"), 0o600)
+	if !LockedKey(home) {
+		t.Fatal("want the locked key found")
 	}
 }
