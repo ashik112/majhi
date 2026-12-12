@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import type { AccountUsage } from "@majhi/shared";
+import { type AccountUsage, TOOL_INSTALL } from "@majhi/shared";
 import { z } from "zod";
 import { looksExpired, SignInExpired } from "../auth-failure.ts";
 import { startTool, type ToolProcess } from "../tool-process.ts";
@@ -235,6 +235,7 @@ export const codex: ToolDef = {
     loginHint: "Open the link, enter the code shown here, then press Enter.",
     apiKeyLabel: "OpenAI API key",
     midTurnCapMin: 0,
+    installUrl: TOOL_INSTALL.codex.url,
   },
   configHomeVar: "CODEX_HOME",
   signInFile: "auth.json",

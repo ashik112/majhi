@@ -6,11 +6,13 @@ import {
   SETUP_ORG_KEY,
   type ToolId,
   type ToolInfo,
+  toolNotInstalled,
 } from "@majhi/shared";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dot } from "@/components/ui/status-dot";
 import { AccountProgress, AddAccountFlow, type ProgressStage } from "@/features/accounts/add-account-flow";
+import { InstallToolButton } from "@/features/accounts/install-tool";
 import { isUsableStatus, ORG_COLORS } from "@/features/accounts/model";
 import { newAgentFrontmatter } from "@/features/agents/model";
 import { cmd } from "@/lib/api";
@@ -221,6 +223,10 @@ export function SignInStep({ onNext }: { onNext: () => void }) {
       <div className="flex flex-wrap items-center gap-3">
         {(["claude", "codex"] as const).map((id, i) => {
           const tool = byId(id);
+          // Not on this computer: the button opens the maker's install page instead.
+          if (tool?.installed === false) {
+            return <InstallToolButton key={id} tool={id} variant={i === 0 ? "primary" : "secondary"} />;
+          }
           return (
             <Button
               key={id}
@@ -234,6 +240,13 @@ export function SignInStep({ onNext }: { onNext: () => void }) {
           );
         })}
       </div>
+      {tools
+        .filter((t) => t.installed === false)
+        .map((t) => (
+          <p key={t.id} className="m-0 text-sm text-fg-muted text-pretty">
+            {toolNotInstalled(t.id)}
+          </p>
+        ))}
       {problem && <Problem>{problem}</Problem>}
       <p className="m-0 text-sm text-fg-muted">
         Have an API key instead?{" "}

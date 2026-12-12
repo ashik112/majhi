@@ -56,6 +56,20 @@ export type MrHost = z.infer<typeof MrHostSchema>;
 export const ToolIdSchema = z.enum(["claude", "codex"]);
 export type ToolId = z.infer<typeof ToolIdSchema>;
 
+/**
+ * Where the owner installs each agent CLI: its maker's own install page. The desktop app carries none, so majhi
+ * finds the installed one and links here when it is missing (DECISIONS 2026-12-12). Checked on 2026-12-12.
+ */
+export const TOOL_INSTALL: Record<ToolId, { name: string; url: string }> = {
+  claude: { name: "Claude Code", url: "https://code.claude.com/docs/en/setup" },
+  codex: { name: "Codex", url: "https://learn.chatgpt.com/docs/codex/cli" },
+};
+
+/** What majhi says when a tool's CLI is not on this computer. */
+export function toolNotInstalled(tool: ToolId): string {
+  return `${TOOL_INSTALL[tool].name} is not installed on this computer. Install it, then try again.`;
+}
+
 export const AuthModeSchema = z.enum(["login", "api-key"]);
 export type AuthMode = z.infer<typeof AuthModeSchema>;
 
@@ -382,6 +396,13 @@ export const ToolInfoSchema = z.object({
    * mid-turn: only majhi's compaction between turns keeps its sessions under the cap.
    */
   midTurnCapMin: z.number().int().nonnegative().optional(),
+  /** The maker's install page (`TOOL_INSTALL`). */
+  installUrl: z.string(),
+  /**
+   * False when majhi looked for the CLI on this computer and did not find it. Absent where majhi does not look:
+   * in a runner container the image carries the CLI.
+   */
+  installed: z.boolean().optional(),
 });
 export type ToolInfo = z.infer<typeof ToolInfoSchema>;
 

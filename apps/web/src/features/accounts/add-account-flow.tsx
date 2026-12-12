@@ -7,6 +7,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { type LoginState, nextLoginState, type TerminalEvent } from "@/features/terminal/terminal-model";
+import { ApiRequestError } from "@/lib/api";
 import { describeError } from "@/lib/errors";
 import {
   useAccountHealth,
@@ -18,6 +19,7 @@ import {
   useTools,
 } from "@/lib/studio-queries";
 import { HealthSteps } from "./health-steps";
+import { InstallToolButton, ToolMissing } from "./install-tool";
 import { defaultOrgId } from "./model";
 import { NewOrgForm } from "./new-org-form";
 
@@ -40,7 +42,15 @@ export type Stage =
   | { kind: "checking"; accountId: string }
   | { kind: "result"; accountId: string; health: HealthCheck }
   /** The account exists but a step after creating it failed before any health result. */
-  | { kind: "stuck"; accountId: string; mode: AuthMode; loginHint: string; message: string };
+  | {
+      kind: "stuck";
+      accountId: string;
+      mode: AuthMode;
+      loginHint: string;
+      message: string;
+      /** The step failed because this computer lacks the tool's CLI. */
+      missingTool?: ToolId | undefined;
+    };
 
 export interface AddAccountFlowProps {
   /** Called once when the new account passes its health check. */
@@ -141,10 +151,12 @@ function AccountForm({
   const modes = tool?.authModes ?? [];
   const effectiveAuth: AuthMode = modes.includes(auth) ? auth : (modes[0] ?? "login");
   const busy = create.isPending || login.isPending || health.isPending;
+  // majhi looked for the CLI and did not find it: install it first.
+  const missing = tool?.installed === false;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!tool || busy) return;
+    if (!tool || busy || missing) return;
     const parsedId = IdSchema.safeParse(shownId);
     if (!parsedId.success) return setProblem(parsedId.error.issues[0]?.message ?? "Invalid id");
     if (org === NEW_ORG) return setProblem("Create the workspace first, or pick another");
@@ -193,6 +205,7 @@ function AccountForm({
         mode: effectiveAuth,
         loginHint: tool.loginHint,
         message: describeError(error),
+        missingTool: missingToolOf(error),
       });
     }
   }
@@ -259,12 +272,13 @@ function AccountForm({
           )}
         </Field>
       )}
+      {missing && tool && <ToolMissing tool={tool.id} />}
       {problem && (
         <p role="alert" className="text-base text-red text-pretty">
           {problem}
         </p>
       )}
-      <Button type="submit" variant="primary" disabled={busy || org === NEW_ORG || !tool}>
+      <Button type="submit" variant="primary" disabled={busy || org === NEW_ORG || !tool || missing}>
         {effectiveAuth === "login" ? "Add account and sign in" : "Add account and check it"}
       </Button>
     </form>
@@ -290,7 +304,14 @@ export function AccountProgress({
       const result = await health.mutateAsync(accountId);
       setStage({ kind: "result", accountId, health: result.health });
     } catch (error) {
-      setStage({ kind: "stuck", accountId, mode: "api-key", loginHint, message: describeError(error) });
+      setStage({
+        kind: "stuck",
+        accountId,
+        mode: "api-key",
+        loginHint,
+        message: describeError(error),
+        missingTool: missingToolOf(error),
+      });
     }
   }
 
@@ -305,7 +326,14 @@ export function AccountProgress({
         state: { phase: "running" },
       });
     } catch (error) {
-      setStage({ kind: "stuck", accountId, mode: "login", loginHint, message: describeError(error) });
+      setStage({
+        kind: "stuck",
+        accountId,
+        mode: "login",
+        loginHint,
+        message: describeError(error),
+        missingTool: missingToolOf(error),
+      });
     }
   }
 
@@ -323,7 +351,8 @@ export function AccountProgress({
         <p role="alert" className="text-base text-red text-pretty">
           {stage.accountId} was added, but the next step failed: {stage.message}
         </p>
-        <div>
+        <div className="flex gap-2">
+          {stage.missingTool && <InstallToolButton tool={stage.missingTool} variant="primary" />}
           <Button
             onClick={() =>
               stage.mode === "login"
@@ -385,4 +414,9 @@ export function AccountProgress({
       )}
     </div>
   );
+}
+
+/** The agent CLI a failed request needed and this computer lacks. */
+export function missingToolOf(error: unknown): ToolId | undefined {
+  return error instanceof ApiRequestError ? error.missingTool : undefined;
 }

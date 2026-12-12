@@ -25,7 +25,7 @@ import {
 } from "@majhi/shared";
 import type { Services } from "../../app/services.ts";
 import type { ServerEnv } from "../../env.ts";
-import { errorCode, errorMessage, exitCode } from "../../platform/errors.ts";
+import { errorCode, errorMessage, exitCode, ToolNotInstalled } from "../../platform/errors.ts";
 import { isDirectory } from "../../platform/fs.ts";
 import type { KeyExportRecord } from "../../platform/secrets/backup.ts";
 import type { SecretsKeyState } from "../../platform/secrets/store.ts";
@@ -716,6 +716,15 @@ export async function checkTools(ctx: CheckContext): Promise<Check[]> {
         };
       } catch (err) {
         const used = accounts.some((a) => a.tool === tool.id);
+        if (err instanceof ToolNotInstalled) {
+          // Not cached: the lookup is cheap, and an install should show on the next check.
+          return {
+            ...base,
+            status: used ? "fail" : "warn",
+            detail: err.message,
+            fix: { label: `Install ${tool.name}` },
+          };
+        }
         const timeout =
           /timed? out|timeout/i.test(errorMessage(err)) ||
           ["ETIMEDOUT", "AbortError", "TimeoutError"].includes(errorCode(err) ?? "");

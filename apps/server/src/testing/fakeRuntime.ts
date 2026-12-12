@@ -8,7 +8,7 @@ import type {
   RuntimeOptions,
   SessionStart,
 } from "@majhi/acp";
-import type { AccountUsage, HealthCheck, ToolId, ToolInfo } from "@majhi/shared";
+import { type AccountUsage, type HealthCheck, TOOL_INSTALL, type ToolId, type ToolInfo } from "@majhi/shared";
 import type { AcpRuntime } from "../platform/runtime.ts";
 import { FakeSession } from "./fakeSession.ts";
 
@@ -19,6 +19,7 @@ const TOOLS: ToolInfo[] = [
     authModes: ["login", "api-key"],
     loginHint: "Sign in",
     apiKeyLabel: "Anthropic API key",
+    installUrl: TOOL_INSTALL.claude.url,
   },
   {
     id: "codex",
@@ -26,6 +27,7 @@ const TOOLS: ToolInfo[] = [
     authModes: ["login", "api-key"],
     loginHint: "Sign in",
     apiKeyLabel: "OpenAI API key",
+    installUrl: TOOL_INSTALL.codex.url,
   },
 ];
 

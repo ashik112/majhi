@@ -1,5 +1,4 @@
 import { readFile, realpath, stat } from "node:fs/promises";
-import { createRequire } from "node:module";
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
 import {
   localSpawner,
@@ -12,7 +11,8 @@ import {
 import type { PcAccess, ToolId } from "@majhi/shared";
 import { resolvePath } from "../../platform/config/load.ts";
 import type { ConfigService } from "../../platform/config/service.ts";
-import { UserError } from "../../platform/errors.ts";
+import { ToolNotInstalled, UserError } from "../../platform/errors.ts";
+import { type AgentClis, codexFingerprint } from "./agent-clis.ts";
 
 /**
  * Folders and commands for the native runner (MAJHI_RUNNER=sandbox, docs/briefs/native-runtime.md). A sandboxed
@@ -106,6 +106,8 @@ export interface NativeRunnerInput {
    * (MAJHI_CODEX_JS, MAJHI_CODEX_NODE): every run may read them, none may write them.
    */
   codexGate: string[];
+  /** The installed agent CLIs: every run may read them. */
+  clis?: Pick<AgentClis, "folders">;
   /** Where majhi answers on loopback, once it listens. */
   server: () => { host: string; port: number } | undefined;
   /**
@@ -129,48 +131,6 @@ export async function hiddenFolders(
   }
   const present = await Promise.all(hidden.map(async (p) => ((await exists(p)) ? resolve(p) : undefined)));
   return [...new Set(present.filter((p) => p !== undefined))];
-}
-
-/** Where Codex's launcher and hook are, and when given, which Codex and which Node (MAJHI_CODEX_*). */
-export interface CodexPlaces {
-  gate: string;
-  js?: string | undefined;
-  node?: string | undefined;
-}
-
-/**
- * Node and `@openai/codex`'s `bin/codex.js`: the Codex codex-acp would start itself. The given ones (MAJHI_CODEX_JS,
- * MAJHI_CODEX_NODE) win; otherwise Codex is the one codex-acp's own package resolves, found from the `codex-acp` on
- * PATH, and Node the first on PATH.
- */
-export async function codexBinary(
-  path: string,
-  adapter: string,
-  given: Pick<CodexPlaces, "js" | "node"> = {},
-): Promise<{ node: string; codexJs: string }> {
-  const node = given.node ?? (await which("node", path)) ?? (await which("node.exe", path));
-  if (node === undefined) throw new Error("Node is not on PATH, so Codex cannot start.");
-  if (given.js !== undefined) return { node, codexJs: given.js };
-  const found = await which(adapter, path);
-  const root = found === undefined ? undefined : packageRoot(await realpath(found).catch(() => found));
-  if (root === undefined) throw new Error(`Cannot find Codex beside ${adapter}: set MAJHI_CODEX_JS.`);
-  return { node, codexJs: createRequire(join(root, "package.json")).resolve("@openai/codex/bin/codex.js") };
-}
-
-/**
- * What the gate's check depends on: where Codex and Node really are, and Codex's package as installed (its version
- * and when it was written). An update of either changes it, and the hook's trust is checked again.
- */
-async function codexFingerprint(binary: { node: string; codexJs: string }): Promise<string> {
-  const js = await realpath(binary.codexJs).catch(() => binary.codexJs);
-  const node = await realpath(binary.node).catch(() => binary.node);
-  const pkg = join(dirname(dirname(js)), "package.json");
-  const [info, text] = await Promise.all([
-    stat(pkg).catch(() => undefined),
-    readFile(pkg, "utf8").catch(() => ""),
-  ]);
-  const version = /"version"\s*:\s*"([^"]+)"/.exec(text)?.[1] ?? "";
-  return [js, node, version, info?.mtimeMs ?? 0, info?.size ?? 0].join("\u0000");
 }
 
 /**
@@ -202,8 +162,9 @@ export function nativeSpawner(
  * until the hook loads.
  */
 export function codexGate(
-  runtime: Pick<RuntimeOptions, "base" | "adapters">,
-  codex: CodexPlaces,
+  clis: Pick<AgentClis, "codex">,
+  /** The folder with Codex's launcher and hook (MAJHI_CODEX_GATE). */
+  gateDir: string,
   prepare: typeof prepareCodexGate = prepareCodexGate,
   platform = process.platform,
 ): () => Promise<Record<string, string>> {
@@ -216,17 +177,18 @@ export function codexGate(
         409,
       );
     }
-    const binary = await codexBinary(
-      runtime.base.PATH,
-      runtime.adapters?.codex?.command ?? tools.codex.adapter.command,
-      codex,
-    );
-    const fingerprint = await codexFingerprint(binary);
+    const codex = await clis.codex();
+    if (codex === undefined) throw new ToolNotInstalled("codex");
+    const node = codex.node;
+    if (node === undefined)
+      throw new UserError("Node is not on PATH, so majhi's hook for Codex cannot run.", 409);
+    const fingerprint = await codexFingerprint(codex);
     if (cached?.fingerprint !== fingerprint) {
       const gate = prepare({
-        ...binary,
-        launcher: join(codex.gate, "launcher.sh"),
-        hookScript: join(codex.gate, "hook.mjs"),
+        command: codex.command,
+        node,
+        launcher: join(gateDir, "launcher.sh"),
+        hookScript: join(gateDir, "hook.mjs"),
       });
       const entry = { fingerprint, gate };
       cached = entry;
@@ -245,6 +207,8 @@ function sandboxedSpawner(input: NativeRunnerInput): Spawner {
     hidden: () => hiddenFolders(input),
     readable: async () => [
       ...(await toolFolders(agentCommands(input.runtime.adapters), input.runtime.base.PATH)),
+      // The installed Claude Code and Codex, wherever they are (the owner's home is hidden otherwise).
+      ...((await input.clis?.folders().catch(() => [])) ?? []),
       // Codex's launcher and hook. Readable, never writable: no run may change what asks majhi.
       ...input.codexGate,
       ...input.read,
