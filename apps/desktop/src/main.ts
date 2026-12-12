@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
-import { app, BrowserWindow, dialog, session, shell } from "electron";
+import { app, BrowserWindow, dialog, Menu, nativeImage, session, shell, Tray } from "electron";
 import {
   type Bundle,
   COMMON_PATHS,
@@ -475,6 +475,63 @@ function stopChild(child: ChildProcess | undefined): Promise<void> {
   });
 }
 
+/** The argument a sign-in start passes, so majhi starts in the tray without a window. */
+const HIDDEN_ARG = "--hidden";
+let tray: Tray | undefined;
+let toldInTray = false;
+
+/** Started by the system at sign-in, not by the owner: no window until it is opened. */
+function startedHidden(): boolean {
+  if (process.argv.includes(HIDDEN_ARG)) return true;
+  return process.platform === "darwin" && app.getLoginItemSettings().wasOpenedAtLogin === true;
+}
+
+/** Opens the window, or brings the open one forward. */
+function showWindow(): void {
+  if (window === undefined || window.isDestroyed()) {
+    void open();
+    return;
+  }
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+}
+
+/** Whether majhi starts when the owner signs in (Windows and macOS; Linux has no such setting in Electron). */
+function startsAtSignIn(): boolean {
+  return app.getLoginItemSettings({ args: [HIDDEN_ARG] }).openAtLogin;
+}
+
+function setStartsAtSignIn(on: boolean): void {
+  app.setLoginItemSettings({ openAtLogin: on, args: [HIDDEN_ARG] });
+  makeTrayMenu();
+}
+
+function makeTrayMenu(): void {
+  if (tray === undefined) return;
+  const items: Electron.MenuItemConstructorOptions[] = [{ label: "Open majhi", click: showWindow }];
+  if (process.platform === "win32" || process.platform === "darwin") {
+    items.push({
+      label: process.platform === "win32" ? "Start with Windows" : "Open at login",
+      type: "checkbox",
+      checked: startsAtSignIn(),
+      click: (item) => setStartsAtSignIn(item.checked),
+    });
+  }
+  items.push({ type: "separator" }, { label: "Quit majhi", click: () => app.quit() });
+  tray.setContextMenu(Menu.buildFromTemplate(items));
+}
+
+/** majhi's icon by the clock: majhi runs while its window is closed, and this is how to reach it. */
+function makeTray(): void {
+  if (tray !== undefined || !existsSync(windowIcon())) return;
+  const size = process.platform === "darwin" ? 18 : 16;
+  tray = new Tray(nativeImage.createFromPath(windowIcon()).resize({ width: size, height: size }));
+  tray.setToolTip("majhi");
+  tray.on("click", showWindow);
+  makeTrayMenu();
+}
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -490,7 +547,15 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(
     () => {
       limitPermissions();
-      void open();
+      makeTray();
+      // Started at sign-in: majhi runs in the tray, with no window, until it is opened.
+      if (startedHidden()) {
+        void startMajhi()
+          .then((at) => {
+            origin = at;
+          })
+          .catch((err: unknown) => log(err instanceof Error ? err.message : String(err)));
+      } else void open();
     },
     (err: unknown) => {
       dialog.showErrorBox("majhi could not start", err instanceof Error ? err.message : String(err));
@@ -498,9 +563,21 @@ if (!app.requestSingleInstanceLock()) {
     },
   );
 
-  // On macOS majhi keeps running with no window, so agents go on working; the Dock icon opens it again.
+  // Closing the window leaves majhi running, so agents go on working: the tray icon (the Dock on macOS) opens
+  // it again, and Quit majhi in its menu ends it.
   app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") app.quit();
+    if (tray === undefined) {
+      if (process.platform !== "darwin") app.quit();
+      return;
+    }
+    if (process.platform === "win32" && !toldInTray) {
+      toldInTray = true;
+      tray.displayBalloon({
+        iconType: "info",
+        title: "majhi is still running",
+        content: "Your agents keep working. Open majhi from this icon, or quit it from its menu.",
+      });
+    }
   });
   app.on("activate", () => {
     if (window === undefined || window.isDestroyed()) void open();
