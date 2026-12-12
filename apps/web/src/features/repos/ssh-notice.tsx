@@ -24,7 +24,9 @@ export function SshNotice({ className, bare = false }: { className?: string; bar
   const failing = (status?.sshHosts ?? []).filter((h) => h.state === "auth-failed");
   const reload = useSshReload();
   const toast = useToast();
-  const keys = sshNeedsAttention(ssh) ? ssh : undefined;
+  // On Windows git uses OpenSSH with the key files, no agent: only a host that refuses the key needs the owner.
+  const windows = hostOsOf(status?.info) === "windows";
+  const keys = !windows && sshNeedsAttention(ssh) ? ssh : undefined;
   if (keys === undefined && failing.length === 0) return null;
 
   const checkAgain = () =>

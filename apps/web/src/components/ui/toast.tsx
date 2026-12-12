@@ -85,9 +85,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   <CircleAlert className="size-3" strokeWidth={2.5} aria-hidden="true" />
                 )}
               </span>
-              <span className="text-base font-medium text-fg">{toast.title}</span>
+              <span className="shrink-0 whitespace-nowrap text-base font-medium text-fg">{toast.title}</span>
               {toast.detail && (
-                <span className="min-w-0 truncate font-mono text-sm text-fg-faint">{toast.detail}</span>
+                <span className="line-clamp-3 min-w-0 text-sm text-pretty text-fg-muted">{toast.detail}</span>
               )}
               {toast.action && (
                 <button

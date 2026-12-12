@@ -160,7 +160,7 @@ export class RoomCoordinator {
     this.deps.room.post(task, `question:${randomUUID()}`, {
       type: "owner-question",
       agent,
-      text: question.slice(0, 600),
+      text: question.slice(0, 4000),
       // Merging, shipping and asking for changes live on the review card; no second set of buttons.
       choices: readChoices(text).filter((c) => !REVIEW_CARD_CHOICE.test(c)),
       state: "pending",

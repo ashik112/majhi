@@ -1,4 +1,4 @@
-import type { HostStatus, RootScan } from "@majhi/shared";
+import { type HostStatus, hostOsOf, type RootScan } from "@majhi/shared";
 
 export type Tone = "green" | "coral" | "blue" | "neutral";
 
@@ -34,6 +34,12 @@ export function sshCard(host: HostStatus | undefined): CardState {
   if (ssh === undefined)
     return { pill: "Checking", tone: "neutral", detail: "Waiting for the first key check" };
   const failing = (host.sshHosts ?? []).filter((h) => h.state === "auth-failed");
+  // On Windows git uses OpenSSH with the key files, no agent: only a host that takes no key needs the owner.
+  if (hostOsOf(host.info) === "windows") {
+    return failing.length > 0
+      ? { pill: "Needs you", tone: "coral", detail: `${failing.map((h) => h.host).join(", ")} took no key` }
+      : { pill: "Ready", tone: "green", detail: "Git uses your key files through Windows OpenSSH" };
+  }
   if (ssh.loaded === 0 || ssh.needsPassphrase.length > 0 || failing.length > 0) {
     const detail =
       ssh.needsPassphrase.length > 0

@@ -1139,7 +1139,7 @@ export const RoomItemSchema = z.discriminatedUnion("type", [
     type: z.literal("owner-question"),
     agent: IdSchema,
     /** The question itself, so the card says what is asked wherever it shows. */
-    text: z.string().max(600).optional(),
+    text: z.string().max(4000).optional(),
     choices: z.array(z.string()).max(6),
     state: z.enum(["pending", "answered", "replied", "moved-on"]),
     chosen: z.string().optional(),

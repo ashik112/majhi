@@ -19,7 +19,7 @@ import { baseRunStore } from "./base-runs.ts";
 import { makeCheckout } from "./checkout.ts";
 import { effectiveCommands } from "./commands.ts";
 import { type ExecDeps, execInTask } from "./exec.ts";
-import { dependenciesMissing } from "./install.ts";
+import { defaultInstall, dependenciesMissing } from "./install.ts";
 import { defaultHandoffParallel } from "./limits.ts";
 import { pruneRuns, writeStepLog } from "./logs.ts";
 import { shipReadiness } from "./ready.ts";
@@ -223,6 +223,7 @@ export function createHandoff(w: HandoffWiring): HandoffService {
       };
     },
     needsInstall: dependenciesMissing,
+    defaultInstall,
     ...(w.projectEnvGate === undefined ? {} : { projectEnv: w.projectEnvGate }),
     saveLog: async (id, run, step, text) => {
       const folder = w.store.tasks.get(id)?.folder;

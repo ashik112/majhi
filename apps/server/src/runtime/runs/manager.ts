@@ -1503,6 +1503,11 @@ export class RunManager {
         this.withPreamble(run, this.withCarry(run, raw, entry.kind === "owner")),
       );
       run.sending = undefined;
+      // A turn that ended waits on no card: one it left open would stay to be clicked for nothing.
+      if (stopReason !== undefined && stopReason !== "recovered") {
+        this.permissions.cancelAll(run);
+        this.permissions.dropOrphans(run);
+      }
       const fired = run.limitHit;
       run.limitHit = undefined;
       if (stopReason === undefined) {

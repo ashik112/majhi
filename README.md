@@ -31,7 +31,7 @@ That is the job majhi gives you. AI agents can write real code now, but running 
 
 | | Who | What they do |
 |:-:|---|---|
-| 🧑‍✈️ | **The captain** | Your second in command. Sets up clients, accounts, agents and repos when you describe them. Answers the crew's questions. With autonomous mode on, runs the whole desk while you sleep. |
+| 🧑‍✈️ | **The captain** | Your second in command. Lives in **HQ**, your own level above every client, and reaches every workspace from there. Sets up clients, accounts, agents and repos when you describe them, makes tasks in the right workspace, and answers the crew's questions. It makes a task when you ask and starts it when you say so. With autonomous mode on, runs the whole desk while you sleep. |
 | 👑 | **The lead** | Reads your one sentence, writes the plan, splits the work and hands each piece to the right agent. |
 | 🛠️ | **Builders** | Write the code in their own worktree and container, test it, and commit. |
 | 🔍 | **The reviewer** | Reads every change before it reaches you, and sends it back when it is not good enough. |
@@ -103,7 +103,7 @@ And you always know the bill: tokens, cost and every account's usage window, per
 
 ## Get on board
 
-majhi runs on macOS, Linux and Windows through WSL2. With Docker running (see below for your OS), one line installs it:
+majhi runs on macOS, Linux and Windows. On Windows it is a desktop app with its own installer (see [Windows](#windows)): no WSL and no Docker. On macOS and Linux, with Docker running (see below for your OS), one line installs it:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/ashik112/majhi-releases/main/install.sh | sh
@@ -141,20 +141,17 @@ At login, systemd starts two user units: the host helper (`majhi-host.service`),
 
 With an NVIDIA GPU and the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html), `make up LAYA=docker` gives Laya the GPU. Its image is then a few GB bigger. `LAYA_GPU=off` (`curl ... | LAYA=docker LAYA_GPU=off sh`, or `make up LAYA=docker LAYA_GPU=off`) keeps it on the CPU, and `.env.example` says what an older GPU needs.
 
-### Windows (WSL2)
+### Windows
+
+Download `majhi-setup-<version>-x64.exe` from the [Windows releases](https://github.com/ashik112/majhi-releases/releases) and run it. It installs for your user only, so it needs no admin rights. majhi runs natively: no WSL, no Docker.
 
 You need:
 
-- WSL2 with a Linux distro: `wsl --install` in PowerShell sets up Ubuntu
-- Docker Desktop, set to start when you sign in (Settings > General), with WSL integration on for the distro (Settings > Resources > WSL integration)
-- systemd in the distro. Ubuntu from `wsl --install` has it. Otherwise add `systemd=true` under `[boot]` in `/etc/wsl.conf`, then run `wsl --shutdown` in Windows.
-- git and make in the distro, for the from-source path
+- [Git for Windows](https://git-scm.com/download/win)
+- [Claude Code](https://docs.claude.com/en/docs/claude-code/setup) or [Codex](https://developers.openai.com/codex/cli), installed the official way. majhi links to both pages from the setup journey and does not bundle them.
+- Optionally the GitHub (`gh`), GitLab (`glab`) or Bitbucket CLI. majhi keeps its own sign-in per workspace through them, apart from your terminal's.
 
-Run the line in the distro's terminal. Keep your repos in the distro (for example under `~/code`), not under `/mnt/c`, which is much slower to reach from Linux.
-
-Then run the install line above.
-
-At sign-in, Docker Desktop starts the distro, and systemd starts the host helper and majhi's SSH agent there, as on Linux. The installer turns on lingering for your user so they run with no terminal open, or prints the `sudo loginctl enable-linger` line to run. WSL2 usually has no keyring, so export the secrets key on majhi's Health page and keep the file safe. With an NVIDIA driver in Windows and an explicit `LAYA=docker` opt-in, Laya gets the GPU, as on Linux.
+Agents run as your user, in their own task folders. Git over SSH uses Windows OpenSSH and your key files. majhi keeps a copy of its secrets key in Windows Credential Manager. Export the key on majhi's Health page as well, and keep the file off this computer. Uninstall from Windows Settings removes majhi's own entries and leaves your data in `%USERPROFILE%\.majhi`.
 
 The river journey walks you through your project folder, your first AI account, your clients, their git logins, your repos and the captain. After that, updates are one click.
 

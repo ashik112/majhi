@@ -140,6 +140,8 @@ export interface HandoffPorts {
   diff(id: string): Promise<DiffFacts>;
   /** Whether a worktree lacks the packages its project installs (no `node_modules`, no virtualenv). Absent: never. */
   needsInstall?(cwd: string): Promise<boolean>;
+  /** The install a repo with no install command needs, read from its lockfile (`defaultInstall`). */
+  defaultInstall?(worktree: string): Promise<string | undefined>;
   /**
    * The task's project environments (installed dependencies). The install step makes them current instead of
    * running a project's install command into a read-only folder. Absent: the install command runs.
@@ -900,7 +902,12 @@ export class HandoffService {
     for (const r of task.repos) {
       if (r.worktree === undefined) continue;
       if (kind === "install" && inEnvironment.has(r.project)) continue;
-      const spec = await this.specOf(task, r, kind);
+      let spec = await this.specOf(task, r, kind);
+      // No install command set: the lockfile says how to install, so lint and builds find their tools.
+      if ((spec === undefined || spec.command.trim() === "") && kind === "install") {
+        const inferred = await this.ports.defaultInstall?.(r.worktree).catch(() => undefined);
+        if (inferred !== undefined) spec = { command: inferred, env: {}, from: "from the repo's lockfile" };
+      }
       if (spec === undefined || spec.command.trim() === "") continue;
       let where: string;
       try {
