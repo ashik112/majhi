@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { type Command, dockerTty, localSpawner, orphanRuns, type RuntimeOptions } from "@majhi/acp";
 import {
   BUILT_IN_CONNECT_APPS,
@@ -240,6 +240,7 @@ import type { HostLink } from "../system/host/link.ts";
 import { busyReason } from "../system/machine/busy.ts";
 import { MemoryWatch, noteHotContainers } from "../system/machine/memwatch.ts";
 import { MachineSensor } from "../system/machine/sensor.ts";
+import { ClientProtection } from "../system/protection/service.ts";
 import { readUpdateStatus } from "../system/updates/service.ts";
 import { AccountCache } from "../team/accounts/cache.ts";
 import { AccountProbes } from "../team/accounts/health.ts";
@@ -444,6 +445,8 @@ export interface Services {
   store: Store;
   /** The daily snapshot of majhi.db, kept 7 days, and restore (PRV-31). */
   backup: BackupService;
+  /** On Windows: each client workspace's agents run as a Windows user of their own. */
+  protection: ClientProtection;
   uploads: UploadStore;
   projects: ProjectService;
   room: RoomService;
@@ -614,6 +617,13 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
   const terminals = new TerminalManager(options.terminalTimers);
   // The workspaces' browser containers (built below, once the runner's config exists).
   const browsersRef: { current: BrowserService | undefined } = { current: undefined };
+  // On Windows with sandboxed runs: client workspaces' agents run as Windows users of their own (client protection).
+  const protection = new ClientProtection({
+    helper: env.runner.protect?.helper,
+    pipe: env.runner.protect?.pipe,
+    applies: process.platform === "win32" && env.runner.mode === "sandbox",
+    port: () => Number(URL.parse(adminTokens.mcpUrl)?.port) || env.port,
+  });
   const runner = runnerSetup(
     env,
     options.runnerInspect,
@@ -643,6 +653,23 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
         const org = row.org ?? PRIVATE;
         return pcAccess(org, (await config.sections()).orgs[org]);
       },
+      // Windows: a run's workspace is its task's, or for a probe, a sign-in or a usage read, its account's.
+      workspace: async (req) => {
+        const sections = await config.sections();
+        let org: string | undefined;
+        if (req.task !== undefined) {
+          const row = store.tasks.get(req.task);
+          if (row === undefined) return undefined;
+          org = row.org ?? PRIVATE;
+        } else if (
+          req.account !== undefined &&
+          dirname(req.account.home) === join(env.majhiHome, "accounts")
+        ) {
+          org = sections.accounts[req.account.home.slice(join(env.majhiHome, "accounts").length + 1)]?.org;
+        }
+        return org === undefined ? undefined : { org, access: pcAccess(org, sections.orgs[org]) };
+      },
+      protection: { ready: (org) => protection.ready(org) },
     },
   );
   const sessionOptions = runner.sessionOptions;
@@ -4035,6 +4062,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     },
     store,
     backup,
+    protection,
     uploads,
     projects,
     room,
