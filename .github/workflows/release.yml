@@ -197,9 +197,12 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: windows-installer
+          # latest.yml and the blockmap are what the app's updater reads.
           path: |
             apps/desktop/release/majhi-setup-*-x64.exe
             apps/desktop/release/majhi-setup-*-x64.exe.sha256
+            apps/desktop/release/majhi-setup-*-x64.exe.blockmap
+            apps/desktop/release/latest.yml
           if-no-files-found: error
           retention-days: 3
   release:
@@ -290,7 +293,7 @@ jobs:
             gh release create "$VERSION" --target "$GITHUB_SHA" --title "majhi $VERSION (build)" --prerelease --latest=false \
               --notes "Build files for the public release. Download majhi from https://github.com/${{ github.repository_owner }}/majhi-releases/releases."
           fi
-          gh release upload "$VERSION" "$RUNNER_TEMP"/windows/majhi-setup-* --clobber
+          gh release upload "$VERSION" "$RUNNER_TEMP"/windows/majhi-setup-* "$RUNNER_TEMP/windows/latest.yml" --clobber
 
       - name: Publish to the public distribution repository
         env:

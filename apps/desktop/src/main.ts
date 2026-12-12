@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { app, BrowserWindow, dialog, Menu, nativeImage, session, shell, Tray } from "electron";
+import electronUpdater from "electron-updater";
 import {
   type Bundle,
   COMMON_PATHS,
@@ -26,6 +27,8 @@ import {
 } from "./rules.ts";
 
 const platform = platformRules(process.platform);
+// electron-updater is CommonJS: its default export holds the updater.
+const { autoUpdater } = electronUpdater;
 
 /** How long the server may take to start before the window says so. A first start migrates the database. */
 const START_TIMEOUT_MS = 120_000;
@@ -477,6 +480,145 @@ function stopChild(child: ChildProcess | undefined): Promise<void> {
 
 /** The argument a sign-in start passes, so majhi starts in the tray without a window. */
 const HIDDEN_ARG = "--hidden";
+
+// Updates -------------------------------------------------------------------------------------------------
+
+/** How often majhi looks for a new version, as the owner picked it in the tray. */
+const UPDATE_EVERY = {
+  "1h": { label: "Every hour", ms: 60 * 60_000 },
+  "6h": { label: "Every 6 hours", ms: 6 * 60 * 60_000 },
+  "24h": { label: "Every day", ms: 24 * 60 * 60_000 },
+  never: { label: "Never", ms: 0 },
+} as const;
+type UpdateEvery = keyof typeof UPDATE_EVERY;
+const DEFAULT_UPDATE_EVERY: UpdateEvery = "6h";
+const SETTINGS_FILE = join(homedir(), ".majhi", "desktop.json");
+
+let updateEvery: UpdateEvery = DEFAULT_UPDATE_EVERY;
+let updateTimer: NodeJS.Timeout | undefined;
+/** The version downloaded and waiting for a restart, once there is one. */
+let updateReady: string | undefined;
+let updateChecking = false;
+
+/** Only an installed app updates itself: not a run from source, and not on Linux (an AppImage is replaced by hand). */
+function updatesWork(): boolean {
+  return app.isPackaged && (process.platform === "win32" || process.platform === "darwin");
+}
+
+function readUpdateEvery(): UpdateEvery {
+  try {
+    const value = (JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) as { updateEvery?: unknown }).updateEvery;
+    return typeof value === "string" && value in UPDATE_EVERY ? (value as UpdateEvery) : DEFAULT_UPDATE_EVERY;
+  } catch {
+    return DEFAULT_UPDATE_EVERY;
+  }
+}
+
+function saveUpdateEvery(every: UpdateEvery): void {
+  let settings: Record<string, unknown> = {};
+  try {
+    settings = JSON.parse(readFileSync(SETTINGS_FILE, "utf8")) as Record<string, unknown>;
+  } catch {
+    // No file yet.
+  }
+  mkdirSync(dirname(SETTINGS_FILE), { recursive: true });
+  writeFileSync(SETTINGS_FILE, `${JSON.stringify({ ...settings, updateEvery: every }, null, 2)}\n`);
+}
+
+/** Looks for a new version now. A found one downloads in the background and installs on restart or quit. */
+async function checkForUpdate(byOwner: boolean): Promise<void> {
+  if (updateChecking || updateReady !== undefined) return;
+  updateChecking = true;
+  makeTrayMenu();
+  try {
+    const result = await autoUpdater.checkForUpdates();
+    if (byOwner && (result === null || !result.isUpdateAvailable)) {
+      tray?.displayBalloon({
+        iconType: "info",
+        title: "majhi is up to date",
+        content: `You have ${app.getVersion()}.`,
+      });
+    }
+  } catch (err) {
+    log(`update check failed: ${err instanceof Error ? err.message : String(err)}`);
+    if (byOwner) {
+      tray?.displayBalloon({
+        iconType: "warning",
+        title: "Could not check for updates",
+        content: "Try again later.",
+      });
+    }
+  } finally {
+    updateChecking = false;
+    makeTrayMenu();
+  }
+}
+
+/** Checks on the owner's schedule: once soon after the start, then every interval. "Never" stops it. */
+function scheduleUpdates(): void {
+  if (updateTimer !== undefined) clearInterval(updateTimer);
+  updateTimer = undefined;
+  const ms = UPDATE_EVERY[updateEvery].ms;
+  if (ms === 0) return;
+  setTimeout(() => void checkForUpdate(false), 30_000);
+  updateTimer = setInterval(() => void checkForUpdate(false), ms);
+}
+
+function setupUpdates(): void {
+  if (!updatesWork()) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  const say = (message: unknown) => log(`update: ${String(message)}`);
+  autoUpdater.logger = { info: say, warn: say, error: say, debug: () => undefined };
+  autoUpdater.on("update-downloaded", (info) => {
+    updateReady = info.version;
+    makeTrayMenu();
+    tray?.displayBalloon({
+      iconType: "info",
+      title: `majhi ${info.version} is ready`,
+      content: "Restart majhi from this icon to update, or it updates the next time majhi quits.",
+    });
+  });
+  updateEvery = readUpdateEvery();
+  scheduleUpdates();
+}
+
+function updateMenuItems(): Electron.MenuItemConstructorOptions[] {
+  const items: Electron.MenuItemConstructorOptions[] = [];
+  if (updateReady !== undefined) {
+    items.push({
+      label: `Restart to update to ${updateReady}`,
+      click: () => {
+        // The server stops first (before-quit), then the installer runs and opens majhi again.
+        stopping = true;
+        void stopServer().finally(() => autoUpdater.quitAndInstall(true, true));
+      },
+    });
+  }
+  items.push(
+    {
+      label: updateChecking ? "Checking for updates…" : "Check for updates now",
+      enabled: !updateChecking && updateReady === undefined,
+      click: () => void checkForUpdate(true),
+    },
+    {
+      label: "Check for updates",
+      submenu: (Object.keys(UPDATE_EVERY) as UpdateEvery[]).map((every) => ({
+        label: UPDATE_EVERY[every].label,
+        type: "radio" as const,
+        checked: updateEvery === every,
+        click: () => {
+          updateEvery = every;
+          saveUpdateEvery(every);
+          scheduleUpdates();
+          makeTrayMenu();
+        },
+      })),
+    },
+    { label: `Version ${app.getVersion()}`, enabled: false },
+  );
+  return items;
+}
 let tray: Tray | undefined;
 let toldInTray = false;
 
@@ -518,6 +660,7 @@ function makeTrayMenu(): void {
       click: (item) => setStartsAtSignIn(item.checked),
     });
   }
+  if (updatesWork()) items.push({ type: "separator" }, ...updateMenuItems());
   items.push({ type: "separator" }, { label: "Quit majhi", click: () => app.quit() });
   tray.setContextMenu(Menu.buildFromTemplate(items));
 }
@@ -548,6 +691,7 @@ if (!app.requestSingleInstanceLock()) {
     () => {
       limitPermissions();
       makeTray();
+      setupUpdates();
       // Started at sign-in: majhi runs in the tray, with no window, until it is opened.
       if (startedHidden()) {
         void startMajhi()

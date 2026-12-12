@@ -9,7 +9,7 @@
     "build": "esbuild src/main.ts --bundle --platform=node --format=cjs --target=node22 --external:electron --outfile=dist/main.cjs",
     "bundle": "node scripts/stage.mjs",
     "pack": "pnpm build && pnpm run bundle && electron-builder --dir",
-    "dist": "pnpm build && pnpm run bundle && electron-builder",
+    "dist": "pnpm build && pnpm run bundle && electron-builder --publish never",
     "test": "vitest run --root ../.. apps/desktop/",
     "typecheck": "tsc -p tsconfig.json"
   },
@@ -21,6 +21,7 @@
     "@electron/rebuild": "4.2.1",
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
+    "electron-updater": "6.8.11",
     "esbuild": "0.28.2"
   }
 }

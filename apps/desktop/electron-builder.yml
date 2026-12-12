@@ -18,6 +18,13 @@ extraResources:
   - from: build/icon.png
     to: icon.png
 npmRebuild: false
+# Where the app looks for updates (electron-updater reads latest.yml there). The build never publishes: the release
+# workflow uploads the installer, its blockmap and latest.yml to majhi-releases itself.
+publish:
+  provider: github
+  owner: ashik112
+  repo: majhi-releases
+  releaseType: release
 mac:
   target: dmg
   category: public.app-category.developer-tools

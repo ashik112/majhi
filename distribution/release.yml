@@ -55,12 +55,14 @@ jobs:
           set -eu
           file="majhi-setup-${VERSION#v}-x64.exe"
           mkdir -p windows
-          gh release download "$VERSION" --repo "$SOURCE_REPO" --dir windows --pattern "$file" --pattern "$file.sha256" --clobber
+          gh release download "$VERSION" --repo "$SOURCE_REPO" --dir windows --pattern "$file" --pattern "$file.sha256" \
+            --pattern "$file.blockmap" --pattern latest.yml --clobber
           # Only the expected filename is given to sha256sum, never one read from the checksum file.
           expected=$(awk 'NR == 1 {print $1}' "windows/$file.sha256")
           printf '%s\n' "$expected" | grep -qE '^[0-9a-f]{64}$'
           [ "$expected" = "$(sha256sum "windows/$file" | awk '{print $1}')" ]
-          gh release upload "$VERSION" "windows/$file" "windows/$file.sha256" --clobber
+          # The app's updater reads latest.yml (which names the installer and its sha512) and the blockmap.
+          gh release upload "$VERSION" "windows/$file" "windows/$file.sha256" "windows/$file.blockmap" windows/latest.yml --clobber
 
       - name: Mark current release latest
         run: |
