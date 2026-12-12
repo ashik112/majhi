@@ -7,6 +7,11 @@ import (
 	"syscall"
 )
 
+const defaultPath = "/usr/bin:/bin"
+
+// systemEnv is env as it is: a program gets exactly the environment its job built.
+func systemEnv(env map[string]string) map[string]string { return env }
+
 // configure gives the program a session of its own: no controlling terminal, and a process group
 // that can be ended as a whole.
 func configure(cmd *exec.Cmd) {

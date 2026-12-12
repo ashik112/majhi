@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"majhi/host/internal/paths"
 )
 
 // NoCode is the exit code of a program that could not start, ran too long, or was ended by a signal.
@@ -186,7 +188,7 @@ func Spawn(o SpawnOptions) *Proc {
 		return p
 	}
 	cmd := exec.Command(file, o.Args...)
-	cmd.Env = EnvList(o.Env)
+	cmd.Env = EnvList(systemEnv(o.Env))
 	cmd.Dir = o.Cwd
 	configure(cmd)
 	var readers sync.WaitGroup
@@ -312,20 +314,22 @@ func Resolve(file, pathEnv string) (string, bool) {
 	if file == "" {
 		return "", false
 	}
-	if strings.ContainsRune(file, os.PathSeparator) {
+	if strings.ContainsRune(file, os.PathSeparator) || strings.ContainsRune(file, '/') {
 		return file, true
 	}
 	if pathEnv == "" {
-		pathEnv = "/usr/bin:/bin"
+		pathEnv = defaultPath
 	}
-	for _, dir := range strings.Split(pathEnv, ":") {
+	for _, dir := range paths.SplitList(pathEnv) {
 		// An empty or relative entry means the current folder, which a program must never be found in.
 		if dir == "" || !filepath.IsAbs(dir) {
 			continue
 		}
-		candidate := dir + string(os.PathSeparator) + file
-		if info, err := os.Stat(candidate); err == nil && !info.IsDir() && info.Mode().Perm()&0o111 != 0 {
-			return candidate, true
+		for _, name := range paths.ExecutableNames(file) {
+			candidate := filepath.Join(dir, name)
+			if paths.IsExecutable(candidate) {
+				return candidate, true
+			}
 		}
 	}
 	return "", false
