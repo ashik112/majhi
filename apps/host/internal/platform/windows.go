@@ -160,7 +160,12 @@ func (p *windowsPlatform) Editor() EditorPlatform         { return windowsEditor
 func (p *windowsPlatform) Docker() DockerPlatform         { return windowsDocker{p} }
 func (p *windowsPlatform) SkippedAtHome() map[string]bool { return windowsSkippedAtHome }
 func (p *windowsPlatform) DesktopEnv() map[string]string  { return WindowsEnv(p.deps) }
+// OpenURL opens the page with ShellExecute, the way Windows apps do; explorer.exe is the fallback.
+// explorer.exe alone answered "opened" for long sign-in pages it never showed.
 func (p *windowsPlatform) OpenURL(url string) bool {
+	if page, ok := webURL(url); ok && shellOpen(page) {
+		return true
+	}
 	return p.runner().openURL([]string{"explorer.exe"}, url)
 }
 

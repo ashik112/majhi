@@ -112,11 +112,8 @@ export function ConnectFlowCard({
         <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-line bg-sunken p-3">
           <p className="text-sm text-fg-muted">
             {view.opened
-              ? "Opened in your browser. If it did not show, use this link."
-              : "majhi could not open your browser. Open this page yourself, sign in and approve."}
-          </p>
-          <p className="min-w-0 truncate font-mono text-xs text-fg-faint" title={view.url}>
-            {view.url}
+              ? "Sent to your browser. If no page came up, open it here."
+              : "majhi could not open your browser. Open the page here, sign in and approve."}
           </p>
           <div className="flex gap-2">
             <Button size="sm" asChild>

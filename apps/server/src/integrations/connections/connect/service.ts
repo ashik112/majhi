@@ -634,8 +634,8 @@ export class ConnectService {
     if (flow.pending !== undefined) this.byState.set(flow.pending.state, flow.id);
     flow.opened =
       page !== "" && this.deps.helperConnected() ? await this.deps.openUrl(page).catch(() => false) : false;
-    // The address is shown only when majhi could not open it, so a screenshot never holds a live link.
-    if (flow.opened) flow.url = undefined;
+    // The address stays for the page's Open button: "opened" is the helper's word, and on Windows it
+    // said so for pages that never showed. The screen does not print it, so a screenshot holds no live link.
     this.log(`connect: waiting for ${flow.service.id} in ${flow.org}`);
     this.deps.changed();
     return this.view(flow);
