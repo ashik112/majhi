@@ -1,9 +1,10 @@
 import type { DeployTier, ProjectView } from "@majhi/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, MessageSquare } from "lucide-react";
+import { ChevronRight, MessageSquare, X } from "lucide-react";
 import { useState } from "react";
 import { HostGlyph } from "@/components/host-glyph";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DetailSection } from "@/components/ui/list-detail";
 import { Segmented } from "@/components/ui/segmented";
 import { RowsSkeleton } from "@/components/ui/skeleton";
@@ -85,7 +86,9 @@ export function DeploySection({ project }: { project: ProjectView }) {
   const boss = useBoss();
   const found = useProjectCards().data?.get(project.id)?.deploy ?? [];
   const [open, setOpen] = useState<string>();
+  const [removing, setRemoving] = useState<string>();
   const setTier = useSetEnvironments();
+  const remove = useSetEnvironments();
   const toast = useToast();
 
   if (view.isPending) {
@@ -139,7 +142,7 @@ export function DeploySection({ project }: { project: ProjectView }) {
           const expanded = open === environment.env;
           return (
             <li key={environment.env} className="border-t border-line first:border-t-0">
-              <div className="grid min-h-11 grid-cols-[minmax(0,148px)_auto_minmax(0,1fr)_auto] items-center gap-3 py-1 text-sm">
+              <div className="grid min-h-11 grid-cols-[minmax(0,148px)_auto_minmax(0,1fr)_auto_auto] items-center gap-3 py-1 text-sm">
                 <span className="flex min-w-0 items-center gap-1">
                   <button
                     type="button"
@@ -205,6 +208,15 @@ export function DeploySection({ project }: { project: ProjectView }) {
                     </>
                   )}
                 </span>
+                <button
+                  type="button"
+                  aria-label={`Remove ${environment.env}`}
+                  title="Remove this environment: majhi stops deploying there"
+                  onClick={() => setRemoving(environment.env)}
+                  className="grid size-6 cursor-pointer place-items-center rounded-xs text-fg-faint hover:bg-raised hover:text-fg"
+                >
+                  <X aria-hidden="true" className="size-3.5" />
+                </button>
               </div>
               {expanded && (
                 <ul aria-label={`Deploys to ${environment.env}`} className="mb-2 ml-6 flex flex-col gap-1">
@@ -229,6 +241,30 @@ export function DeploySection({ project }: { project: ProjectView }) {
           );
         })}
       </ul>
+      {removing !== undefined && (
+        <ConfirmDialog
+          title={`Remove ${removing}?`}
+          body={`majhi stops deploying ${project.id} to ${removing}: no plan includes it, and it is not added again from the CI files. Its past deploys stay in the history. Ask the captain to set it up again if the server comes back.`}
+          confirmLabel="Remove"
+          busy={remove.isPending}
+          error={remove.error ? remove.error.message : undefined}
+          onConfirm={() =>
+            remove.mutate(
+              { project: project.id, environments: environments.filter((e) => e.env !== removing) },
+              {
+                onSuccess: () => {
+                  setRemoving(undefined);
+                  toast(`Removed ${removing}`);
+                },
+              },
+            )
+          }
+          onCancel={() => {
+            remove.reset();
+            setRemoving(undefined);
+          }}
+        />
+      )}
     </DetailSection>
   );
 }
