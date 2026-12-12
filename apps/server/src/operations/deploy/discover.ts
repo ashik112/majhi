@@ -547,6 +547,108 @@ function closeness(flow: Flow): number {
  * a target, the closest in name to deploy or release is the one; two equally close stay, both, and the environment
  * asks which one deploys it.
  */
+/** The `deployment:` names of a custom pipeline's steps, in order, wherever they sit (a step, a stage, a parallel group). */
+function deploymentsOf(value: unknown, out: string[] = []): string[] {
+  if (Array.isArray(value)) {
+    for (const item of value) deploymentsOf(item, out);
+    return out;
+  }
+  if (typeof value !== "object" || value === null) return out;
+  const record = rec(value);
+  const named = text(record.deployment);
+  if (named !== undefined && !out.includes(named)) out.push(named);
+  for (const [key, inner] of Object.entries(record)) if (key !== "deployment") deploymentsOf(inner, out);
+  return out;
+}
+
+interface BitbucketVariable {
+  name: string;
+  default?: string | undefined;
+  options: string[];
+}
+
+/** The variables a custom pipeline asks for when it is started: its first item, `- variables: [...]`. */
+function bitbucketVariables(steps: unknown): BitbucketVariable[] {
+  if (!Array.isArray(steps)) return [];
+  const list = steps.map(rec).find((item) => Array.isArray(item.variables))?.variables;
+  if (!Array.isArray(list)) return [];
+  return list.flatMap((raw) => {
+    const v = rec(raw);
+    const name = text(v.name);
+    if (name === undefined) return [];
+    const allowed = v["allowed-values"];
+    const options = Array.isArray(allowed) ? allowed.flatMap((o) => text(o) ?? []) : [];
+    return [{ name, default: text(v.default), options }];
+  });
+}
+
+/**
+ * Bitbucket Pipelines: a custom pipeline whose name says deploy (and not another job) deploys. One environment per
+ * option of a target variable it takes, else the `deployment:` its steps name (the last, when it goes through several),
+ * else its name. A variable with no default and no fixed value is asked once. No rollback runs: a deploy goes back by
+ * running the same pipeline again at the commit the environment ran before.
+ */
+function bitbucketEnvironments(input: DiscoverInput, notes: string[]): DeployEnvironment[] {
+  const file = input.files.bitbucket;
+  if (file === undefined) return [];
+  const custom = rec(rec(rec(file.located.data).pipelines).custom);
+  const out: DeployEnvironment[] = [];
+  for (const [pipeline, steps] of Object.entries(custom)) {
+    if (includesWord(pipeline, ROLLBACK_WORDS) || startsWithWord(pipeline, OTHER_JOB_WORDS)) continue;
+    if (!startsWithWord(pipeline, DEPLOY_WORDS)) continue;
+    const variables = bitbucketVariables(steps);
+    const target = variables.find((v) => TARGET_NAMES.includes(v.name.toLowerCase()) && v.options.length > 0);
+    const deployments = deploymentsOf(steps);
+    if (deployments.length > 1) {
+      notes.push(
+        `${file.path}: ${pipeline} goes through ${deployments.join(", ")}: read as ${deployments.at(-1)}`,
+      );
+    }
+    const fromName = wordsIn(pipeline)
+      .filter((w) => !DEPLOY_WORDS.includes(w) && w !== "to")
+      .join("-");
+    const targets: { env: string; fixed: Record<string, string> }[] =
+      target !== undefined
+        ? target.options.map((option) => ({ env: envNameOf(option), fixed: { [target.name]: option } }))
+        : [{ env: envNameOf(deployments.at(-1) ?? (fromName === "" ? "production" : fromName)), fixed: {} }];
+    for (const { env, fixed } of targets) {
+      if (env === "") {
+        notes.push(`${file.path}: ${pipeline} names no environment majhi can use`);
+        continue;
+      }
+      if (out.some((e) => e.env === env)) {
+        notes.push(`${file.path}: ${pipeline} also deploys ${env}: the first pipeline that does is used`);
+        continue;
+      }
+      const asks: RecipeAsk[] = variables
+        .filter((v) => v.default === undefined && fixed[v.name] === undefined)
+        .map((v) => ({
+          key: `input:${v.name}`,
+          question: `What should ${v.name} be when ${pipeline} deploys ${env}?`,
+          options: v.options.slice(0, 8),
+        }));
+      const step: DeployRunStep = {
+        kind: "bitbucket-pipeline",
+        remote: input.remote,
+        pipeline,
+        ref: "base",
+        ...(Object.keys(fixed).length === 0 ? {} : { variables: fixed }),
+      };
+      out.push({
+        env,
+        tier: tierOf(env),
+        recipe: {
+          from: { file: file.path },
+          deploy: [step] as DeployRecipe["deploy"],
+          asks,
+          answers: {},
+        } as DeployRecipe,
+      });
+    }
+  }
+  return out;
+}
+
 function githubEnvironments(input: DiscoverInput, notes: string[]): DeployEnvironment[] {
   const flows = input.files.workflows.map(flowOf);
   const releases = flows.filter((f) => f.kind === "release" && f.dispatch);
@@ -1319,6 +1421,7 @@ export async function discoverEnvironments(input: DiscoverInput): Promise<Discov
   const found: DeployEnvironment[] = [];
   if (input.provider === "github") found.push(...githubEnvironments(input, notes));
   else if (input.provider === "gitlab") found.push(...(await gitlabEnvironments(input, notes)));
+  else if (input.provider === "bitbucket") found.push(...bitbucketEnvironments(input, notes));
   const seen = new Set<string>();
   const environments = found.filter((e) => {
     const key = `${e.env}\0${e.recipe?.from.file ?? ""}`;

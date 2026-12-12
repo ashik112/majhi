@@ -577,14 +577,22 @@ export class CaseDeployer {
           key === "registry",
       ),
     );
+    const answered = Object.entries(filled).flatMap(([key, value]) =>
+      key.startsWith("input:") && key !== "input:build-version"
+        ? [[key.slice("input:".length), value] as const]
+        : [],
+    );
     const filledInputs = runs.map((step) => {
-      if (step.kind !== "github-workflow") return step;
-      const inputs = { ...step.inputs };
-      for (const [key, value] of Object.entries(filled)) {
-        if (key.startsWith("input:") && key !== "input:build-version")
-          inputs[key.slice("input:".length)] = value;
+      if (step.kind === "github-workflow") {
+        const inputs = { ...step.inputs, ...Object.fromEntries(answered) };
+        return Object.keys(inputs).length === 0 ? step : { ...step, inputs };
       }
-      return Object.keys(inputs).length === 0 ? step : { ...step, inputs };
+      // A Bitbucket custom pipeline takes its values as variables.
+      if (step.kind === "bitbucket-pipeline") {
+        const variables = { ...step.variables, ...Object.fromEntries(answered) };
+        return Object.keys(variables).length === 0 ? step : { ...step, variables };
+      }
+      return step;
     });
     const bound = bindRuns(filledInputs, {
       components,

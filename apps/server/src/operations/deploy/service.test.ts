@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { C1, environment, GH, push, type Rig, rig } from "./testing/rig.ts";
+import { commandAt } from "./ssh.ts";
+import { C1, C2, environment, GH, push, type Rig, rig } from "./testing/rig.ts";
 
 describe("deploy", () => {
   let r: Rig;
@@ -61,6 +62,33 @@ describe("deploy", () => {
         ["production", "Deploy of storefront to production failed at 1111111"],
       ]);
       expect(r.tell).toHaveLength(1);
+    });
+  });
+
+  describe("a server command the owner wrote", () => {
+    const runs = [{ kind: "ssh" as const, connection: "acme-host", command: "./deploy.sh {commit}" }];
+
+    it("runs it with the commit, and goes back by running it again with the earlier one", async () => {
+      r = await rig([environment("production", { check: "https://shop.acme.example/health" })]);
+      push(r, C1);
+      await r.service.deploy({ project: "storefront", env: "production", runs }, "owner");
+      await r.service.idle();
+      push(r, C2);
+      r.health.status = 503;
+      await r.service.deploy({ project: "storefront", env: "production", runs }, "owner");
+      await r.service.idle();
+      expect(r.remote.map((x) => [x.alias, x.command])).toEqual([
+        ["deploy@203.0.113.7", `./deploy.sh ${C1}`],
+        ["deploy@203.0.113.7", `./deploy.sh ${C2}`],
+        ["deploy@203.0.113.7", `./deploy.sh ${C1}`],
+      ]);
+    });
+
+    it("puts nothing but a hex commit in a command", () => {
+      expect(commandAt("./deploy.sh", "not a commit; rm -rf /")).toBe("./deploy.sh");
+      expect(commandAt("./deploy.sh {commit}", C1)).toBe(`./deploy.sh ${C1}`);
+      expect(() => commandAt("./deploy.sh {commit}", "abc1234; rm -rf /")).toThrow(/not a commit/);
+      expect(() => commandAt("./deploy.sh {commit}", "$(id)")).toThrow(/not a commit/);
     });
   });
 });

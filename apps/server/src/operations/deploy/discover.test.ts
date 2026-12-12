@@ -504,6 +504,64 @@ describe("finding how a project deploys from its CI files", () => {
     expect(reads).toBeGreaterThan(before);
   });
 
+  it("reads Bitbucket custom pipelines that deploy: one environment per target, asks what has no default", async () => {
+    const found = await discover(
+      { provider: "bitbucket" },
+      {
+        "bitbucket-pipelines.yml": [
+          "pipelines:",
+          "  custom:",
+          "    deploy-client:",
+          "      - variables:",
+          "          - name: TARGET",
+          "            allowed-values: [globex, initech]",
+          "          - name: REGION",
+          "          - name: TIER",
+          "            default: web",
+          "      - step:",
+          "          script: [./deploy.sh]",
+          "    deploy-to-staging:",
+          "      - step:",
+          "          deployment: test",
+          "          script: [./deploy.sh]",
+          "      - step:",
+          "          deployment: staging",
+          "          script: [./deploy.sh]",
+          "    backup-db:",
+          "      - step:",
+          "          script: [./backup.sh]",
+          "    rollback:",
+          "      - step:",
+          "          script: [./back.sh]",
+          "",
+        ].join("\n"),
+      },
+    );
+    expect(found.environments.map((e) => [e.env, e.tier])).toEqual([
+      ["globex", "production"],
+      ["initech", "production"],
+      ["staging", "staging"],
+    ]);
+    const globex = found.environments[0]?.recipe;
+    expect(globex?.deploy).toEqual([
+      {
+        kind: "bitbucket-pipeline",
+        remote: "origin",
+        pipeline: "deploy-client",
+        ref: "base",
+        variables: { TARGET: "globex" },
+      },
+    ]);
+    // REGION has no default, so it is asked once; TIER has one, so Bitbucket fills it.
+    expect(globex?.asks.map((a) => a.key)).toEqual(["input:REGION"]);
+    // It goes back by running the earlier deploy again, so it has no rollback runs of its own.
+    expect(globex?.rollback).toBeUndefined();
+    // The same files on another host deploy nothing.
+    expect(
+      (await discover({ provider: "github" }, { "bitbucket-pipelines.yml": "pipelines: {}\n" })).environments,
+    ).toEqual([]);
+  });
+
   it("picks the next version in the shape of the target's own tag", () => {
     // A prefixed tag keeps its prefix, and the plain tags of the same registry do not count for it.
     expect(nextPatch(["globex-1.2.3", "9.9.9", "globex-1.1.8"], "globex-1.2.0")).toEqual({

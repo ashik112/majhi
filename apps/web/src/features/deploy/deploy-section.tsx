@@ -1,6 +1,6 @@
-import type { DeployTier, ProjectView } from "@majhi/shared";
+import type { DeployEnvironment, DeployTier, ProjectView } from "@majhi/shared";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronRight, MessageSquare, X } from "lucide-react";
+import { ChevronRight, MessageSquare, Terminal, X } from "lucide-react";
 import { useState } from "react";
 import { HostGlyph } from "@/components/host-glyph";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import { useDeployView, useRestoreEnvironment, useSetEnvironments } from "@/lib/deploy-queries";
 import { useWiki, useWikiUpdate } from "@/lib/wiki-queries";
 import { DEPLOY_PAGE_ID, lastReached, reachedLook, runHost, runsLine } from "./deploy-model";
+import { SshDeployDialog, sshRunOf } from "./ssh-deploy-dialog";
 import { TaskLink } from "./task-link";
 
 const TIERS: readonly { value: DeployTier; label: string }[] = [
@@ -92,10 +93,21 @@ export function DeploySection({ project }: { project: ProjectView }) {
   const found = useProjectCards().data?.get(project.id)?.deploy ?? [];
   const [open, setOpen] = useState<string>();
   const [removing, setRemoving] = useState<string>();
+  /** The environment whose server command is edited; null: a new one. */
+  const [commanding, setCommanding] = useState<string | null>();
   const setTier = useSetEnvironments();
   const remove = useSetEnvironments();
   const restore = useRestoreEnvironment();
   const toast = useToast();
+  const commandDialog = (environments: readonly DeployEnvironment[]) =>
+    commanding === undefined ? null : (
+      <SshDeployDialog
+        project={project}
+        environments={environments}
+        env={commanding === null ? undefined : environments.find((e) => e.env === commanding)}
+        onClose={() => setCommanding(undefined)}
+      />
+    );
   const removedLine = (names: readonly string[]) =>
     names.length === 0 ? null : (
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-faint">
@@ -164,8 +176,13 @@ export function DeploySection({ project }: { project: ProjectView }) {
             <MessageSquare aria-hidden="true" />
             Set up deploys
           </Button>
+          <Button size="sm" variant="ghost" onClick={() => setCommanding(null)}>
+            <Terminal aria-hidden="true" />
+            Server command
+          </Button>
         </div>
         {removedLine(removed)}
+        {commandDialog(environments)}
       </DetailSection>
     );
   }
@@ -185,6 +202,15 @@ export function DeploySection({ project }: { project: ProjectView }) {
             <MessageSquare aria-hidden="true" />
             Add environment
           </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            title="Add an environment that deploys by a command on one of the workspace's SSH servers"
+            onClick={() => setCommanding(null)}
+          >
+            <Terminal aria-hidden="true" />
+            Server command
+          </Button>
           <DeployPageButton project={project} />
         </span>
       }
@@ -200,7 +226,7 @@ export function DeploySection({ project }: { project: ProjectView }) {
           const expanded = open === environment.env;
           return (
             <li key={environment.env} className="border-t border-line first:border-t-0">
-              <div className="grid min-h-11 grid-cols-[minmax(0,148px)_auto_minmax(0,1fr)_auto_auto] items-center gap-3 py-1 text-sm">
+              <div className="grid min-h-11 grid-cols-[minmax(0,148px)_auto_minmax(0,1fr)_auto_auto_auto] items-center gap-3 py-1 text-sm">
                 <span className="flex min-w-0 items-center gap-1">
                   <button
                     type="button"
@@ -266,6 +292,23 @@ export function DeploySection({ project }: { project: ProjectView }) {
                     </>
                   )}
                 </span>
+                {environment.recipe === undefined || sshRunOf(environment) !== undefined ? (
+                  <button
+                    type="button"
+                    aria-label={`Server command of ${environment.env}`}
+                    title={
+                      sshRunOf(environment) === undefined
+                        ? "Deploy this environment by a command on a server"
+                        : "Change the server command this environment deploys with"
+                    }
+                    onClick={() => setCommanding(environment.env)}
+                    className="grid size-6 cursor-pointer place-items-center rounded-xs text-fg-faint hover:bg-raised hover:text-fg"
+                  >
+                    <Terminal aria-hidden="true" className="size-3.5" />
+                  </button>
+                ) : (
+                  <span />
+                )}
                 <button
                   type="button"
                   aria-label={`Remove ${environment.env}`}
@@ -300,6 +343,7 @@ export function DeploySection({ project }: { project: ProjectView }) {
         })}
       </ul>
       {removedLine(removed)}
+      {commandDialog(environments)}
       {removing !== undefined && (
         <ConfirmDialog
           title={`Remove ${removing}?`}

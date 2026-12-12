@@ -39,13 +39,28 @@ export async function runCommand(
   };
 }
 
+/**
+ * The owner's command with `{commit}` replaced by the commit being deployed, the one thing majhi puts in it. A commit is
+ * hex only, so nothing else can reach the command; anything else is refused.
+ */
+export function commandAt(command: string, commit: string): string {
+  if (!command.includes("{commit}")) return command;
+  if (!/^[0-9a-f]{7,64}$/.test(commit))
+    throw new DeployProblem(`${commit} is not a commit majhi can put in a command.`);
+  return command.split("{commit}").join(commit);
+}
+
 export function createSshProvider(deps: ProviderDeps): DeployProvider {
+  const run = (ctx: DeployContext, step: Parameters<DeployProvider["start"]>[1]) => {
+    if (step.kind !== "ssh") throw new DeployProblem("This run is not an ssh command.");
+    return runCommand(ctx, deps, step.connection, commandAt(step.command, ctx.commit));
+  };
   return {
     preflight: async () => undefined,
-    start(ctx, step) {
-      if (step.kind !== "ssh") throw new DeployProblem("This run is not an ssh command.");
-      return runCommand(ctx, deps, step.connection, step.command);
-    },
+    start: run,
+    // Going back runs the same command at the commit the environment ran before: a command that deploys `{commit}`
+    // puts that one back.
+    redeploy: run,
     async poll(_ctx, _step, handle) {
       // The command ended before `start` returned; asking again gives the same answer.
       return handle.outcome ?? { state: "failed", detail: "majhi restarted while the command ran" };
