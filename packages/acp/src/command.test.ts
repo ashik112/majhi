@@ -1,5 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
-import { hostShell, resolveCommand, shellCommand, shimTarget, spawnEnv } from "./command.ts";
+import { CONTAINER_PATHS, hostShell, resolveCommand, shellCommand, shimTarget, spawnEnv } from "./command.ts";
 
 const NPM_SHIM = `@ECHO off
 GOTO start
@@ -99,9 +100,29 @@ describe("the host shell on Windows", () => {
     });
     expect(shellCommand("/bin/sh", ["-c", "echo hi"], "win32", source, (p) => files.has(p))).toEqual({
       command: "D:\\Program Files\\Git\\bin\\bash.exe",
-      args: ["-c", "echo hi"],
+      args: ["-c", `${CONTAINER_PATHS}\necho hi`],
     });
   });
+
+  it.runIf(process.platform === "win32")(
+    "hands a container tool its paths untouched, and rewrites the rest",
+    () => {
+      const shell = hostShell();
+      if (!shell.posix) return;
+      // cmd stands in for a Windows program: it prints its arguments as it got them.
+      const run = (script: string) => {
+        const { command, args } = shellCommand("/bin/sh", ["-c", script]);
+        return execFileSync(command, args, { encoding: "utf8" }).trim();
+      };
+      // Without the setting Git Bash rewrites a mount; with it, the mount goes through as written.
+      expect(run('cmd //c echo "/d/acme:/src"')).not.toContain("/src");
+      expect(run('MSYS_NO_PATHCONV=1 cmd /c echo "/d/acme:/src"')).toContain("/d/acme:/src");
+      // Every container tool, even in a script the command starts, runs with the setting.
+      for (const tool of ["docker", "docker-compose", "podman", "nerdctl", "kubectl"]) {
+        expect(run(`bash -c 'type ${tool}'`)).toContain(`MSYS_NO_PATHCONV=1 command ${tool}`);
+      }
+    },
+  );
 
   it("is PowerShell without git", () => {
     expect(shellCommand("/bin/sh", ["-c", "echo hi"], "win32", source, () => false)).toEqual({

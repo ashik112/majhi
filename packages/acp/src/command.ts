@@ -135,9 +135,22 @@ export function shellCommand(
   }
   const shell = hostShell(platform, source, exists);
   return shell.posix
-    ? { command: shell.command, args: [...args] }
+    ? { command: shell.command, args: ["-c", `${CONTAINER_PATHS}\n${args[1] ?? ""}`, ...args.slice(2)] }
     : { command: shell.command, args: ["-NoProfile", "-NonInteractive", "-Command", args[1] ?? ""] };
 }
+
+/** Command-line tools whose path arguments are paths inside a container or a pod, never on this machine. */
+const CONTAINER_TOOLS = ["docker", "docker-compose", "podman", "nerdctl", "kubectl"] as const;
+
+/**
+ * Git Bash rewrites any argument that looks like a POSIX path before a Windows program gets it:
+ * `-v "$(pwd)/app:/src"` reaches docker as `D:\x\app;C:\Program Files\Git\src` and `-w /app` as
+ * `C:/Program Files/Git/app`. A container tool's paths are the container's, and docker on Windows reads
+ * `/d/x` host paths itself, so its arguments go through untouched. Every other program keeps the rewrite.
+ */
+export const CONTAINER_PATHS: string = CONTAINER_TOOLS.map(
+  (tool) => `${tool}() { MSYS_NO_PATHCONV=1 command ${tool} "$@"; }; export -f ${tool} 2>/dev/null;`,
+).join(" ");
 
 /** The value of `name` in a Windows environment, where names are not case-sensitive. */
 function envValue(env: Readonly<Record<string, string | undefined>>, name: string): string | undefined {
