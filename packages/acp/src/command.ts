@@ -139,8 +139,21 @@ export function shellCommand(
     : { command: shell.command, args: ["-NoProfile", "-NonInteractive", "-Command", args[1] ?? ""] };
 }
 
-/** Command-line tools whose path arguments are paths inside a container or a pod, never on this machine. */
-const CONTAINER_TOOLS = ["docker", "docker-compose", "podman", "nerdctl", "kubectl"] as const;
+/**
+ * Command-line tools whose path arguments may be paths on another machine (a container, a pod, a remote
+ * host), never to be rewritten as paths on this one. Git Bash's own ssh, scp and sftp are left alone by
+ * Git Bash already; Windows' OpenSSH, when it comes first on PATH, is not.
+ */
+const CONTAINER_TOOLS = [
+  "docker",
+  "docker-compose",
+  "podman",
+  "nerdctl",
+  "kubectl",
+  "ssh",
+  "scp",
+  "sftp",
+] as const;
 
 /**
  * Git Bash rewrites any argument that looks like a POSIX path before a Windows program gets it:

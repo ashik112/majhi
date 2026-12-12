@@ -10,6 +10,7 @@ import {
   commands,
   type DiagramSpec,
   DiagramSpecSchema,
+  IncidentCauseInputSchema,
   isAutonomyChat,
   TaskDockerRequestSchema,
   TaskLineSchema,
@@ -298,6 +299,14 @@ const STATUS_TOOL: Tool = {
     next: TaskLineSchema.optional(),
     doneWhen: TaskLineSchema.optional(),
   }),
+};
+
+/** `incident_cause`: the cause of the incident this agent works, on its own task. Offered on incident tasks only. */
+const INCIDENT_CAUSE_TOOL: Tool = {
+  name: "incident_cause",
+  description:
+    "Record the cause of the incident you work on, once it is known. text: the cause for the team and the report. client: the same cause in words a client may read, with no hosts, no other client and no secret. Clients are told the cause is being confirmed until it is recorded.",
+  input: IncidentCauseInputSchema.omit({ task: true }),
 };
 
 const READ_ROOM_TOOL: Tool = {
@@ -649,10 +658,14 @@ function tasksServer(caller: ToolCaller, deps: RoomMcpDeps): Server {
   // owner, create turns the chat into the task the owner asked for.
   const inChat = () => deps.tasks.get(caller.task).kind === "chat";
   // Any agent of a task gets this server for its status lines; the task tools only as fullTaskTools says.
+  const incident = () => deps.tasks.get(caller.task).typing?.type === "incident";
   const full = async () => {
     if (await isCaptain()) return true;
     const fm = await frontmatter(deps.agents, caller.agent);
-    return fm !== undefined && fullTaskTools(fm, { opsTask: deps.tasks.get(caller.task).kind === "ops" });
+    return (
+      fm !== undefined &&
+      fullTaskTools(fm, { opsTask: deps.tasks.get(caller.task).kind === "ops", incident: incident() })
+    );
   };
   server.setRequestHandler(ListToolsRequestSchema, async () => {
     const captain = await isCaptain();
@@ -669,7 +682,7 @@ function tasksServer(caller: ToolCaller, deps: RoomMcpDeps): Server {
           ),
           true,
         ),
-        ...listed([READ_ROOM_TOOL, STATUS_TOOL], false),
+        ...listed([READ_ROOM_TOOL, STATUS_TOOL, ...(incident() ? [INCIDENT_CAUSE_TOOL] : [])], false),
       ],
     };
   });
@@ -686,6 +699,17 @@ function tasksServer(caller: ToolCaller, deps: RoomMcpDeps): Server {
       } catch (err) {
         return fail(errorMessage(err));
       }
+    }
+    if (request.params.name === INCIDENT_CAUSE_TOOL.name && incident()) {
+      const parsed = INCIDENT_CAUSE_TOOL.input.safeParse(request.params.arguments ?? {});
+      if (!parsed.success) return fail(`Invalid arguments:\n${formatIssues(parsed.error).join("\n")}`);
+      const done = await deps.admin.runAllowed(
+        caller,
+        "incident.cause",
+        { task: caller.task, ...parsed.data },
+        { reason: "Record the incident's cause" },
+      );
+      return done.isError ? fail(done.text) : ok("Recorded.");
     }
     const tool = TASK_TOOLS.find((t) => t.name === request.params.name);
     if (tool === undefined || !(await full())) return fail(`There is no tool ${request.params.name}.`);

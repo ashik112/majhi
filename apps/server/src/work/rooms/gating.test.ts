@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TASKS_SERVER_NAME } from "./access.ts";
+import { ROOM_SERVER_NAME, TASKS_SERVER_NAME } from "./access.ts";
 import { fullTaskTools, gateTools } from "./gating.ts";
 
 describe("who gets majhi-tasks", () => {
@@ -30,6 +30,13 @@ describe("who gets majhi-tasks", () => {
     expect(gateTools(builder, { ...ctx, chat: true })).not.toContain(TASKS_SERVER_NAME);
     expect(gateTools(lead, { ...ctx, chat: true })).toContain(TASKS_SERVER_NAME);
     expect(gateTools({ ...lead, id: "captain" }, ctx)).not.toContain(TASKS_SERVER_NAME);
+  });
+
+  it("gives every agent of an incident the tools its TASK.md names: ask, add_repo and the cause", () => {
+    const tools = gateTools(builder, { ...ctx, incident: true });
+    expect(tools).toContain(TASKS_SERVER_NAME);
+    expect(tools).toContain(ROOM_SERVER_NAME);
+    expect(fullTaskTools(builder, { incident: true })).toBe(true);
   });
 
   it("lets an agent turn it off", () => {

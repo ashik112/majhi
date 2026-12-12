@@ -244,6 +244,7 @@ export async function launch(
     soloLead: task.mode === "lead" && task.kind !== "chat" && task.team[0] === run.agent && !isBossChat(task),
     chat: task.kind === "chat",
     opsTask: task.kind === "ops",
+    incident: task.typing?.type === "incident",
     containersOn: deps.rooms?.canRunContainers ?? false,
     serena: deps.serena !== undefined,
     hasWorktrees: worktrees.length > 0,
@@ -331,6 +332,7 @@ export async function launch(
         ? {}
         : {
             env: {
+              ...tools?.settings,
               ...packages?.env,
               ...held?.env,
               ...tools?.env,
@@ -602,6 +604,7 @@ export async function processLaunch(
   return {
     folder: task.folder,
     env: withToolsPath({
+      ...tools?.settings,
       ...packages?.env,
       ...held?.env,
       ...tools?.env,

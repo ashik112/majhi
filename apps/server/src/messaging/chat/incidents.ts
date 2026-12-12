@@ -554,7 +554,7 @@ export class ClientIncidents {
     if (this.deps.room.get(task.id, id) !== undefined) return false;
     await this.deps.askLead(
       task.id,
-      "The fix for this incident is live, and no cause is recorded yet. Record it now with majhi_incident_cause: `text` for the team and, in `client`, the same cause in words a client may read (no hosts, no other client, no secret).",
+      "The fix for this incident is live, and no cause is recorded yet. Record it now with the majhi-tasks incident_cause tool: `text` for the team and, in `client`, the same cause in words a client may read (no hosts, no other client, no secret).",
     );
     this.deps.room.post(task.id as TaskId, id, {
       type: "system",

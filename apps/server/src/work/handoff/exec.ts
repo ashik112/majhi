@@ -24,7 +24,12 @@ export interface ExecDeps {
   packages?: PackageStoreFor | undefined;
   /** The workspace's tools folder, which agents install command-line tools into: the check finds them on PATH as a run does. */
   tools?:
-    | ((task: Task) => Promise<{ mounts: RunMount[]; env: Record<string, string> } | undefined>)
+    | ((
+        task: Task,
+      ) => Promise<
+        | { mounts: RunMount[]; env: Record<string, string>; settings?: Record<string, string> }
+        | undefined
+      >)
     | undefined;
   /**
    * What the check's `docker` needs to reach this task's containers through majhi: the shim's two
@@ -99,6 +104,7 @@ export function execInTask(deps: ExecDeps) {
         command: { command: "/bin/sh", args: ["-c", command] },
         env: await withExcludes(
           withToolsPath({
+            ...tools?.settings,
             ...store?.env,
             ...tools?.env,
             ...project?.env,

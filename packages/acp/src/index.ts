@@ -151,6 +151,7 @@ export {
   hostShell,
   type ResolvedCommand,
   resolveCommand,
+  CONTAINER_PATHS,
   shellCommand,
   spawnEnv,
 } from "./command.ts";

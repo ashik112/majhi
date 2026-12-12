@@ -49,6 +49,11 @@ export interface GateContext {
   hasWorktrees: boolean;
   /** The task is an `ops` task: its agents can make fix tasks (5.15) without being leads. */
   opsTask?: boolean;
+  /**
+   * The task is an incident: its TASK.md tells every agent on it to ask the owner, name a repo and record
+   * the cause, so each gets the room and every task tool, as an ops task's agents do.
+   */
+  incident?: boolean;
   /** The run holds a connection (5.14). */
   holdsConnections?: boolean;
   /** The run has skills the CLI cannot list itself: it looks them up with majhi-skills. */
@@ -91,10 +96,10 @@ export function turnedOff(tools: readonly string[]): Set<string> {
  */
 export function fullTaskTools(
   agent: Pick<GateAgent, "role" | "scope" | "tools">,
-  ctx: Pick<GateContext, "opsTask">,
+  ctx: Pick<GateContext, "opsTask" | "incident">,
 ): boolean {
   const lead = agent.role === "Lead" || agent.scope === "root";
-  return lead || ctx.opsTask === true || agent.tools.includes(TASKS_SERVER_NAME);
+  return lead || ctx.opsTask === true || ctx.incident === true || agent.tools.includes(TASKS_SERVER_NAME);
 }
 
 export function gateTools(agent: GateAgent, ctx: GateContext): GatedTool[] {
@@ -103,7 +108,8 @@ export function gateTools(agent: GateAgent, ctx: GateContext): GatedTool[] {
   const defaults: Record<GatedTool, boolean> = {
     [ADMIN_TOOL_ID]: getsAdminTools(agent, ctx.boss),
     [DECIDE_SERVER_NAME]: listed(DECIDE_SERVER_NAME),
-    [ROOM_SERVER_NAME]: ctx.teamSize > 1 || ctx.soloLead || ctx.chat === true || listed(ROOM_SERVER_NAME),
+    [ROOM_SERVER_NAME]:
+      ctx.teamSize > 1 || ctx.soloLead || ctx.chat === true || ctx.incident === true || listed(ROOM_SERVER_NAME),
     // Every agent of a task, for the status tool its TASK.md asks for; the rest only as `fullTaskTools` says.
     [TASKS_SERVER_NAME]: agent.id !== ctx.boss && (ctx.chat !== true || fullTaskTools(agent, ctx)),
     [PROCESSES_SERVER_NAME]: true,
