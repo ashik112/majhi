@@ -101,12 +101,26 @@ export function ProtectionState() {
   if (status === undefined || !status.supported) return null;
   if (status.on) {
     return (
-      <p className="text-sm text-fg-faint">
-        Client protection is on: this workspace's agents run as their own Windows user.
-      </p>
+      <div className="flex flex-col gap-1">
+        <p className="text-sm text-fg-faint">
+          Client protection is on: this workspace's agents run as their own Windows user.
+        </p>
+        {status.unlocked.length > 0 && (
+          <div role="status" className="text-sm text-red text-pretty">
+            <p>majhi could not lock these folders, so other workspaces' agents may still read them:</p>
+            <ul className="list-disc pl-5">
+              {status.unlocked.map((u) => (
+                <li key={u.path}>
+                  {u.path}: {u.reason}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     );
   }
-  const outcome = outcomeLine(turnOn.data, turnOn.error);
+  const outcome = status.problem ?? outcomeLine(turnOn.data, turnOn.error);
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2">
       <p className="text-base text-fg-soft">Client protection is off</p>

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { type ProtectionStatus, type ProtectionTurnOn, ProtectionTurnOnSchema } from "@majhi/shared";
 import { z } from "zod";
 import { UserError } from "../../platform/errors.ts";
+import { type ProtectionRoot, rootArgs } from "./roots.ts";
 
 /**
  * Client protection on Windows (docs/DECISIONS.md, 2026-12-12): each client workspace's agents run as a hidden
@@ -19,6 +20,11 @@ const HelperStatusSchema = z.object({
   dry: z.boolean().optional(),
   sshAgent: z.enum(["running", "stopped", "absent"]).optional(),
   sshKeyLocked: z.boolean().optional(),
+  unlocked: z
+    .array(z.object({ path: z.string(), reason: z.string() }))
+    .nullable()
+    .optional(),
+  network: z.string().optional(),
 });
 
 export type HelperRun = (args: string[], timeoutMs: number) => Promise<{ code: number; stdout: string }>;
@@ -32,6 +38,8 @@ export interface ClientProtectionDeps {
   applies: boolean;
   /** majhi's port, the one local port client runs reach. */
   port: () => number | undefined;
+  /** majhi's roots and tasks folder, locked while protection is on (roots.ts). */
+  roots?: () => Promise<ProtectionRoot[]>;
   /** Runs the helper. Tests pass a fake. */
   run?: HelperRun;
 }
@@ -81,6 +89,8 @@ export class ClientProtection {
   private turningOn: Promise<ProtectionTurnOn> | undefined;
   /** Client workspaces added, or whose runs were held back, while protection was off. */
   private readonly waiting = new Set<string>();
+  /** The roots last locked, as the helper's arguments: locked again when they change. */
+  private lockedRoots: string | undefined;
 
   constructor(private readonly deps: ClientProtectionDeps) {
     this.run = deps.run ?? (deps.helper === undefined ? undefined : helperRun(deps.helper));
@@ -100,7 +110,7 @@ export class ClientProtection {
     const res = await this.run(this.args("protection", "status"), 15_000);
     const parsed = HelperStatusSchema.safeParse(lastJson(res.stdout));
     const status = parsed.success ? parsed.data : off;
-    this.onSince = status.running ? Date.now() : 0;
+    this.onSince = status.running && status.network === undefined ? Date.now() : 0;
     return status;
   }
 
@@ -113,23 +123,28 @@ export class ClientProtection {
         workspaces: [],
         waiting: [],
         sshAgentNeeded: false,
+        unlocked: [],
       };
     }
     const s = await this.helperStatus();
     if (s.running) this.waiting.clear();
     return {
       supported: true,
-      on: s.running,
+      // A service whose network filters failed starts no client run: it is not on.
+      on: s.running && s.network === undefined,
       installed: s.installed,
       workspaces: s.workspaces ?? [],
       waiting: [...this.waiting],
       sshAgentNeeded: s.sshAgent === "stopped" && s.sshKeyLocked === true,
+      unlocked: s.unlocked ?? [],
+      ...(s.network === undefined ? {} : { problem: s.network }),
     };
   }
 
   private async isOn(): Promise<boolean> {
     if (Date.now() - this.onSince < ON_FOR_MS) return true;
-    return (await this.helperStatus()).running;
+    const s = await this.helperStatus();
+    return s.running && s.network === undefined;
   }
 
   /** Asks Windows for the owner's yes and sets the service up. One at a time. */
@@ -147,6 +162,7 @@ export class ClientProtection {
         // The workspaces that waited get their users now, without another question.
         const waiting = [...this.waiting];
         this.waiting.clear();
+        if (waiting.length === 0) void this.lockIfChanged();
         for (const org of waiting) void this.ensure(org);
       }
       return result;
@@ -156,18 +172,47 @@ export class ClientProtection {
     return this.turningOn;
   }
 
+  private async rootArgs(): Promise<string[]> {
+    return this.deps.roots === undefined ? [] : rootArgs(await this.deps.roots());
+  }
+
+  /** Lock timeout: the first lock of a big root rewrites the rights of everything inside it. */
+  private static readonly LOCK_MS = 15 * 60_000;
+
   private async ensure(org: string): Promise<boolean> {
     if (this.run === undefined) return false;
     const port = this.deps.port();
+    const roots = await this.rootArgs();
     const args = [
       "protection",
       "ensure",
       "--workspace",
       org,
       ...(port === undefined ? [] : ["--port", String(port)]),
+      ...roots,
     ];
-    const res = await this.run(this.args(...args), 60_000);
+    const res = await this.run(this.args(...args), ClientProtection.LOCK_MS);
+    if (res.code === 0) this.lockedRoots = roots.join("\n");
     return res.code === 0;
+  }
+
+  /** Locks the roots again when they changed since the last lock (a root, the tasks folder or a project moved). */
+  private locking: Promise<void> | undefined;
+
+  private lockIfChanged(): Promise<void> {
+    this.locking ??= this.lockNow().finally(() => {
+      this.locking = undefined;
+    });
+    return this.locking;
+  }
+
+  private async lockNow(): Promise<void> {
+    if (this.run === undefined) return;
+    const roots = await this.rootArgs();
+    const now = roots.join("\n");
+    if (roots.length === 0 || now === this.lockedRoots) return;
+    const res = await this.run(this.args("protection", "lock", ...roots), ClientProtection.LOCK_MS);
+    if (res.code === 0) this.lockedRoots = now;
   }
 
   /**
@@ -193,7 +238,10 @@ export class ClientProtection {
         409,
       );
     }
-    if (await this.isOn()) return;
+    if (await this.isOn()) {
+      await this.lockIfChanged();
+      return;
+    }
     this.waiting.add(org);
     throw new UserError(
       `Client protection is off, so ${name}'s agents did not start. Turn it on in ${name}'s settings, or give ${name} full access there.`,

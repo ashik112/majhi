@@ -3,13 +3,15 @@
 Branch `feat/windows-client-protection`, from `feat/windows-app`. Client workspaces' agents run as a hidden Windows user each (DECISIONS 2026-12-12).
 
 **What works (tested without admin).**
-- `majhi-host service run --dry --pipe <name>` serves the same protocol, running runs as the current user. Go tests on Windows: stdio relay, stdin, exit codes, `.cmd` files through cmd.exe, a closed client killing the run and what it started, refused folders, "protection is off" when no service answers, the pipe owner check. Pure tests: request checks, user names, path rules, DACL text, firewall ports, argv quoting against the C runtime's parser, `.cmd` quoting, PATHEXT lookup, frames, SSH key passphrase detection.
+- `majhi-host service run --dry --pipe <name>` serves the same protocol, running runs as the current user. Go tests on Windows: stdio relay, stdin, exit codes, `.cmd` files through cmd.exe, a closed client killing the run and what it started, refused folders, "protection is off" when no service answers, the pipe owner check. Pure tests: request checks, user names, path rules, DACL text, network filters, argv quoting against the C runtime's parser, `.cmd` quoting, PATHEXT lookup, frames, SSH key passphrase detection.
 - The server: `MAJHI_RUNNER=sandbox` on Windows starts full-access runs as the owner and client runs through `majhi-host sandbox-run`; with protection off they are refused (`protection.status`, `protection.turnOn`). Checked end to end from Node against the dry service.
 - The web: a strip with the one sentence and Turn on when a client workspace waits, and the state with Turn on under a sandboxed workspace's Computer access.
 
 **Only with admin (the owner's machine).** The real install, user creation, ACLs, firewall rules, LogonUser and the window station of runs as another user. Steps are in the branch's hand-off.
 
-**Known.** The service's copy of the helper is updated only by another elevated install. ACLs given to removed workspaces are revoked; protected DACLs stay. Firewall rules, not WFP. A run's read-only mounts become readable for good by that workspace's user (rights persist across runs within the workspace).
+**After the first real-machine test (two gaps, fixed on the branch).** D: roots were open to every workspace user (Windows' default for other drives), and loopback was not blocked (firewall rules never see loopback, and a failing rule still answered "on"). Now: every workspace root and the tasks folder get a protected DACL (owner only, or with one client workspace's user when the root holds only its projects), unlocked roots show under a workspace's Computer access; the network rules are WFP filters in a dynamic session the service holds, and any failure leaves protection "failed" with the reason. Tested without admin: filter logic and struct layout, root choice, the lock on a scratch folder (entries, inheritance, traverse kept). Needs admin again: the filters themselves and the lock of real roots.
+
+**Known.** The service's copy of the helper is updated only by another elevated install. ACLs given to removed workspaces are revoked; protected DACLs stay. The first lock of a big root rewrites the rights of everything inside it, which can take minutes. A run's read-only mounts become readable for good by that workspace's user (rights persist across runs within the workspace).
 ## The server on Windows, natively (no WSL, no Docker), 2026-12-12
 
 Branch from `feat/windows-app`. With `MAJHI_RUNNER=local` the server and its packages run on Windows.

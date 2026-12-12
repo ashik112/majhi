@@ -20,6 +20,10 @@ export const ProtectionStatusSchema = z.object({
    * the agent on, so the key stays unlocked. Keys without a passphrase need no agent.
    */
   sshAgentNeeded: z.boolean(),
+  /** majhi's folders the service could not lock: other workspaces' agents may still read them. */
+  unlocked: z.array(z.object({ path: z.string(), reason: z.string() })),
+  /** Why the service runs but client agents cannot start (its network rules failed). */
+  problem: z.string().optional(),
 });
 export type ProtectionStatus = z.infer<typeof ProtectionStatusSchema>;
 

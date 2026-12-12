@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { ClientProtection, type HelperRun } from "./service.ts";
 
-function fakeHelper(state: { running: boolean; turnOn?: string }) {
+function fakeHelper(state: { running: boolean; turnOn?: string; network?: string }) {
   const calls: string[][] = [];
   const run: HelperRun = async (args) => {
     calls.push(args);
     if (args[1] === "status") {
       return {
         code: 0,
-        stdout: JSON.stringify({ installed: state.running, running: state.running, workspaces: [] }),
+        stdout: JSON.stringify({
+          installed: state.running,
+          running: state.running,
+          workspaces: [],
+          ...(state.network === undefined ? {} : { network: state.network }),
+        }),
       };
     }
     if (args[1] === "on") {
@@ -58,5 +63,35 @@ describe("client protection", () => {
     const protection = new ClientProtection({ helper: undefined, applies: true, port: () => undefined });
     expect((await protection.status()).supported).toBe(false);
     await expect(protection.ready("acme")).rejects.toThrow(/host helper/);
+  });
+
+  it("does not count a service whose network rules failed as on", async () => {
+    const helper = fakeHelper({ running: true, network: "Windows did not take majhi's network rules" });
+    const protection = make(helper.run);
+    const status = await protection.status();
+    expect(status.on).toBe(false);
+    expect(status.problem).toMatch(/network rules/);
+    await expect(protection.ready("acme")).rejects.toThrow(/Client protection is off/);
+  });
+
+  it("locks majhi's roots before a client run, and again only when they change", async () => {
+    const helper = fakeHelper({ running: true });
+    let roots = [{ path: "D:\\Work\\acme", workspace: "acme" }, { path: "D:\\Work\\.majhi" }];
+    const protection = new ClientProtection({
+      helper: "C:\\majhi\\majhi-host.exe",
+      applies: true,
+      port: () => 7070,
+      run: helper.run,
+      roots: async () => roots,
+    });
+    await protection.ready("acme");
+    await protection.ready("acme");
+    const locks = () => helper.calls.filter((c) => c[1] === "lock");
+    expect(locks()).toEqual([
+      ["protection", "lock", "--root", "acme|D:\\Work\\acme", "--root", "|D:\\Work\\.majhi"],
+    ]);
+    roots = [{ path: "D:\\Work\\acme" }];
+    await protection.ready("acme");
+    expect(locks()).toHaveLength(2);
   });
 });
