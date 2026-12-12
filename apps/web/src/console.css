@@ -93,6 +93,26 @@
   color: var(--c-fg);
   box-shadow: inset 0 0 0 1px var(--c-line-control);
 }
+/* HQ: the owner's own level, set apart from the workspaces in the accent. */
+.cs-seg button.cs-hq {
+  color: var(--c-accent);
+  font-weight: 600;
+}
+.cs-seg button.cs-hq:hover {
+  background: var(--c-accent-wash);
+  color: var(--c-accent-hover);
+}
+.cs-seg button.cs-hq[aria-pressed="true"] {
+  background: var(--c-accent-wash);
+  color: var(--c-accent);
+  box-shadow: inset 0 0 0 1px var(--c-accent-line);
+}
+.cs-hq-sep {
+  width: 1px;
+  margin: 4px 4px;
+  background: var(--c-line-strong);
+  flex: none;
+}
 .cs-seg .cs-c {
   font: 400 11px var(--font-mono);
   color: var(--c-fg-faint);

@@ -1,6 +1,6 @@
 import { PAGE_LABEL, PAGE_PATH, PLACES, type Place, PRIVATE, PRIVATE_NAME } from "@majhi/shared";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { ChevronDown, Search, Settings } from "lucide-react";
+import { ChevronDown, Crown, Search, Settings } from "lucide-react";
 import { MajhiMark } from "@/components/ui/majhi-mark";
 import { Menu } from "@/components/ui/menu";
 import { isSettingsPath } from "@/features/settings/settings-frame";
@@ -15,12 +15,30 @@ import { ConsoleLamp, Kbd, wsStyle } from "./parts";
 /** How many workspaces get a button before the rest go under "N more". */
 const SHOWN = 5;
 
+/** The workspaces under HQ. HQ is not one of them: it is the owner's own level, shown apart. */
 function useWorkspaceChoices() {
   const { orgs } = useConsole();
-  return [
-    ...(orgs ?? []).filter((o) => o.id !== PRIVATE).map((o) => ({ id: o.id, name: o.name })),
-    { id: PRIVATE, name: PRIVATE_NAME },
-  ];
+  return (orgs ?? []).filter((o) => o.id !== PRIVATE).map((o) => ({ id: o.id, name: o.name }));
+}
+
+/** HQ: the owner's own level over every workspace, where the captain lives. First, in the accent, set apart. */
+function HqButton() {
+  const { waitingByOrg } = useConsole();
+  const { org, setOrg } = useOrgFilter();
+  const waiting = waitingByOrg.get(PRIVATE) ?? 0;
+  return (
+    <button
+      type="button"
+      className="cs-hq"
+      aria-pressed={org === PRIVATE}
+      title={`${PRIVATE_NAME}: your own level over every workspace`}
+      onClick={() => setOrg(PRIVATE)}
+    >
+      <Crown aria-hidden="true" width={12} height={12} />
+      {PRIVATE_NAME}
+      {waiting > 0 && <span className="cs-c">{waiting}</span>}
+    </button>
+  );
 }
 
 /** The workspace filter as buttons, from 1300 px up. */
@@ -37,6 +55,8 @@ function Workspaces() {
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset would bring its own box and legend
     <div className="cs-seg cs-ws-wide" role="group" aria-label="Workspace">
+      <HqButton />
+      <span className="cs-hq-sep" aria-hidden="true" />
       <button type="button" aria-pressed={org === undefined} onClick={() => setOrg(undefined)}>
         All
       </button>
@@ -85,6 +105,10 @@ function WorkspaceSelect() {
         value={org ?? ""}
         onChange={(event) => setOrg(event.target.value === "" ? undefined : event.target.value)}
       >
+        <option value={PRIVATE}>
+          {PRIVATE_NAME}
+          {(waitingByOrg.get(PRIVATE) ?? 0) > 0 ? ` (${waitingByOrg.get(PRIVATE)})` : ""}
+        </option>
         <option value="">All workspaces</option>
         {all.map((w) => {
           const waiting = waitingByOrg.get(w.id) ?? 0;
