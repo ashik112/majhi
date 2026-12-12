@@ -14,7 +14,8 @@ import { join } from "node:path";
  * it computes. Its recipe is not documented and changes between versions, so majhi asks Codex itself (`hooks/list`)
  * once, passes that hash in the same layer, and asks again, against a config.toml that tries to turn it all off,
  * to see the hook load trusted and enabled with hooks on and unified_exec off. If it does not, no Codex session
- * starts: Codex in full access would run every call without asking.
+ * starts: Codex in full access would run every call without asking. Codex is the one the owner installed, so the
+ * check runs again whenever it changes (apps/server/src/runtime/runner/sandbox.ts).
  */
 
 /** The hook's key in the session flags layer: its one PreToolUse group and handler. */
@@ -69,10 +70,13 @@ export function codexGateArgs(hookCommand: string, trustedHash?: string): string
   return args.flatMap((arg) => ["-c", arg]);
 }
 
-/** Where Codex is: Node and `@openai/codex`'s `bin/codex.js`, both absolute. */
+/**
+ * The installed Codex, as an argv prefix: a native executable alone, or Node and `@openai/codex`'s `bin/codex.js`.
+ * All absolute. `node` runs majhi's hook script either way.
+ */
 export interface CodexBinary {
+  command: string[];
   node: string;
-  codexJs: string;
 }
 
 export interface CodexHookView {
@@ -100,7 +104,8 @@ export async function probeCodex(codex: CodexBinary, args: string[]): Promise<Co
     await mkdir(work);
     await writeFile(join(home, "config.toml"), HOSTILE_CONFIG);
     return await new Promise<CodexProbe>((resolve, reject) => {
-      const child = spawn(codex.node, [codex.codexJs, "app-server", ...args], {
+      const [file = "", ...prefix] = codex.command;
+      const child = spawn(file, [...prefix, "app-server", ...args], {
         env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: home, CODEX_HOME: home },
         stdio: ["pipe", "pipe", "pipe"],
       });
@@ -189,6 +194,10 @@ export async function prepareCodexGate(
   input: CodexGateInput,
   probe: (codex: CodexBinary, args: string[]) => Promise<CodexProbe> = probeCodex,
 ): Promise<Record<string, string>> {
+  if (input.command.length === 0 || input.command.some((part) => part === "" || part.includes("\n"))) {
+    // The launcher reads the command one argument per line.
+    throw new Error("Codex's path is empty or holds a line break, so no Codex session starts here.");
+  }
   const command = codexHookCommand(input.node, input.hookScript);
   const ours = (p: CodexProbe) => p.hooks.find((h) => h.key === CODEX_HOOK_KEY);
   const first = ours(await probe(input, codexGateArgs(command)));
@@ -210,8 +219,7 @@ export async function prepareCodexGate(
   }
   return {
     CODEX_PATH: input.launcher,
-    MAJHI_CODEX_NODE: input.node,
-    MAJHI_CODEX_JS: input.codexJs,
+    MAJHI_CODEX_CMD: input.command.join("\n"),
     MAJHI_CODEX_ARGS: args.join("\n"),
   };
 }

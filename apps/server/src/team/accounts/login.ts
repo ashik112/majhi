@@ -31,9 +31,12 @@ export async function startLogin(
 ): Promise<{ terminalId: string; command: string }> {
   const config = await deps.accounts.require(id);
   if (config.auth !== "login") throw new UserError(`${id} uses an API key, so it has no login.`);
+  // The installed CLI signs in. None installed: refused, with the tool named so the screen links its install page.
+  const cli = await deps.options.clis?.env(config.tool);
   const account = accountRuntime(deps.majhiHome, id, config);
   await deps.runtime.prepareHome(account);
-  const spec = deps.runtime.loginCommand(account, deps.options);
+  const login = deps.runtime.loginCommand(account, deps.options);
+  const spec = { ...login, env: { ...login.env, ...cli } };
   const launch =
     deps.tty === undefined
       ? undefined

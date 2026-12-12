@@ -6,6 +6,8 @@
 // terminal-notifier, `open`. Linux: systemd user units, a Secret Service keyring through
 // `secret-tool`, the session's SSH agent, `notify-send`, `xdg-open`. WSL2: Linux, plus Docker
 // Desktop, the browser, the editor and toasts on the Windows side, reached through WSL interop.
+// Windows: Credential Manager, the OpenSSH agent's named pipe, toasts and the clipboard through
+// `powershell.exe`, `explorer.exe`, Docker Desktop.
 package platform
 
 import (

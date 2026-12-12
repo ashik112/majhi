@@ -10,6 +10,7 @@ import {
   commands,
   type Health,
   HealthSchema,
+  type ToolId,
 } from "@majhi/shared";
 import type { z } from "zod";
 
@@ -25,12 +26,15 @@ export class ApiRequestError extends Error {
   readonly status: number;
   readonly details: string[];
   readonly target: string;
+  /** The agent CLI the request needed and this computer lacks. */
+  readonly missingTool: ToolId | undefined;
 
-  constructor(target: string, status: number, message: string, details: string[] = []) {
+  constructor(target: string, status: number, message: string, details: string[] = [], missingTool?: ToolId) {
     super(message);
     this.target = target;
     this.status = status;
     this.details = details;
+    this.missingTool = missingTool;
   }
 
   /** True when the request never got an answer from the server. */
@@ -125,7 +129,13 @@ async function requestText(target: string, url: string, init: RequestInit): Prom
     const body = parseBody(target, url, text, res.status);
     const parsed = ApiErrorSchema.safeParse(body);
     if (parsed.success) {
-      throw new ApiRequestError(target, res.status, parsed.data.error, parsed.data.details ?? []);
+      throw new ApiRequestError(
+        target,
+        res.status,
+        parsed.data.error,
+        parsed.data.details ?? [],
+        parsed.data.missingTool,
+      );
     }
     throw new ApiRequestError(target, res.status, `${url} failed with HTTP ${res.status}`);
   }

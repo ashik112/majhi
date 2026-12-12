@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AccountUsage, ModelUsageWindow } from "@majhi/shared";
+import { type AccountUsage, type ModelUsageWindow, TOOL_INSTALL } from "@majhi/shared";
 import { z } from "zod";
 import { SignInExpired } from "../auth-failure.ts";
 import { execTool } from "../tool-process.ts";
@@ -222,6 +222,7 @@ export const claude: ToolDef = {
     loginHint: "Open the link, sign in to Claude, then paste the code back here.",
     apiKeyLabel: "Anthropic API key",
     midTurnCapMin: CLAUDE_MIN_WINDOW,
+    installUrl: TOOL_INSTALL.claude.url,
   },
   configHomeVar: "CLAUDE_CONFIG_DIR",
   signInFile: ".credentials.json",

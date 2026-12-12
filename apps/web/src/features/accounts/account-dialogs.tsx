@@ -5,7 +5,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
 import { describeError } from "@/lib/errors";
 import { useAccountHealth, useRemoveAccount, useStartLogin } from "@/lib/studio-queries";
-import { AccountProgress, type ProgressStage } from "./add-account-flow";
+import { AccountProgress, missingToolOf, type ProgressStage } from "./add-account-flow";
 import { HealthDialog } from "./health-dialog";
 
 export function HealthAccountDialog({ account, onClose }: { account: AccountView; onClose: () => void }) {
@@ -77,6 +77,7 @@ export function SignInAgainDialog({
           mode: "login",
           loginHint: hint,
           message: describeError(error),
+          missingTool: missingToolOf(error),
         }),
     );
     return () => {

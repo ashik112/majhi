@@ -69,6 +69,21 @@ export interface RuntimeOptions {
    * does not start.
    */
   codexGate?: () => Promise<Record<string, string>>;
+  /**
+   * The agent CLIs installed on this computer, which the adapters start. Set wherever agents run outside a runner
+   * container (whose image carries its own); absent, each adapter starts the CLI it brings itself.
+   */
+  clis?: InstalledClis;
+}
+
+/** Finds each tool's installed CLI, looked up again after a few seconds, so an install needs no restart. */
+export interface InstalledClis {
+  /**
+   * The variables that make the tool's adapter start the installed CLI (`CLAUDE_CODE_EXECUTABLE`, `CODEX_PATH`).
+   * Rejects with a sentence for the owner when the CLI is not installed.
+   */
+  env(tool: ToolId): Promise<Record<string, string>>;
+  installed(tool: ToolId): Promise<boolean>;
 }
 
 /** One account as the runtime needs it. */
