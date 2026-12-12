@@ -145,6 +145,17 @@ export class Lanes {
     return this.deps.store.tasks.get(made.id) ?? made;
   }
 
+  /** The workspace's earlier threads, newest first: closed captain threads that are no longer its lanes. */
+  past(org: string): { id: string; title: string; at: string }[] {
+    const now = new Set(this.chatsOf(org));
+    return this.deps.store.tasks
+      .list(true)
+      .filter((t) => t.lane === true && (t.org ?? PRIVATE) === org && !now.has(t.id) && t.status === "done")
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, 20)
+      .map((t) => ({ id: t.id, title: t.title, at: t.updatedAt }));
+  }
+
   /**
    * A clean thread for the workspace: each lane's chat is closed and archived (still listed with its
    * history under Chats) and the main lane gets a new, empty one. The on-call lane is made again on its

@@ -60,7 +60,11 @@ function TalkActions() {
   );
   return (
     <>
-      <PastChats past={past} now={now} onOpen={(id) => void navigate({ to: "/", search: { chat: id } })} />
+      <PastChats
+        past={past.map((t) => ({ id: t.id, title: chatTitle(t), at: t.updatedAt }))}
+        now={now}
+        onOpen={(id) => void navigate({ to: "/", search: { chat: id } })}
+      />
       <Button
         variant="ghost"
         size="sm"
@@ -81,18 +85,18 @@ function PastChats({
   now,
   onOpen,
 }: {
-  past: readonly TaskSummary[];
+  past: readonly { id: string; title: string; at: string }[];
   now: number;
   onOpen: (id: string) => void;
 }) {
   if (past.length === 0) return null;
-  const newest = [...past].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 20);
+  const newest = [...past].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
   return (
     <Menu
       label="Past chats"
       align="right"
       items={newest.map((t) => ({
-        label: `${chatTitle(t)} · ${formatAgo(t.updatedAt, now)}`,
+        label: `${t.id} · ${t.title} · ${formatAgo(t.at, now)}`,
         onSelect: () => onOpen(t.id),
       }))}
       trigger={(t) => (
@@ -110,15 +114,10 @@ function ThreadActions({ org }: { org: CaptainOrg }) {
   const toast = useToast();
   const fresh = useStartFresh();
   const [asking, setAsking] = useState(false);
-  const chats = useChats();
   const navigate = useNavigate();
   const now = useNow(60_000);
-  // This workspace's earlier captain threads.
-  const past = (chats.data ?? []).filter(
-    (t) => t.lane === true && t.org === org.org && t.id !== org.lane && t.id !== org.onCall,
-  );
   const history = (
-    <PastChats past={past} now={now} onOpen={(id) => void navigate({ to: "/", search: { chat: id } })} />
+    <PastChats past={org.past} now={now} onOpen={(id) => void navigate({ to: "/", search: { chat: id } })} />
   );
   if (org.lane === undefined) return history;
   return (

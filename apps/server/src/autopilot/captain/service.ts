@@ -455,6 +455,7 @@ export class CaptainService {
         thread: lane === undefined ? "idle" : (threadOf?.(lane, org) ?? "idle"),
         ...(onCall === undefined ? {} : { onCall }),
         urgent: onCall === undefined ? "idle" : (threadOf?.(onCall, org) ?? "idle"),
+        past: this.deps.lanes.past(org),
         ...blockerOf(paid, asking, [onCall, lane]),
         chores: choresNow(authority, { mode, stopped: state.stopped }).map((chore) => {
           const c = this.repo.chore(org, chore);

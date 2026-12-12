@@ -196,6 +196,8 @@ export const CaptainOrgSchema = z.object({
   /** The same captain's on-call (Urgent) thread here, once it exists, and what it is doing. */
   onCall: TaskIdSchema.optional(),
   urgent: z.enum(["working", "waiting", "idle"]).default("idle"),
+  /** Earlier threads here, closed by Start fresh, newest first: each keeps its history. */
+  past: z.array(z.object({ id: TaskIdSchema, title: z.string(), at: z.string() })).default([]),
   /** Why a message waiting on the captain here waits, when something the owner can fix is in the way. */
   blocker: CaptainBlockerSchema.optional(),
   chores: z.array(CaptainChoreStateSchema),
