@@ -1030,20 +1030,20 @@ export class MrService {
   ) {
     const project = await this.deps.projects.get(repo.project).catch(() => undefined);
     const mirrors = Object.entries(project?.remotes ?? {}).filter(([, r]) => r.mirror === true);
+    if (mirrors.length === 0) return;
+    const commit = (
+      await git(repo.source, ["rev-parse", "--verify", `${ref}^{commit}`]).catch(() => "")
+    ).trim();
     for (const [name] of mirrors) {
-      try {
-        const target = await this.pushTarget(repo, name);
-        if (target.viaHost) throw new Error(`${name} is https, and majhi mirrors over SSH only`);
-        await git(repo.source, ["push", "--quiet", target.pushUrl ?? name, `${ref}:refs/heads/${branch}`], {
-          timeoutMs: PUSH_TIMEOUT_MS,
-        });
-        this.note(task, `${repo.project}: mirrored ${branch} to ${name}.`);
-      } catch (err) {
-        this.note(
-          task,
-          `${repo.project}: could not mirror ${branch} to ${name}: ${err instanceof Error ? err.message : String(err)}`,
-          "error",
-        );
+      // The same push a deploy makes: SSH or https through the computer's login, a fast-forward, never forced.
+      const sent =
+        commit === ""
+          ? { ok: false as const, why: `${ref} is not here` }
+          : await this.pushBase(repo.project, name, branch, commit);
+      if (sent.ok) {
+        if (sent.pushed) this.note(task, `${repo.project}: pushed ${branch} to ${name} too.`);
+      } else {
+        this.note(task, `${repo.project}: could not push ${branch} to ${name}: ${sent.why}`, "error");
       }
     }
   }

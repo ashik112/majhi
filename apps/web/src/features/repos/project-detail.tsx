@@ -556,7 +556,8 @@ function RemotesSection({ project, repo }: { project: ProjectView; repo: Repo | 
   const { state, setState, save } = useSectionSave(project);
   const known = repo ?? stubRepo(project);
   const git = useGitStatus(project.org);
-  const dirty = choice.name !== initial.name || choice.mirror !== initial.mirror;
+  const dirty =
+    choice.name !== initial.name || [...choice.mirrors].sort().join() !== [...initial.mirrors].sort().join();
   // Opened from a link that points here (Ship's "Fix it in Projects"): show the MR remote at once.
   const [section, setSection] = useSearchParam("section");
   const mrField = useRef<string>(undefined);
@@ -607,7 +608,9 @@ function RemotesSection({ project, repo }: { project: ProjectView; repo: Repo | 
               <span className="flex min-w-0 max-w-[240px] shrink-0 items-center gap-2 text-xs">
                 <PushesAs org={project.org} remote={remote} status={git.data} />
                 {remote.name === initial.name && <span className="shrink-0 text-accent-text">MRs</span>}
-                {remote.name === initial.mirror && <span className="shrink-0 text-fg-soft">Mirror</span>}
+                {initial.mirrors.includes(remote.name) && (
+                  <span className="shrink-0 text-fg-soft">Mirror</span>
+                )}
               </span>
             </li>
           ))}
@@ -624,7 +627,7 @@ function RemotesSection({ project, repo }: { project: ProjectView; repo: Repo | 
                 onChange={(e) => {
                   if (state.kind !== "saving") setState(IDLE);
                   const name = e.target.value;
-                  setChoice((c) => ({ name, mirror: c.mirror === name ? undefined : c.mirror }));
+                  setChoice((c) => ({ name, mirrors: c.mirrors.filter((m) => m !== name) }));
                 }}
               >
                 {remoteNames(known, project).map((name) => (
@@ -636,28 +639,31 @@ function RemotesSection({ project, repo }: { project: ProjectView; repo: Repo | 
             );
           }}
         </Field>
-        <Field label="Mirror to" hint="Gets what lands on the MR remote. Never forced.">
-          {(props) => (
-            <Select
-              {...props}
-              value={choice.mirror ?? ""}
-              onChange={(e) => {
-                if (state.kind !== "saving") setState(IDLE);
-                const mirror = e.target.value === "" ? undefined : e.target.value;
-                setChoice((c) => ({ ...c, mirror }));
-              }}
-            >
-              <option value="">None</option>
-              {remoteNames(known, project)
-                .filter((name) => name !== choice.name)
-                .map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-            </Select>
-          )}
-        </Field>
+        <fieldset className="flex min-w-0 flex-col gap-1.5">
+          <legend className="mb-1.5 text-xs text-fg-soft">Also push to</legend>
+          {remoteNames(known, project)
+            .filter((name) => name !== choice.name)
+            .map((name) => (
+              <label key={name} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={choice.mirrors.includes(name)}
+                  onChange={(e) => {
+                    if (state.kind !== "saving") setState(IDLE);
+                    const on = e.target.checked;
+                    setChoice((c) => ({
+                      ...c,
+                      mirrors: on ? [...c.mirrors, name] : c.mirrors.filter((m) => m !== name),
+                    }));
+                  }}
+                />
+                <span className="font-mono">{name}</span>
+              </label>
+            ))}
+          <span className="text-xs text-fg-faint">
+            Gets every branch and merge that lands on the MR remote. Never forced.
+          </span>
+        </fieldset>
       </div>
     </SaveSection>
   );

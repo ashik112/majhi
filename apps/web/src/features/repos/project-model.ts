@@ -79,14 +79,16 @@ export function groupByOrg<T extends { org: string }>(
 export interface MrRemoteChoice {
   /** The remote's name in git, like `origin`. */
   name: string;
-  /** The remote kept current with what lands on the MR remote, if any. */
-  mirror?: string | undefined;
+  /** The remotes kept current with what lands on the MR remote: any number, of any host. */
+  mirrors: readonly string[];
 }
 
-/** The remote MRs go to and the mirror, from the project's config. */
+/** The remote MRs go to and the mirrors, from the project's config. */
 export function choiceFromProject(project: ProjectView | undefined): MrRemoteChoice {
-  const mirror = Object.entries(project?.remotes ?? {}).find(([, r]) => r.mirror === true)?.[0];
-  return { name: project?.mrRemote ?? "origin", mirror };
+  const mirrors = Object.entries(project?.remotes ?? {})
+    .filter(([, r]) => r.mirror === true)
+    .map(([name]) => name);
+  return { name: project?.mrRemote ?? "origin", mirrors };
 }
 
 /** Remote names to pick from: the ones git has, the ones the config names, and always `origin`. */
@@ -109,8 +111,9 @@ export function buildRemotes(
     const { mr: _mr, mirror: _mirror, ...rest } = remote;
     next[name] = rest;
   }
-  if (choice.mirror !== undefined && choice.mirror !== choice.name)
-    next[choice.mirror] = { ...next[choice.mirror], mirror: true };
+  for (const mirror of choice.mirrors) {
+    if (mirror !== choice.name) next[mirror] = { ...next[mirror], mirror: true };
+  }
   const { mr: _cleared, ...kept } = next[choice.name] ?? {};
   const entry: RemoteConfig = { ...kept };
   // `origin` is the default: it needs the flag only to take it back from another remote.
