@@ -24,6 +24,13 @@ export const ProtectionStatusSchema = z.object({
   unlocked: z.array(z.object({ path: z.string(), reason: z.string() })),
   /** Why the service runs but client agents cannot start (its network rules failed). */
   problem: z.string().optional(),
+  /** The service is older than this majhi: turning protection on again (one yes) installs the new one. */
+  update: z.boolean(),
+  /**
+   * The one-time pass that closes majhi's folders to client workspaces is running: client agents wait for it.
+   * Percent done, and seconds left (0: not known yet).
+   */
+  protecting: z.object({ percent: z.number(), eta: z.number() }).optional(),
 });
 export type ProtectionStatus = z.infer<typeof ProtectionStatusSchema>;
 

@@ -25,7 +25,25 @@ const HelperStatusSchema = z.object({
     .nullable()
     .optional(),
   network: z.string().optional(),
+  /** The service's protocol version, and this helper's: an older service is installed again (one yes). */
+  version: z.number().optional(),
+  current: z.number().optional(),
+  /** The network filters are in place. */
+  filters: z.boolean().optional(),
+  /** The one-time pass over majhi's folders is not done: client runs wait for it. */
+  protecting: z.boolean().optional(),
+  percent: z.number().optional(),
+  eta: z.number().optional(),
 });
+type HelperStatus = z.infer<typeof HelperStatusSchema>;
+
+/** On: the service answers, runs, and its network filters are in place (a dry service has none). */
+function isOnStatus(s: HelperStatus): boolean {
+  return s.running && s.network === undefined && (s.filters === true || s.dry === true);
+}
+
+/** How often a client run waiting for the first pass over the folders asks again. */
+const PROTECTING_POLL_MS = 3_000;
 
 export type HelperRun = (args: string[], timeoutMs: number) => Promise<{ code: number; stdout: string }>;
 
@@ -42,6 +60,8 @@ export interface ClientProtectionDeps {
   lock?: () => Promise<ProtectionLock>;
   /** Runs the helper. Tests pass a fake. */
   run?: HelperRun;
+  /** Waits between status checks. Tests pass a fake. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /** How long a running service is trusted before it is asked again. */
@@ -104,13 +124,13 @@ export class ClientProtection {
     return this.deps.pipe === undefined ? args : [...args, "--dry", "--pipe", this.deps.pipe];
   }
 
-  private async helperStatus(): Promise<z.infer<typeof HelperStatusSchema>> {
-    const off: z.infer<typeof HelperStatusSchema> = { installed: false, running: false };
+  private async helperStatus(): Promise<HelperStatus> {
+    const off: HelperStatus = { installed: false, running: false };
     if (this.run === undefined) return off;
     const res = await this.run(this.args("protection", "status"), 15_000);
     const parsed = HelperStatusSchema.safeParse(lastJson(res.stdout));
     const status = parsed.success ? parsed.data : off;
-    this.onSince = status.running && status.network === undefined ? Date.now() : 0;
+    this.onSince = isOnStatus(status) && status.protecting !== true ? Date.now() : 0;
     return status;
   }
 
@@ -124,6 +144,7 @@ export class ClientProtection {
         waiting: [],
         sshAgentNeeded: false,
         unlocked: [],
+        update: false,
       };
     }
     const s = await this.helperStatus();
@@ -131,20 +152,21 @@ export class ClientProtection {
     return {
       supported: true,
       // A service whose network filters failed starts no client run: it is not on.
-      on: s.running && s.network === undefined,
+      on: isOnStatus(s),
       installed: s.installed,
       workspaces: s.workspaces ?? [],
       waiting: [...this.waiting],
       sshAgentNeeded: s.sshAgent === "stopped" && s.sshKeyLocked === true,
       unlocked: s.unlocked ?? [],
       ...(s.network === undefined ? {} : { problem: s.network }),
+      update: s.running && s.version !== undefined && s.current !== undefined && s.version < s.current,
+      ...(s.protecting === true ? { protecting: { percent: s.percent ?? 0, eta: s.eta ?? 0 } } : {}),
     };
   }
 
   private async isOn(): Promise<boolean> {
     if (Date.now() - this.onSince < ON_FOR_MS) return true;
-    const s = await this.helperStatus();
-    return s.running && s.network === undefined;
+    return isOnStatus(await this.helperStatus());
   }
 
   /** Asks Windows for the owner's yes and sets the service up. One at a time. */
@@ -157,8 +179,14 @@ export class ClientProtection {
       const result: ProtectionTurnOn = parsed.success
         ? parsed.data
         : { state: "failed", detail: "The host helper did not say how it went." };
+      // The helper's word is checked with the service itself before anything relies on it.
+      if (result.state === "on" && !isOnStatus(await this.helperStatus())) {
+        return {
+          state: "failed",
+          detail: "The service was set up but does not answer as it should. Try again.",
+        };
+      }
       if (result.state === "on") {
-        this.onSince = Date.now();
         // The workspaces that waited get their users now, without another question.
         const waiting = [...this.waiting];
         this.waiting.clear();
@@ -176,8 +204,22 @@ export class ClientProtection {
     return this.deps.lock === undefined ? [] : lockArgs(await this.deps.lock());
   }
 
-  /** Lock timeout: the first lock of a big root rewrites the rights of everything inside it. */
-  private static readonly LOCK_MS = 15 * 60_000;
+  /** Lock timeout: the service answers at once; the pass over the folders runs in the background. */
+  private static readonly LOCK_MS = 2 * 60_000;
+
+  /**
+   * Resolves once the one-time pass over majhi's folders is done: until then other workspaces' folders are not
+   * closed to this run yet, so it waits (the run shows as starting, and the owner sees the progress).
+   */
+  private async untilProtected(): Promise<void> {
+    for (;;) {
+      const s = await this.helperStatus();
+      if (!isOnStatus(s))
+        throw new UserError("Client protection stopped, so the agents did not start. Turn it on again.", 409);
+      if (s.protecting !== true) return;
+      await (this.deps.sleep ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms))))(PROTECTING_POLL_MS);
+    }
+  }
 
   private async ensure(org: string): Promise<boolean> {
     if (this.run === undefined) return false;
@@ -240,6 +282,7 @@ export class ClientProtection {
     }
     if (await this.isOn()) {
       await this.lockIfChanged();
+      await this.untilProtected();
       return;
     }
     this.waiting.add(org);

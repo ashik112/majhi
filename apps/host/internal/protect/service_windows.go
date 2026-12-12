@@ -386,6 +386,7 @@ func status(pipe string, verify bool) Status {
 			st = *res.Status
 		}
 	}
+	st.Current = Version
 	st.SSHAgent = sshAgentState()
 	if home, err := os.UserHomeDir(); err == nil {
 		st.SSHKeyLocked = LockedKey(home)
@@ -529,7 +530,9 @@ func protectionCommand(args []string) int {
 // turnOn asks Windows to run the install as an administrator: the owner sees Windows' own prompt once.
 func turnOn(pipe string, verify bool) TurnOnResult {
 	st := status(pipe, verify)
-	if st.Running && !st.needsSSHAgent() {
+	// A service older than this helper is installed again, from this helper, with the owner's yes: the service
+	// never copies a new version of itself from the app's folder, which the owner's account may change.
+	if st.Running && !st.needsSSHAgent() && st.Version >= Version {
 		return checkNetwork(st)
 	}
 	owner, err := currentSID()
@@ -577,10 +580,14 @@ func turnOn(pipe string, verify bool) TurnOnResult {
 	return TurnOnResult{State: "failed", Detail: "the service started but does not answer"}
 }
 
-// checkNetwork: a running service whose network filters failed is not on. Its client runs would not start.
+// checkNetwork: protection is on when the service answers and its network filters are in place. The first
+// pass over the folders goes on in the background; it does not hold this up.
 func checkNetwork(st Status) TurnOnResult {
 	if st.Network != "" {
 		return TurnOnResult{State: "failed", Detail: st.Network + "."}
+	}
+	if !st.Filters && !st.Dry {
+		return TurnOnResult{State: "failed", Detail: "The service runs, but its network rules are not in place."}
 	}
 	return TurnOnResult{State: "on"}
 }

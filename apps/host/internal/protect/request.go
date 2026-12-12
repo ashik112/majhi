@@ -20,7 +20,7 @@ import (
 )
 
 // Version is the protocol version. A service that answers with another one is from another majhi.
-const Version = 1
+const Version = 2
 
 // ServiceName is the Windows service's name.
 const ServiceName = "majhi-protect"
@@ -120,6 +120,50 @@ type Status struct {
 	// Current is the helper's own version, filled in by `protection status`: a service older than it needs
 	// the owner's yes to be updated.
 	Current int `json:"current,omitempty"`
+	// Walks are the one-time passes over majhi's roots that give everything inside a root the group's deny
+	// entry (or take it back). Client runs wait until every pass that adds one is done.
+	Walks []Walk `json:"walks,omitempty"`
+	// Protecting: a pass that adds the deny entry is not done yet. Percent and ETA (seconds) are over all of them.
+	Protecting bool `json:"protecting,omitempty"`
+	Percent    int  `json:"percent,omitempty"`
+	ETA        int  `json:"eta,omitempty"`
+}
+
+// Walk is one pass over a root.
+type Walk struct {
+	Path   string `json:"path"`
+	Remove bool   `json:"remove,omitempty"`
+	// Done and Total count files and folders; Total is 0 while they are counted.
+	Done  int64 `json:"done"`
+	Total int64 `json:"total"`
+	// Errors counts what could not be changed; Error is the first of them.
+	Errors   int64  `json:"errors,omitempty"`
+	Error    string `json:"error,omitempty"`
+	Finished bool   `json:"finished,omitempty"`
+}
+
+// Summarize fills in Protecting, Percent and ETA from the walks; secondsLeft is the running walk's estimate.
+func (s *Status) Summarize(secondsLeft int) {
+	var done, total int64
+	s.Protecting, s.Percent, s.ETA = false, 0, 0
+	for _, w := range s.Walks {
+		if w.Remove || w.Finished {
+			continue
+		}
+		s.Protecting = true
+		done += w.Done
+		total += w.Total
+	}
+	if !s.Protecting {
+		return
+	}
+	if total > 0 {
+		s.Percent = int(done * 100 / total)
+		if s.Percent > 99 {
+			s.Percent = 99
+		}
+	}
+	s.ETA = secondsLeft
 }
 
 var workspaceID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)

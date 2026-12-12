@@ -3,6 +3,7 @@
 package protect
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -60,10 +61,8 @@ func TestDenyRootAllowChild(t *testing.T) {
 			return
 		}
 		cleaned = true
-		if err := revoke(child, user); err != nil {
-			t.Error(err)
-		}
-		if err := revoke(root, group); err != nil {
+		removeLikeWindows(t, root, group)
+		if err := revoke(context.Background(), child, user); err != nil {
 			t.Error(err)
 		}
 	}
@@ -71,14 +70,20 @@ func TestDenyRootAllowChild(t *testing.T) {
 		cleanup()
 		_ = os.RemoveAll(root)
 	}()
-	if err := denyRoot(root, group); err != nil {
+	// This process is in the group, so after the deny it could not change rights inside the root: the child's
+	// entry is given first, and Windows passes the deny down here (the service, not in the group, walks;
+	// TestWalkMatchesWindows checks both agree).
+	if err := grant(context.Background(), child, user, MaskModify, true); err != nil {
 		t.Fatal(err)
 	}
-	if err := denyRoot(root, group); err != nil { // twice: nothing more is added
+	deny, _ := RootDenySDDL(group.String())
+	addLikeWindows(t, root, deny)
+	before2, _, _ := readFolder(root)
+	if err := addToFolder(root, deny); err != nil { // twice: nothing more is added
 		t.Fatal(err)
 	}
-	if err := grant(child, user, MaskModify, true); err != nil {
-		t.Fatal(err)
+	if after2, _, _ := readFolder(root); after2 != before2 {
+		t.Error("adding the entries twice changed the root")
 	}
 	if _, err := os.ReadDir(root); err == nil {
 		t.Error("the root can be listed")

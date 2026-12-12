@@ -5,6 +5,7 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Menu } from "@/components/ui/menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { agentEntryOptions } from "@/features/chats/new-chat-options";
+import { ProtectionProgress } from "@/features/protection/client-protection";
 import { ComposerAutoFocus } from "@/features/room/auto-focus";
 import { useNewChat } from "@/lib/chat-queries";
 import { useClients } from "@/lib/client-queries";
@@ -91,6 +92,7 @@ function TaskHeader({
           </button>
         )}
       </div>
+      {orgs?.find((o) => o.id === task.org)?.pcAccess === "sandboxed" && <ProtectionProgress />}
       {(task.now !== undefined || (open && more)) && (
         <div className="cs-kv" data-open={open || undefined}>
           {task.now !== undefined && (

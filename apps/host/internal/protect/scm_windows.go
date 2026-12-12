@@ -162,6 +162,14 @@ func leftovers(m *mgr.Mgr, before *state) []string {
 		}
 	}
 	folders = append(append(folders, before.Denied...), before.GroupFolders...)
+	// What a root passed down: checked on what is right inside each root, not on every file.
+	for _, root := range before.Denied {
+		if entries, err := os.ReadDir(root); err == nil {
+			for _, e := range entries {
+				folders = append(folders, root+`\`+e.Name())
+			}
+		}
+	}
 	if before.Group != "" {
 		sids[strings.ToUpper(before.Group)] = true
 	}
@@ -176,7 +184,7 @@ func leftovers(m *mgr.Mgr, before *state) []string {
 			continue
 		}
 		for _, a := range list {
-			if !a.Inherited && sids[strings.ToUpper(a.SID)] {
+			if sids[strings.ToUpper(a.SID)] {
 				out = append(out, "an entry of majhi's on "+f)
 				break
 			}

@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -36,6 +37,8 @@ type state struct {
 	// entries (tool folders). Uninstall removes the group's entries from both, then the group.
 	Denied       []string `json:"denied,omitempty"`
 	GroupFolders []string `json:"groupFolders,omitempty"`
+	// Walks are the passes over roots not done yet, and the last one of each root (walker_windows.go).
+	Walks []Walk `json:"walks,omitempty"`
 	// MadeUserList: majhi made the registry key that hides users, so uninstall removes it once it is empty.
 	MadeUserList bool `json:"madeUserList,omitempty"`
 	// SSHAgent is how Windows' SSH agent was before majhi changed it, so uninstall puts it back.
@@ -224,6 +227,9 @@ type realBackend struct {
 	netPort  int // the port the filters were set for; -1 before they are
 	netErr   error
 	unlocked []Unlocked
+	// live is the pass over a root in progress; wake tells the worker there is one to do.
+	live atomic.Pointer[liveWalk]
+	wake chan struct{}
 }
 
 // openBackend is the backend for uninstall: the group is looked up, never made.
@@ -232,7 +238,7 @@ func openBackend(dir string, log func(string)) (*realBackend, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &realBackend{dir: dir, log: log, st: st, machine: machineOf(profileOf(st.Owner)), netPort: -1}
+	b := &realBackend{dir: dir, log: log, st: st, machine: machineOf(profileOf(st.Owner)), netPort: -1, wake: make(chan struct{}, 1)}
 	b.ctx, b.cancel = context.WithCancel(context.Background())
 	if sid, _, _, err := windows.LookupSID("", GroupName); err == nil {
 		b.group = sid
@@ -248,7 +254,7 @@ func newRealBackend(dir string, log func(string)) (*realBackend, error) {
 	if !ValidSID(st.Owner) {
 		return nil, errors.New("the service's owner is not a SID")
 	}
-	b := &realBackend{dir: dir, log: log, st: st, machine: machineOf(profileOf(st.Owner)), netPort: -1}
+	b := &realBackend{dir: dir, log: log, st: st, machine: machineOf(profileOf(st.Owner)), netPort: -1, wake: make(chan struct{}, 1)}
 	b.ctx, b.cancel = context.WithCancel(context.Background())
 	if err := b.setUpGroup(); err != nil {
 		return nil, err
@@ -265,6 +271,8 @@ func (b *realBackend) serve() {
 		b.log("network: " + err.Error())
 	}
 	b.publish()
+	// Passes over roots left from before the service stopped go on.
+	go b.walker()
 	// Old firewall rules go in the background: PowerShell takes seconds.
 	go func() {
 		defer recoverLog(b.log, "firewall cleanup")
@@ -285,7 +293,8 @@ func (b *realBackend) publish() {
 	}
 	sort.Strings(ids)
 	st := Status{Installed: true, Running: true, Version: Version, Workspaces: ids, Port: b.st.Port,
-		Unlocked: append([]Unlocked(nil), b.unlocked...), Filters: b.netErr == nil && b.netPort >= 0}
+		Unlocked: append([]Unlocked(nil), b.unlocked...), Filters: b.netErr == nil && b.netPort >= 0,
+		Walks: append([]Walk(nil), b.st.Walks...)}
 	if b.netErr != nil {
 		st.Network = b.netErr.Error()
 	}
@@ -350,6 +359,7 @@ func removeOldFirewallRules() {
 func (b *realBackend) Status() Status {
 	st := *b.snap.Load()
 	st.Workspaces = append([]string(nil), st.Workspaces...)
+	b.walkStatus(&st, st.Walks)
 	return st
 }
 
@@ -429,10 +439,11 @@ func (b *realBackend) Lock(c Conn, r *Request) error {
 	return b.lock(c, r)
 }
 
-// lock adds the group's deny entries to each root (RootDenySDDL), takes them off folders that are no longer
-// roots, and lets each client workspace's user read its own project folders. Every change is written to the
-// state before it is made, so uninstall finds it. Done as the owner. Missing roots are skipped: they are
-// locked the next time.
+// lock gives each root the group's deny entry (RootDenySDDL) and takes it off folders that are no longer
+// roots, both in the background (walker_windows.go): a new root is walked once, and adding a workspace never
+// walks the others again. Each client workspace's user gets its projects' .git folders, not their working
+// trees, so its task folders' worktrees work. What the owner may not change is left as it is and reported.
+// Every change is written to the state before it is made, so uninstall finds it.
 func (b *realBackend) lock(c Conn, r *Request) error {
 	roots := make([]string, 0, len(r.Roots))
 	for _, p := range r.Roots {
@@ -441,6 +452,7 @@ func (b *realBackend) lock(c Conn, r *Request) error {
 	type project struct {
 		path string
 		sid  *windows.SID
+		ws   *workspace
 	}
 	var projects []project
 	for _, p := range r.Projects {
@@ -456,62 +468,82 @@ func (b *realBackend) lock(c Conn, r *Request) error {
 		if b.machine.CheckFolder(path) != nil {
 			continue
 		}
-		addPath(&ws.Folders, path)
-		projects = append(projects, project{path, sid})
+		projects = append(projects, project{path, sid, ws})
 	}
-	var gone []string
-	for _, p := range b.st.Denied {
+	var lockable []string
+	var unlocked []Unlocked
+	err := c.AsCaller(func() error {
+		for _, root := range roots {
+			if err := b.machine.CheckFolder(root); err != nil {
+				unlocked = append(unlocked, Unlocked{Path: root, Reason: err.Error()})
+				continue
+			}
+			if _, err := os.Stat(root); err != nil {
+				continue // locked once it is there
+			}
+			// The walk runs as the service: it only goes where the owner could make the change too.
+			if err := canChangeRights(root); err != nil {
+				unlocked = append(unlocked, Unlocked{Path: root, Reason: "you cannot change its rights"})
+				continue
+			}
+			lockable = append(lockable, root)
+			unlocked = append(unlocked, openInside(root)...)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	for _, root := range lockable {
+		if addPath(&b.st.Denied, root) || b.removing(root) {
+			b.queueWalk(root, false)
+		}
+	}
+	for _, p := range append([]string(nil), b.st.Denied...) {
 		still := false
 		for _, root := range roots {
 			if strings.EqualFold(p, root) {
 				still = true
 			}
 		}
-		if !still {
-			gone = append(gone, p)
+		if !still && !b.removing(p) {
+			b.queueWalk(p, true)
 		}
-	}
-	var lockable []string
-	var unlocked []Unlocked
-	for _, root := range roots {
-		if err := b.machine.CheckFolder(root); err != nil {
-			unlocked = append(unlocked, Unlocked{Path: root, Reason: err.Error()})
-			continue
-		}
-		lockable = append(lockable, root)
-		addPath(&b.st.Denied, root)
 	}
 	b.st.Roots = roots
+	// A project's .git and the folders above it up to a root: the .git to read and write (worktrees, commits),
+	// the others to pass through only.
+	type change struct {
+		path    string
+		sid     *windows.SID
+		mask    uint32
+		inherit bool
+	}
+	var changes []change
+	tops := b.tops()
+	for _, p := range projects {
+		git := p.path + `\.git`
+		if info, err := os.Stat(git); err != nil || !info.IsDir() {
+			continue
+		}
+		addPath(&p.ws.Folders, git)
+		changes = append(changes, change{git, p.sid, MaskModify, true})
+		for _, dir := range TraverseChain(git, tops...) {
+			addPath(&p.ws.Folders, dir)
+			changes = append(changes, change{dir, p.sid, MaskTraverse, false})
+		}
+	}
 	if err := writeState(b.dir, b.st); err != nil {
 		return err
 	}
-	err := c.AsCaller(func() error {
-		for _, p := range gone {
-			if err := revoke(p, b.group); err != nil {
-				b.log("cannot take the lock off " + p + ": " + err.Error())
-				continue
-			}
-			b.st.Denied = without(b.st.Denied, p)
-		}
-		for _, root := range lockable {
-			if b.ctx.Err() != nil {
+	b.wakeWalker()
+	err = c.AsCaller(func() error {
+		for _, ch := range changes {
+			if err := b.ctx.Err(); err != nil {
 				return errors.New("the service is stopping")
 			}
-			if _, err := os.Stat(root); err != nil {
-				continue
-			}
-			if err := denyRoot(root, b.group); err != nil {
-				unlocked = append(unlocked, Unlocked{Path: root, Reason: err.Error()})
-				continue
-			}
-			unlocked = append(unlocked, openInside(root)...)
-		}
-		for _, p := range projects {
-			if _, err := os.Stat(p.path); err != nil {
-				continue
-			}
-			if err := grant(p.path, p.sid, MaskRead, true); err != nil {
-				unlocked = append(unlocked, Unlocked{Path: p.path, Reason: err.Error()})
+			if err := grant(b.ctx, ch.path, ch.sid, ch.mask, ch.inherit); err != nil {
+				unlocked = append(unlocked, Unlocked{Path: ch.path, Reason: err.Error()})
 			}
 		}
 		return nil
@@ -526,6 +558,26 @@ func (b *realBackend) lock(c Conn, r *Request) error {
 	return err
 }
 
+// removing: a pass that takes the lock off p is waiting or running.
+func (b *realBackend) removing(p string) bool {
+	for _, w := range b.st.Walks {
+		if w.Remove && !w.Finished && strings.EqualFold(w.Path, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// canChangeRights checks that the calling thread's user may change path's rights.
+func canChangeRights(path string) error {
+	h, err := windows.CreateFile(utf16(path), windows.WRITE_DAC|windows.READ_CONTROL,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
+		windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	if err != nil {
+		return err
+	}
+	return windows.CloseHandle(h)
+}
 func without(list []string, p string) []string {
 	out := list[:0:0]
 	for _, f := range list {
@@ -634,7 +686,7 @@ func (b *realBackend) Ensure(c Conn, r *Request) error {
 			if err := b.ctx.Err(); err != nil {
 				return errors.New("the service is stopping")
 			}
-			if err := grant(ch.path, ch.sid, ch.mask, ch.inherit); err != nil {
+			if err := grant(b.ctx, ch.path, ch.sid, ch.mask, ch.inherit); err != nil {
 				if ch.soft {
 					b.log("tools: " + err.Error())
 					continue
@@ -698,6 +750,9 @@ func (b *realBackend) Start(c Conn, r *Request) (Process, error) {
 	if snap.Network != "" {
 		return nil, errors.New(snap.Network)
 	}
+	if msg := b.protecting(); msg != "" {
+		return nil, errors.New(msg)
+	}
 	w, ok := (*b.users.Load())[r.Workspace]
 	if !ok {
 		return nil, errors.New("the workspace has no user yet")
@@ -748,7 +803,7 @@ func (b *realBackend) remove(id string, force bool) (left []string, err error) {
 	}
 	if sid, err := windows.StringToSid(ws.SID); err == nil {
 		for _, f := range ws.Folders {
-			if err := revoke(f, sid); err != nil {
+			if err := revoke(b.ctx, f, sid); err != nil {
 				b.log(err.Error())
 				left = append(left, f)
 			}
@@ -800,13 +855,7 @@ func (b *realBackend) removeAll() []string {
 		b.log("cannot remove the network filters: " + err.Error())
 	}
 	if sid, _, _, err := windows.LookupSID("", GroupName); err == nil {
-		for _, f := range append(append([]string(nil), b.st.Denied...), b.st.GroupFolders...) {
-			if err := revoke(f, sid); err != nil {
-				b.log(err.Error())
-				left = append(left, f)
-			}
-		}
-		b.st.Denied, b.st.GroupFolders = nil, nil
+		left = append(left, b.removeAllFolders(sid)...)
 		if err := removeAllAccountRights(sid); err != nil {
 			b.log("cannot take the logon rights of " + GroupName + ": " + err.Error())
 		}
@@ -822,5 +871,33 @@ func (b *realBackend) removeAll() []string {
 			}
 		}
 	}
+	return left
+}
+
+// removeAllFolders takes the group's entries off every root, with what each root passed down, and off the tool
+// folders. It returns the folders that kept one.
+func (b *realBackend) removeAllFolders(sid *windows.SID) []string {
+	var left []string
+	b.group = sid
+	for _, f := range b.st.Denied {
+		live := &liveWalk{path: f, remove: true, started: time.Now()}
+		b.log("taking the lock off " + f)
+		err := b.walkRoot(b.ctx, live)
+		if err == nil && live.p.Errors.Load() > 0 {
+			err = errors.New(live.p.FirstError())
+		}
+		if err != nil {
+			b.log("cannot take the lock off " + f + ": " + err.Error())
+			left = append(left, f)
+		}
+	}
+	for _, f := range b.st.GroupFolders {
+		if err := revoke(b.ctx, f, sid); err != nil {
+			b.log(err.Error())
+			left = append(left, f)
+		}
+	}
+	b.st.Denied, b.st.GroupFolders, b.st.Walks = nil, nil, nil
+	_ = writeState(b.dir, b.st)
 	return left
 }
