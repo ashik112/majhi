@@ -47,12 +47,14 @@ export function AddDialog({
   // A linked service opens its card once the catalog is here.
   const linked = useRef(false);
   useEffect(() => {
-    if (linked.current || service === undefined || cards.length === 0) return;
+    if (linked.current || service === undefined || !catalog.isSuccess || cards.length === 0) return;
     linked.current = true;
-    const card = cards.find((c) => [...c.services, ...c.others].some((s) => s.id === service));
+    const card = cards.find(
+      (c) => c.id === service || [...c.services, ...c.others].some((s) => s.id === service),
+    );
     if (card !== undefined) setPicked(card);
     else setQuery(service);
-  }, [cards, service]);
+  }, [cards, service, catalog.isSuccess]);
 
   /** Connections of this workspace (and Global) that belong to a card. */
   const heldBy = (card: AddCard) => {
