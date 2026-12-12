@@ -1,20 +1,30 @@
 import { randomUUID } from "node:crypto";
 import { rename, rm, stat, writeFile } from "node:fs/promises";
-import { isAbsolute, relative, sep } from "node:path";
+import { posix, win32 } from "node:path";
 
 /**
  * The one path containment rule: true when `path` is `root` or lies inside it. It reads the paths as
  * written (no symlinks), so a caller that must stop links resolves both with `realpath` first. A name
  * that only starts with dots (`..cache`) is inside; `..` and `../x` are not.
+ *
+ * On Windows both slashes count, drive letters and names compare without case (as NTFS does), a path
+ * on another drive or share is outside, and a drive-relative path (`C:` or `C:x`, which means the
+ * current folder of that drive) is never inside anything.
  */
-export function isInside(path: string, root: string): boolean {
-  const rel = relative(root, path);
-  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+export function isInside(path: string, root: string, platform: NodeJS.Platform = process.platform): boolean {
+  const p = platform === "win32" ? win32 : posix;
+  if (platform === "win32" && (DRIVE_RELATIVE.test(path) || DRIVE_RELATIVE.test(root))) return false;
+  const rel = p.relative(root, path);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${p.sep}`) && !p.isAbsolute(rel));
 }
 
+/** `C:` or `C:x`: a drive letter with no separator after it. */
+const DRIVE_RELATIVE = /^[A-Za-z]:(?![\\/])/;
+
 /** True when `path` lies inside `root` and is not `root` itself. Same reading rules as `isInside`. */
-export function isBelow(path: string, root: string): boolean {
-  return isInside(path, root) && relative(root, path) !== "";
+export function isBelow(path: string, root: string, platform: NodeJS.Platform = process.platform): boolean {
+  const p = platform === "win32" ? win32 : posix;
+  return isInside(path, root, platform) && p.relative(root, path) !== "";
 }
 
 /** True when `path` is a folder the server can see. Follows symlinks. */

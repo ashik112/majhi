@@ -3,6 +3,7 @@ import { gitOk, localBranchExists, uncommitted } from "../../code/git/git.ts";
 import { checkedOutAt } from "../../code/git/merge.ts";
 import { commitsSinceStart } from "../../code/git/since-start.ts";
 import { UserError } from "../../platform/errors.ts";
+import { isInside } from "../../platform/fs.ts";
 
 /**
  * Which repos of a task a ship sends, and into which branch. A repo the task did not change is left
@@ -190,7 +191,8 @@ export async function targetRefusal(
     return `${into} in ${repo.project} is a task branch. Ship into the repo's base or a branch you work on, never a task's branch.`;
   }
   const at = (await checkedOutAt(repo.source).catch(() => new Map<string, string>())).get(into);
-  if (at !== undefined && (at === tasksDir || at.startsWith(`${tasksDir}/`))) {
+  // git on Windows prints `C:/...` while majhi's folders read `C:\...`: compare as paths, not text.
+  if (at !== undefined && isInside(at, tasksDir)) {
     return `${into} in ${repo.project} is checked out in a task's worktree (${at}). Ship into the repo's base or a branch you work on.`;
   }
   return undefined;

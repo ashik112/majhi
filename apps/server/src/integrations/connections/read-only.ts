@@ -1,5 +1,6 @@
 import { realpathSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { isInside } from "../../platform/fs.ts";
 import { parseLine, ShellParseError, type SimpleCommand } from "./shell.ts";
 
 /**
@@ -411,11 +412,10 @@ export function insideRoots(word: string, scope: Pick<ReadScope, "roots" | "cwd"
   if (word.includes("$") || word.includes("`")) return false;
   if (word === "-" || word === "") return true;
   if (word.startsWith("~")) return false;
+  // `C:x` on Windows means the current folder of drive C, which is not the task's.
+  if (/^[A-Za-z]:(?![\\/])/.test(word) && process.platform === "win32") return false;
   const full = realOf(isAbsolute(word) ? resolve(word) : resolve(scope.cwd, word));
-  return scope.roots.some((root) => {
-    const base = realOf(resolve(root));
-    return full === base || full.startsWith(base.endsWith(sep) ? base : base + sep);
-  });
+  return scope.roots.some((root) => isInside(full, realOf(resolve(root))));
 }
 
 function filesRead(args: readonly string[], scope: ReadScope): boolean {

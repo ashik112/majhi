@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
-import { isAbsolute, join, normalize, relative, resolve } from "node:path";
+import { isAbsolute, join, normalize, resolve } from "node:path";
 import { errorMessage, UserError } from "../../platform/errors.ts";
+import { isInside } from "../../platform/fs.ts";
 import { defaultDir } from "./state.ts";
 
 /** Mount points that are the container's own plumbing, not folders the owner shared. */
@@ -49,9 +50,7 @@ export function hostDestinationEnv(): DestinationEnv {
 export async function checkDestination(home: string, input: string, env: DestinationEnv): Promise<string> {
   if (!isAbsolute(input)) throw new UserError("Choose a folder by its full path.");
   const path = resolve(normalize(input));
-  const rel = relative(home, path);
-  const insideHome = rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
-  if (insideHome && path !== defaultDir(home) && !path.startsWith(`${defaultDir(home)}/`)) {
+  if (isInside(path, home) && !isInside(path, defaultDir(home))) {
     throw new UserError(
       "Choose a folder outside the majhi home. Backups kept inside it would be backed up again.",
     );

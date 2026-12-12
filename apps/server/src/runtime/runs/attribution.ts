@@ -188,11 +188,31 @@ async function gitDirsOf(repos: readonly { source?: string | undefined }[]): Pro
   for (const { source } of repos) {
     if (source === undefined) continue;
     const dir = join(source, ".git");
-    dirs.add(dir);
+    for (const form of gitDirForms(dir)) dirs.add(form);
     const real = await realpath(dir).catch(() => undefined);
-    if (real !== undefined) dirs.add(real);
+    if (real !== undefined) for (const form of gitDirForms(real)) dirs.add(form);
   }
   return [...dirs];
+}
+
+/**
+ * The ways the hooks may see a git folder. On Windows git prints `C:/x/.git` and Git Bash's `pwd -P`
+ * `/c/x/.git`, while majhi writes `C:\x\.git`; the hook compares text, so it gets all three. Elsewhere
+ * the path as it is.
+ */
+export function gitDirForms(dir: string, platform: NodeJS.Platform = process.platform): string[] {
+  if (platform !== "win32") return [dir];
+  const forward = dir.replace(/\\/g, "/");
+  const drive = /^([A-Za-z]):\//.exec(forward);
+  const upper = drive === null ? forward : `${forward[0]?.toUpperCase()}${forward.slice(1)}`;
+  return [
+    ...new Set([
+      dir,
+      forward,
+      upper,
+      ...(drive === null ? [] : [`/${drive[1]?.toLowerCase()}${forward.slice(2)}`]),
+    ]),
+  ];
 }
 
 /** The org's commit identity for a task, or majhi's own when the org has none. */
