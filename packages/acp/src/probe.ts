@@ -107,6 +107,7 @@ export async function cliVersion(tool: ToolId, options: RuntimeOptions): Promise
   const env: Record<string, string> = { PATH: options.base.PATH };
   if (options.base.TMPDIR) env.TMPDIR = options.base.TMPDIR;
   if (options.base.LANG) env.LANG = options.base.LANG;
+  if (options.base.ELECTRON_RUN_AS_NODE) env.ELECTRON_RUN_AS_NODE = options.base.ELECTRON_RUN_AS_NODE;
   const res = await execTool(
     options,
     undefined,
