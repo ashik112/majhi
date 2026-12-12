@@ -2,6 +2,90 @@
  * The desktop app's rules, kept free of Electron so they can be tested: which addresses the window may
  * load, what the server is started with, and how the login shell's PATH and the server's start are read.
  */
+import { posix, win32 } from "node:path";
+
+/** The system the app runs on, as `process.platform` names it. */
+export type Platform = NodeJS.Platform;
+
+/** What differs between Windows and macOS or Linux, for one system. */
+export interface PlatformRules {
+  /** What separates folders in PATH and in majhi's PATH-style lists. */
+  delimiter: string;
+  /** Whether PATH comes from the login shell (macOS, Linux) or from the app's own environment (Windows). */
+  loginShellPath: boolean;
+  /** The host helper's file name. */
+  helper: string;
+  /**
+   * Whether the server is stopped by closing its stdin (Windows, where no signal reaches a child) rather than
+   * by SIGTERM. A crashed app closes it too, so the server never outlives the app there.
+   */
+  stopByStdin: boolean;
+  /** Whether the adapters start as the app's own binary with their JS (Windows), not through sh commands. */
+  adaptersAsJson: boolean;
+  join: (...parts: string[]) => string;
+}
+
+export function platformRules(platform: Platform): PlatformRules {
+  if (platform === "win32") {
+    return {
+      delimiter: ";",
+      loginShellPath: false,
+      helper: "majhi-host.exe",
+      stopByStdin: true,
+      adaptersAsJson: true,
+      join: win32.join,
+    };
+  }
+  return {
+    delimiter: ":",
+    loginShellPath: true,
+    helper: "majhi-host",
+    stopByStdin: false,
+    adaptersAsJson: false,
+    join: posix.join,
+  };
+}
+
+/** The command that prints a process's command line (empty or failing once it is gone). */
+export function commandLineQuery(platform: Platform, pid: number): { command: string; args: string[] } {
+  if (platform === "win32") {
+    return {
+      command: "powershell.exe",
+      args: [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `(Get-CimInstance Win32_Process -Filter 'ProcessId=${Math.trunc(pid)}').CommandLine`,
+      ],
+    };
+  }
+  return { command: "ps", args: ["-o", "command=", "-p", String(pid)] };
+}
+
+/** Windows: ends a process and everything it started, at once. */
+export function forceKillTree(pid: number): { command: string; args: string[] } {
+  return { command: "taskkill", args: ["/PID", String(Math.trunc(pid)), "/T", "/F"] };
+}
+
+/** The bundled adapters' JS entries, by bin name (`stage/majhi/bin/adapters/adapters.json`, Windows only). */
+export const ADAPTER_TOOLS: Record<string, "claude" | "codex"> = {
+  "claude-agent-acp": "claude",
+  "codex-acp": "codex",
+};
+
+/**
+ * Windows: the adapters as JSON commands for MAJHI_ADAPTER_CLAUDE and MAJHI_ADAPTER_CODEX, the app's own binary
+ * running each adapter's JS (ELECTRON_RUN_AS_NODE is in every run's environment). Windows cannot start the sh
+ * commands macOS and Linux use, and Node cannot start a `.cmd` without a shell.
+ */
+export function adapterCommands(execPath: string, entries: Readonly<Record<string, string>>): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [bin, js] of Object.entries(entries)) {
+    const tool = ADAPTER_TOOLS[bin];
+    if (tool !== undefined) env[`MAJHI_ADAPTER_${tool.toUpperCase()}`] = JSON.stringify([execPath, js]);
+  }
+  return env;
+}
 
 /** The address majhi listens on. Only loopback: the app never opens majhi to the network. */
 export const LOOPBACK = "127.0.0.1";
@@ -46,10 +130,10 @@ export interface Bundle {
   helper: string;
   /** Codex's launcher and majhi's hook for it, `codex/` (docker/codex). */
   codexGate: string;
-  /** The Codex the bundled codex-acp starts: `@openai/codex`'s `bin/codex.js`. */
-  codexJs: string;
   /** Folders agent runs must be able to read inside the sandbox: the app's own files. */
   read: readonly string[];
+  /** Windows: each adapter's JS entry by bin name, run by the app's own binary (see `adapterCommands`). */
+  adapterEntries?: Readonly<Record<string, string>>;
 }
 
 /** The secrets key, under the owner's home: where `make up` and the host helper keep it too. */
@@ -69,15 +153,19 @@ export function serverEnv(input: {
   version: string;
   home: string;
   hostToken: string;
+  platform: Platform;
+  /** The app's own binary (`process.execPath`), which runs the adapters on Windows. */
+  execPath: string;
 }): Record<string, string> {
-  const env = ownEnv(input.base);
+  const rules = platformRules(input.platform);
+  const env = ownEnv(input.base, input.platform);
   const origin = originOf(input.port);
   const own = new Set([input.bundle.adapters, input.bundle.node]);
-  const shell = [...new Set(input.shellPath.split(":"))].filter((p) => p !== "" && !own.has(p));
+  const shell = [...new Set(input.shellPath.split(rules.delimiter))].filter((p) => p !== "" && !own.has(p));
   const path = [input.bundle.adapters, ...shell, input.bundle.node];
   return {
     ...env,
-    PATH: path.join(":"),
+    PATH: path.join(rules.delimiter),
     ELECTRON_RUN_AS_NODE: "1",
     MAJHI_RUNNER: "sandbox",
     MAJHI_HOST: LOOPBACK,
@@ -85,25 +173,32 @@ export function serverEnv(input: {
     MAJHI_ORIGIN: origin,
     MAJHI_BROWSER_ORIGIN: origin,
     MAJHI_WEB_DIST: input.bundle.webDist,
-    MAJHI_SANDBOX_READ: input.bundle.read.join(":"),
+    MAJHI_SANDBOX_READ: input.bundle.read.join(rules.delimiter),
+    // No MAJHI_CODEX_JS: the app ships no Codex, the server finds the one the owner installed.
     MAJHI_CODEX_GATE: input.bundle.codexGate,
-    MAJHI_CODEX_JS: input.bundle.codexJs,
-    // The app's own Node runs Codex and its hook: the owner's may be too old.
-    MAJHI_CODEX_NODE: `${input.bundle.node}/node`,
+    // The app's own Node runs Codex and its hook: the owner's may be too old. Windows has no gate for Codex yet,
+    // and the server refuses a native Codex session there.
+    ...(input.platform === "win32" ? {} : { MAJHI_CODEX_NODE: `${input.bundle.node}/node` }),
+    ...(rules.adaptersAsJson ? adapterCommands(input.execPath, input.bundle.adapterEntries ?? {}) : {}),
+    ...(rules.stopByStdin ? { MAJHI_STDIN_STOP: "on" } : {}),
     MAJHI_VERSION: input.version,
     MAJHI_INSTALL: "desktop",
-    MAJHI_SECRETS_KEY_FILE: `${input.home}/${SECRETS_KEY}`,
+    MAJHI_SECRETS_KEY_FILE: rules.join(input.home, SECRETS_KEY),
     MAJHI_HOST_TOKEN: input.hostToken,
     // The app's server is the owner's real majhi, so it reads chat apps. A Docker majhi on 7070 is opened instead.
     MAJHI_CHATS: "on",
   };
 }
 
-/** The app's environment without Electron's or majhi's own settings, which the app sets itself. */
-function ownEnv(base: Readonly<Record<string, string | undefined>>): Record<string, string> {
+/**
+ * The app's environment without Electron's or majhi's own settings, which the app sets itself. On Windows, where
+ * names are case-blind, PATH is dropped in any spelling (`Path`), so the one the app sets is the only one.
+ */
+function ownEnv(base: Readonly<Record<string, string | undefined>>, platform: Platform): Record<string, string> {
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(base)) {
     if (value === undefined || key.startsWith("ELECTRON_") || key.startsWith("MAJHI_")) continue;
+    if (platform === "win32" && key.toUpperCase() === "PATH") continue;
     env[key] = value;
   }
   return env;
@@ -118,9 +213,10 @@ export function helperEnv(input: {
   shellPath: string;
   origin: string;
   hostToken: string;
+  platform: Platform;
 }): Record<string, string> {
   return {
-    ...ownEnv(input.base),
+    ...ownEnv(input.base, input.platform),
     PATH: input.shellPath,
     MAJHI_URL: input.origin,
     MAJHI_HOST_TOKEN: input.hostToken,

@@ -9,7 +9,9 @@ import { app, BrowserWindow, dialog, session, shell } from "electron";
 import {
   type Bundle,
   COMMON_PATHS,
+  commandLineQuery,
   DEFAULT_PORT,
+  forceKillTree,
   helperEnv,
   isListeningLine,
   isMajhiHealth,
@@ -19,8 +21,11 @@ import {
   originOf,
   PRINT_PATH,
   parseShellPath,
+  platformRules,
   serverEnv,
 } from "./rules.ts";
+
+const platform = platformRules(process.platform);
 
 /** How long the server may take to start before the window says so. A first start migrates the database. */
 const START_TIMEOUT_MS = 120_000;
@@ -68,12 +73,29 @@ function bundle(): Bundle {
     webDist: join(root, "web"),
     adapters: join(root, "bin", "adapters"),
     node: join(root, "bin", "node"),
-    helper: join(root, "bin", "majhi-host"),
+    helper: join(root, "bin", platform.helper),
     codexGate: join(root, "codex"),
-    codexJs: join(root, "server", "node_modules", "@openai", "codex", "bin", "codex.js"),
     // The bundled `node` runs the app's own binary, so runs must read the whole app, not just its resources.
     read: [app.isPackaged ? dirname(process.resourcesPath) : root],
+    ...(platform.adaptersAsJson ? { adapterEntries: adapterEntries(root) } : {}),
   };
+}
+
+/** Windows: the adapters' JS entries stage.mjs recorded, as absolute paths. */
+function adapterEntries(root: string): Record<string, string> {
+  try {
+    const listed: unknown = JSON.parse(readFileSync(join(root, "bin", "adapters", "adapters.json"), "utf8"));
+    const entries: Record<string, string> = {};
+    if (typeof listed === "object" && listed !== null) {
+      for (const [bin, file] of Object.entries(listed)) {
+        if (typeof file === "string") entries[bin] = join(root, file);
+      }
+    }
+    return entries;
+  } catch (err) {
+    log(`Could not read the adapters list: ${err instanceof Error ? err.message : String(err)}`);
+    return {};
+  }
 }
 
 /** majhi's icon, for the window and the taskbar where the system does not take it from the app. */
@@ -83,8 +105,12 @@ function windowIcon(): string {
     : join(app.getAppPath(), "build", "icon.png");
 }
 
-/** The login shell's PATH: an app opened from the Finder or a launcher gets a bare one. */
+/**
+ * The login shell's PATH: an app opened from the Finder or a launcher gets a bare one. A Windows app gets the
+ * owner's full PATH from the system, so it is taken as it is.
+ */
 function shellPath(): Promise<string> {
+  if (!platform.loginShellPath) return Promise.resolve(process.env.PATH ?? "");
   const fallback = [...(process.env.PATH ?? "").split(":"), ...COMMON_PATHS].filter(Boolean).join(":");
   const sh = process.env.SHELL || (process.platform === "darwin" ? "/bin/zsh" : "/bin/sh");
   return new Promise((resolve) => {
@@ -139,10 +165,19 @@ function recordStarted(): void {
 
 /** The command line of a running process, or undefined when it is gone. */
 function commandOf(pid: number): Promise<string | undefined> {
+  const query = commandLineQuery(process.platform, pid);
   return new Promise((resolve) => {
-    execFile("ps", ["-o", "command=", "-p", String(pid)], { timeout: 5_000 }, (err, stdout) =>
+    execFile(query.command, query.args, { timeout: 10_000, windowsHide: true }, (err, stdout) =>
       resolve(err ? undefined : String(stdout).trim() || undefined),
     );
+  });
+}
+
+/** Windows: ends a process and all it started, with no grace (Windows has no SIGTERM for a child). */
+function killTree(pid: number): Promise<void> {
+  const kill = forceKillTree(pid);
+  return new Promise((resolve) => {
+    execFile(kill.command, kill.args, { timeout: 10_000, windowsHide: true }, () => resolve());
   });
 }
 
@@ -164,6 +199,11 @@ async function endLeftovers(): Promise<void> {
     // Only a process that is still this app's: a process id is reused once its process is gone.
     if (!(await commandOf(pid))?.includes(mark)) continue;
     log(`Ending the majhi process ${pid} an earlier launch left running.`);
+    // On Windows the server stopped itself when the app's end closed its stdin; what is left gets no grace.
+    if (process.platform === "win32") {
+      await killTree(pid);
+      continue;
+    }
     try {
       process.kill(pid, "SIGTERM");
       for (let i = 0; i < STOP_GRACE_MS / 250 && (await commandOf(pid)) !== undefined; i++) {
@@ -209,8 +249,10 @@ function startHelper(at: string): void {
       shellPath: pathForRuns ?? process.env.PATH ?? "",
       origin: at,
       hostToken,
+      platform: process.platform,
     }),
     stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
   });
   helper = child;
   recordStarted();
@@ -239,8 +281,15 @@ async function startServer(port: number): Promise<void> {
     version: app.getVersion(),
     home: homedir(),
     hostToken,
+    platform: process.platform,
+    execPath: process.execPath,
   });
-  const child = spawn(process.execPath, [files.serverMain], { env, stdio: ["ignore", "pipe", "pipe"] });
+  // On Windows the server stops when its stdin closes (see stopChild); elsewhere SIGTERM stops it.
+  const child = spawn(process.execPath, [files.serverMain], {
+    env,
+    stdio: [platform.stopByStdin ? "pipe" : "ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
   server = child;
   recordStarted();
   let ready = false;
@@ -398,18 +447,31 @@ async function stopServer(): Promise<void> {
   rmSync(STATE_FILE, { force: true });
 }
 
+/**
+ * Stops a child, giving it STOP_GRACE_MS. On Windows no signal reaches a child (kill() ends it at once): the
+ * server is asked to stop by closing its stdin, and whatever is left after the grace, with all it started,
+ * is ended by taskkill. The helper has nothing to finish there and is ended at once.
+ */
 function stopChild(child: ChildProcess | undefined): Promise<void> {
   if (child === undefined || child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  const windows = process.platform === "win32";
   return new Promise((resolve) => {
-    const force = setTimeout(() => {
+    const forceKill = () => {
+      if (windows && child.pid !== undefined) return killTree(child.pid);
       child.kill("SIGKILL");
-      resolve();
-    }, STOP_GRACE_MS);
+      return Promise.resolve();
+    };
+    const force = setTimeout(() => void forceKill().then(resolve), STOP_GRACE_MS);
     child.once("exit", () => {
       clearTimeout(force);
       resolve();
     });
-    child.kill("SIGTERM");
+    if (!windows) child.kill("SIGTERM");
+    else if (child.stdin !== null) child.stdin.end();
+    else {
+      clearTimeout(force);
+      void forceKill().then(resolve);
+    }
   });
 }
 

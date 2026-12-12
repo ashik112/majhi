@@ -20,6 +20,18 @@ mac:
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+win:
+  target: nsis
+  icon: build/icon.png
+  executableName: majhi
+# A per-user install in one click: no administrator, no questions. Start menu and desktop shortcuts named majhi.
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: majhi
+  artifactName: majhi-setup-${version}-${arch}.${ext}
 linux:
   target: AppImage
   executableName: majhi
