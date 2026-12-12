@@ -146,16 +146,22 @@ export async function planConnections(
     hostServices: [],
   };
   const setBy = new Map<string, string>();
-  const setVar = (owner: string, name: string, value: string) => {
+  /**
+   * Sets a variable and answers the name it got. With `spare`, a name another connection already
+   * set goes to the spare instead, so two sign-ins to one service both reach the run.
+   */
+  const setVar = (owner: string, name: string, value: string, spare?: string): string | undefined => {
     const first = setBy.get(name);
     if (first !== undefined && first !== owner) {
+      if (spare !== undefined && spare !== name) return setVar(owner, spare, value);
       plan.problems.push(
-        `${name} is set by ${first} and ${owner}; the run gets ${first}'s. Rename one with connections.renameVar.`,
+        `${name} is set by ${first} and ${owner}; the run gets ${first}'s. Rename the variable on one of them in Connections.`,
       );
-      return;
+      return undefined;
     }
     setBy.set(name, owner);
     plan.env[name] = value;
+    return name;
   };
   const secretOf = async (
     owner: string,
@@ -426,8 +432,9 @@ async function mcpServer(
   gate: (h: HeldConnection, extra?: Partial<GateConnection>) => void,
   use: (h: HeldConnection, line: string) => void,
   oauth: PlanDeps["oauth"],
-  setVar: (owner: string, name: string, value: string) => void,
+  setVar: (owner: string, name: string, value: string, spare?: string) => string | undefined,
 ): Promise<void> {
+  let tokenName: string | undefined;
   const c: ConnectionConfig = h.connection;
   const lists = activeLists(c.type, c.fields ?? {}).map((l) => l.key);
   if (textValue(c, "transport") === "local") {
@@ -457,7 +464,7 @@ async function mcpServer(
       plan.secrets.push({ name: `${h.id}.oauth`, value: answer.token });
       // The service's own command-line tool reads the same sign-in from a variable.
       const tokenVar = serviceByUrl(url)?.tokenVar;
-      if (tokenVar !== undefined) setVar(h.id, tokenVar, answer.token);
+      if (tokenVar !== undefined) tokenName = setVar(h.id, tokenVar, answer.token, spareVar(tokenVar, h.id));
     }
     const type = textValue(c, "protocol") === "sse" ? "sse" : "http";
     const products = productsOf(c);
@@ -473,7 +480,7 @@ async function mcpServer(
           ...cliGate(c),
         });
       }
-      use(h, useLine(h));
+      use(h, useLine(h, false, tokenName));
       return;
     }
     plan.servers.push({ type, name: h.id, url, headers });
@@ -484,7 +491,18 @@ async function mcpServer(
     writeTools: words(textValue(c, "write_tools")),
     ...cliGate(c),
   });
-  use(h, useLine(h));
+  use(h, useLine(h, false, tokenName));
+}
+
+/**
+ * The variable a second sign-in to the same service gets: the connection's id before the usual
+ * name, so it still ends like a credential and the gate still guards it.
+ */
+export function spareVar(name: string, id: string): string {
+  return `${id
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")}_${name}`;
 }
 
 /** The command-line tools of a signed-in service that gives its token as a variable, for the gate. */
@@ -506,7 +524,7 @@ export function productsOf(c: ConnectionConfig): ServiceProduct[] {
  * How an agent uses one connection, in one line, from its definition alone: never a value. `current`
  * marks the kubectl context a run's kubeconfig starts in.
  */
-export function useLine(h: HeldConnection, current = false): string {
+export function useLine(h: HeldConnection, current = false, tokenName?: string): string {
   const c = h.connection;
   switch (c.type) {
     case "kubectl": {
@@ -531,7 +549,12 @@ export function useLine(h: HeldConnection, current = false): string {
       const service = textValue(c, "auth") === "oauth" ? serviceByUrl(textValue(c, "url") ?? "") : undefined;
       if (service?.tokenVar === undefined) return servers;
       const clis = service.clis ?? [];
-      return `${servers} Variable ${service.tokenVar} holds the sign-in${clis.length > 0 ? ` for ${clis.join(", ")}` : ""}. Commands that change something ask the owner first.`;
+      const tools = clis.length > 0 ? ` for ${clis.join(", ")}` : "";
+      const held =
+        tokenName === undefined || tokenName === service.tokenVar
+          ? `Variable ${service.tokenVar} holds the sign-in${tools}.`
+          : `Variable ${tokenName} holds this account's sign-in${tools}: give it to the command as ${service.tokenVar}.`;
+      return `${servers} ${held} Commands that change something ask the owner first.`;
     }
     case "browser":
       return `MCP server ${h.id} (${browserServer(textValue(c, "server")).label}), with its own browser profile.`;

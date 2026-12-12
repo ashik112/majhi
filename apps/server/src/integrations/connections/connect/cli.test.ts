@@ -16,7 +16,11 @@ describe("what a run of one workspace gets of a tool's sign-in", () => {
     acme: { connections: { vercel: cli("vercel", "ops@acme.example"), aws: cli("aws", "acme-prod") } },
     globex: { connections: { "vercel-2": cli("vercel", "dev@globex.example") } },
   };
-  const deps = (oauth = async () => ({ problem: "none" })) => ({
+  const deps = (
+    oauth: (id: string) => Promise<{ token: string } | { problem: string }> = async () => ({
+      problem: "none",
+    }),
+  ) => ({
     secrets: { get: async () => undefined },
     connectionDir: (id: string) => connectionDir(home, id),
     oauth,
@@ -46,5 +50,29 @@ describe("what a run of one workspace gets of a tool's sign-in", () => {
     ]);
     // Its changes ask first.
     expect(plan.gate.find((g) => g.id === "vercel")?.clis).toEqual(["vercel"]);
+  });
+
+  it("gives two sign-ins to one service each their own variable, both guarded", async () => {
+    const signedIn = (name: string): ConnectionConfig => ({
+      type: "mcp",
+      name,
+      fields: { transport: "remote", url: "https://accounts.mcp.digitalocean.com/mcp", auth: "oauth" },
+    });
+    const held = runConnections({
+      agent: { id: "acme-dev", scope: "acme" },
+      task: { org: "acme", connections: [] },
+      orgs: { acme: { connections: { digitalocean: signedIn("One"), "digitalocean-2": signedIn("Two") } } },
+    });
+    const plan = await planConnections(
+      held,
+      "/run",
+      deps(async (id: string) => ({ token: `token-of-${id}` })),
+    );
+    expect(plan.problems).toEqual([]);
+    const vars = Object.keys(plan.env).filter((k) => k.endsWith("DIGITALOCEAN_ACCESS_TOKEN"));
+    expect(vars.sort()).toEqual(["DIGITALOCEAN_2_DIGITALOCEAN_ACCESS_TOKEN", "DIGITALOCEAN_ACCESS_TOKEN"]);
+    expect(new Set(vars.map((k) => plan.env[k])).size).toBe(2);
+    const two = plan.uses.find((u) => u.id === "digitalocean-2");
+    expect(JSON.stringify(two)).toContain("DIGITALOCEAN_2_DIGITALOCEAN_ACCESS_TOKEN");
   });
 });
