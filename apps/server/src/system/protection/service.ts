@@ -109,6 +109,8 @@ export class ClientProtection {
   private turningOn: Promise<ProtectionTurnOn> | undefined;
   /** Client workspaces added, or whose runs were held back, while protection was off. */
   private readonly waiting = new Set<string>();
+  /** Workspaces whose Windows user this server set up (ensure is idempotent; this only saves a call). */
+  private readonly ensured = new Set<string>();
   /** The roots last locked, as the helper's arguments: locked again when they change. */
   private lockedRoots: string | undefined;
 
@@ -162,6 +164,17 @@ export class ClientProtection {
       update: s.running && s.version !== undefined && s.current !== undefined && s.version < s.current,
       ...(s.protecting === true ? { protecting: { percent: s.percent ?? 0, eta: s.eta ?? 0 } } : {}),
     };
+  }
+
+  /**
+   * Whether the owner turned client protection on: the service is installed. It is opt-in, so off means client
+   * runs start as the owner. Installed but not working means they are refused (`ready`), never quietly run as the
+   * owner instead.
+   */
+  async optedIn(): Promise<boolean> {
+    if (!this.supported()) return false;
+    if (Date.now() - this.onSince < ON_FOR_MS) return true;
+    return (await this.helperStatus()).installed;
   }
 
   private async isOn(): Promise<boolean> {
@@ -234,7 +247,10 @@ export class ClientProtection {
       ...roots,
     ];
     const res = await this.run(this.args(...args), ClientProtection.LOCK_MS);
-    if (res.code === 0) this.lockedRoots = roots.join("\n");
+    if (res.code === 0) {
+      this.lockedRoots = roots.join("\n");
+      this.ensured.add(org);
+    }
     return res.code === 0;
   }
 
@@ -262,7 +278,8 @@ export class ClientProtection {
    * now; with it off, the workspace waits, and the owner is asked to turn protection on.
    */
   async workspaceAdded(org: string): Promise<void> {
-    if (!this.supported()) return;
+    // Opt-in: with protection off, nothing waits and nothing asks.
+    if (!(await this.optedIn())) return;
     if (await this.isOn()) {
       if (await this.ensure(org)) return;
     }
@@ -281,6 +298,15 @@ export class ClientProtection {
       );
     }
     if (await this.isOn()) {
+      // Opt-in: a workspace made while protection was off gets its Windows user at its first run after.
+      if (!this.ensured.has(org)) {
+        if (!(await this.ensure(org))) {
+          throw new UserError(
+            `majhi could not set up ${name}'s Windows user, so its agents did not start.`,
+            409,
+          );
+        }
+      }
       await this.lockIfChanged();
       await this.untilProtected();
       return;

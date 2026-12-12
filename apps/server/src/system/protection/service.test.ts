@@ -123,21 +123,14 @@ describe("client protection", () => {
     });
     await protection.ready("acme");
     await protection.ready("acme");
-    const locks = () => helper.calls.filter((c) => c[1] === "lock");
-    expect(locks()).toEqual([
-      [
-        "protection",
-        "lock",
-        "--root",
-        "D:\\Work\\acme",
-        "--root",
-        "D:\\Work\\.majhi",
-        "--project",
-        "acme|D:\\Work\\acme\\api",
-      ],
-    ]);
+    // The first run sets the workspace up, with the roots: nothing to lock again until they change.
+    const sent = helper.calls.filter((c) => c[1] === "lock" || c[1] === "ensure");
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toEqual(
+      expect.arrayContaining(["--root", "D:\\Work\\.majhi", "--project", "acme|D:\\Work\\acme\\api"]),
+    );
     lock = { roots: ["D:\\Work\\acme"], projects: [] };
     await protection.ready("acme");
-    expect(locks()).toHaveLength(2);
+    expect(helper.calls.filter((c) => c[1] === "lock")).toHaveLength(1);
   });
 });

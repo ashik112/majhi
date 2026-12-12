@@ -1,32 +1,5 @@
 ; electron-builder includes this in the Windows installer (electron-builder.yml, nsis.include).
 
-!include "FileFunc.nsh"
-
-; A new install offers client protection, default yes: the host helper asks Windows for an administrator's yes
-; (one prompt) and sets up the service, which then closes the owner's folders to client workspaces in the
-; background. No, or No to Windows, still installs majhi; the owner can turn protection on later in majhi. A silent
-; install (/S) sets it up only when asked with /protect. An update never asks here: majhi offers the new service in
-; the app, with the same one prompt, and the service never copies a new version of itself.
-!macro customInstall
-  ${ifNot} ${isUpdated}
-    StrCpy $R3 "yes"
-    ${if} ${Silent}
-      ${GetParameters} $R1
-      ClearErrors
-      ${GetOptions} $R1 "/protect" $R2
-      ${if} ${Errors}
-        StrCpy $R3 "no"
-      ${endIf}
-    ${else}
-      MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON1 "Protect client workspaces (recommended)?$\r$\n$\r$\nWindows will ask once so majhi can give each client workspace its own private Windows user. Client agents then cannot see your files or each other's." IDYES +2
-      StrCpy $R3 "no"
-    ${endIf}
-    ${if} $R3 == "yes"
-      ExecShellWait "" "$INSTDIR\resources\majhi\bin\majhi-host.exe" "protection on" SW_HIDE
-    ${endIf}
-  ${endIf}
-!macroend
-
 ; Uninstalling majhi (not an update, which runs the old uninstaller too) also takes away what client protection set
 ; up outside the app's folder: its SYSTEM service, each client workspace's Windows user, their group, its network
 ; filters and its deny entries on majhi's folders. That needs an administrator, so Windows asks once, and only when protection was turned on.

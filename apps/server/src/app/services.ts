@@ -689,7 +689,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
         }
         return org === undefined ? undefined : { org, access: pcAccess(org, sections.orgs[org]) };
       },
-      protection: { ready: (org) => protection.ready(org) },
+      protection: { ready: (org) => protection.ready(org), on: () => protection.optedIn() },
     },
   );
   const sessionOptions = runner.sessionOptions;

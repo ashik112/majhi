@@ -253,12 +253,16 @@ export interface WindowsProtection {
   helper: string | undefined;
   pipe?: string | undefined;
   ready: (org: string) => Promise<void>;
+  /** Whether the owner turned client protection on. It is opt-in. */
+  on: () => Promise<boolean>;
 }
 
 /**
- * Runs on Windows with MAJHI_RUNNER=sandbox. A run of a full-access workspace (Private, by default) starts as the
- * owner, as `nativeSpawner`'s do. Every other run starts as its client workspace's own Windows user, through the
- * client protection service; while it is off, such a run is refused and never starts unprotected.
+ * Runs on Windows with MAJHI_RUNNER=sandbox. Client protection is opt-in (docs/DECISIONS.md): while it is off,
+ * every run starts as the owner, as `nativeSpawner`'s full-access runs do, with majhi's approvals and each
+ * workspace's own accounts as on any computer. Once the owner turns it on, a client workspace's runs start as that
+ * workspace's own Windows user, through the client protection service; a full-access workspace's still start as
+ * the owner.
  */
 export function windowsNativeSpawner(
   input: NativeRunnerInput,
@@ -293,12 +297,8 @@ export function windowsNativeSpawner(
   return async (req) => {
     const ws = req.isolated === true ? undefined : await input.workspace?.(req).catch(() => undefined);
     if (ws?.access === "full") return local(req);
-    if (sandboxed === undefined) {
-      throw new UserError(
-        "Client workspaces' agents run as a Windows user of their own, which needs majhi's host helper. Start majhi from its app.",
-        409,
-      );
-    }
+    // Off (the default) or no host helper: the run starts as the owner.
+    if (sandboxed === undefined || !(await protection.on().catch(() => false))) return local(req);
     return sandboxed(req);
   };
 }

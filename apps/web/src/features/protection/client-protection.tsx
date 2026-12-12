@@ -59,8 +59,7 @@ function outcomeLine(
 ): string | undefined {
   if (error !== null) return describeError(error);
   if (result === undefined || result.state === "on") return undefined;
-  if (result.state === "declined")
-    return "Client protection is off. Client agents do not start until it is on.";
+  if (result.state === "declined") return "Client protection stays off. Client agents run as you.";
   if (result.state === "unsupported") return "This majhi cannot turn client protection on.";
   return `Client protection could not be turned on: ${result.detail ?? "no reason given"}.`;
 }
@@ -177,7 +176,7 @@ export function ProtectionState() {
   const outcome = status.problem ?? outcomeLine(turnOn.data, turnOn.error);
   return (
     <div className="flex flex-col gap-2 rounded-md border border-line px-3 py-2">
-      <p className="text-base text-fg-soft">Client protection is off</p>
+      <p className="text-base text-fg-soft">Client protection (optional, off)</p>
       <p className="text-sm text-fg-faint text-pretty">{PROTECTION_WHY}</p>
       {outcome !== undefined && (
         <p role="status" className="text-sm text-red text-pretty">

@@ -43,7 +43,7 @@ export type ProtectionTurnOn = z.infer<typeof ProtectionTurnOnSchema>;
 
 /** What majhi says before Windows asks. */
 export const PROTECTION_WHY =
-  "Windows will ask once so majhi can give each client workspace its own private Windows user. Client agents then cannot see your files or each other's.";
+  "Optional. Client agents run as you, with majhi's approvals and the workspace's own accounts. Turn this on to give each client workspace its own private Windows user, so its agents cannot see your files or other clients'. Windows asks once.";
 
 /** What majhi says before Windows asks, when only the SSH agent needs it. */
 export const SSH_AGENT_WHY =

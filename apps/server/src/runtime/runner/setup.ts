@@ -104,6 +104,8 @@ export function runnerSetup(
                   "Client protection is not set up in this majhi, so client agents do not start.",
                 );
               }),
+            // Opt-in: without the protection service, runs start as the owner.
+            on: protection?.on ?? (async () => false),
           })
         : nativeSpawner(input);
     return {

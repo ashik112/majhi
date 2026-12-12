@@ -31,30 +31,44 @@ describe("windows runs", () => {
     started.push(r.task ?? "none");
     return {} as Spawned;
   };
-  const off = {
+  const broken = {
     helper: "C:\\majhi\\majhi-host.exe",
-    ready: async () => Promise.reject(new Error("Client protection is off")),
+    ready: async () => Promise.reject(new Error("Client protection stopped")),
+    on: async () => true,
   };
 
   it("starts a full-access workspace's run as the owner", async () => {
-    const spawn = windowsNativeSpawner(input({ "PRV-1": { org: "private", access: "full" } }), off, local);
+    const spawn = windowsNativeSpawner(input({ "PRV-1": { org: "private", access: "full" } }), broken, local);
     await spawn(req("PRV-1"));
     expect(started).toContain("PRV-1");
   });
 
-  it("never starts a client run unprotected", async () => {
-    const spawn = windowsNativeSpawner(input({ "ACM-1": { org: "acme", access: "sandboxed" } }), off, local);
-    await expect(spawn(req("ACM-1"))).rejects.toThrow(/protection is off/);
-    // A run whose workspace majhi cannot tell is a client run too.
-    await expect(spawn(req())).rejects.toThrow();
-    // Without the host helper, client runs are refused as well.
-    const noHelper = windowsNativeSpawner(
+  it("starts client runs as the owner while protection is off: it is opt-in", async () => {
+    const off = { ...broken, on: async () => false };
+    await windowsNativeSpawner(
       input({ "ACM-1": { org: "acme", access: "sandboxed" } }),
-      { helper: undefined, ready: async () => undefined },
+      off,
+      local,
+    )(req("ACM-1"));
+    const noHelper = { helper: undefined, ready: async () => undefined, on: async () => true };
+    await windowsNativeSpawner(
+      input({ "ACM-2": { org: "acme", access: "sandboxed" } }),
+      noHelper,
+      local,
+    )(req("ACM-2"));
+    expect(started).toEqual(expect.arrayContaining(["ACM-1", "ACM-2"]));
+  });
+
+  it("once protection is on, never starts a client run as the owner when it does not work", async () => {
+    const spawn = windowsNativeSpawner(
+      input({ "ACM-3": { org: "acme", access: "sandboxed" } }),
+      broken,
       local,
     );
-    await expect(noHelper(req("ACM-1"))).rejects.toThrow(/host helper/);
-    expect(started).not.toContain("ACM-1");
+    await expect(spawn(req("ACM-3"))).rejects.toThrow(/stopped/);
+    // A run whose workspace majhi cannot tell is a client run too.
+    await expect(spawn(req())).rejects.toThrow();
+    expect(started).not.toContain("ACM-3");
     expect(started).not.toContain("none");
   });
 
