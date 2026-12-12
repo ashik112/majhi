@@ -6,8 +6,8 @@
 # no file the agent can write holds it. The server builds the overrides and checks with Codex that the hook
 # loads trusted before a session starts (packages/acp/src/runner/codex-gate.ts).
 #
-#   MAJHI_CODEX_NODE  Node, absolute.
-#   MAJHI_CODEX_JS    @openai/codex's bin/codex.js, absolute.
+#   MAJHI_CODEX_CMD   The installed Codex, one argument per line: its executable alone, or Node and
+#                     @openai/codex's bin/codex.js. All absolute.
 #   MAJHI_CODEX_ARGS  The overrides, one argument per line.
 #
 # A session's Codex only ever runs as the app server (codex-acp 2.0.0). Anything else is refused: `codex exec`
@@ -15,6 +15,10 @@
 set -f
 if [ -z "${MAJHI_CODEX_ARGS-}" ]; then
   echo "majhi: no hook settings for Codex, so it was not started." >&2
+  exit 1
+fi
+if [ -z "${MAJHI_CODEX_CMD-}" ]; then
+  echo "majhi: no Codex to start." >&2
   exit 1
 fi
 found=
@@ -43,4 +47,11 @@ while [ "$i" -lt "$n" ]; do
   fi
   i=$((i + 1))
 done
-exec "$MAJHI_CODEX_NODE" "$MAJHI_CODEX_JS" "$@"
+# Codex itself goes in front, split the same way.
+old_ifs=$IFS
+IFS='
+'
+# shellcheck disable=SC2086
+set -- $MAJHI_CODEX_CMD "$@"
+IFS=$old_ifs
+exec "$@"

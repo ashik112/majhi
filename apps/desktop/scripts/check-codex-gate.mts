@@ -11,8 +11,8 @@ if (node === undefined || codexJs === undefined || gate === undefined) {
 }
 try {
   await prepareCodexGate({
+    command: [node, codexJs],
     node,
-    codexJs,
     launcher: join(gate, "launcher.sh"),
     hookScript: join(gate, "hook.mjs"),
   });

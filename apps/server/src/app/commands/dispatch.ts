@@ -7,7 +7,7 @@ import {
 } from "@majhi/shared";
 import type { z } from "zod";
 import { ConfigConflictError } from "../../platform/config/write.ts";
-import { errorMessage, formatIssues, UserError } from "../../platform/errors.ts";
+import { errorMessage, formatIssues, ToolNotInstalled, UserError } from "../../platform/errors.ts";
 import { HostJobError, HostOfflineError } from "../../system/host/link.ts";
 import type { CommandHandler, CommandHandlers, ParsedInput } from "./handlers.ts";
 
@@ -77,6 +77,7 @@ async function run<N extends CommandName>(
     if (err instanceof UserError) {
       const error: ApiError = { error: err.message };
       if (err.details.length > 0) error.details = err.details;
+      if (err instanceof ToolNotInstalled) error.missingTool = err.tool;
       return { ok: false, status: err.status, error };
     }
     if (err instanceof HostOfflineError) {

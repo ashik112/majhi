@@ -87,10 +87,14 @@ export function runSummary(checks: readonly CheckRow[]): string {
 
 /**
  * The one button of a row that is not passing. A connection's fix opens its page (Reconnect or Open
- * settings); any other fix runs `health.fix`. A row without a fix has no such button.
+ * settings); an agent CLI's opens its install page; any other fix runs `health.fix`. A row without a fix has no
+ * such button.
  */
-export function rowFix(row: CheckRow): { label: string; kind: "fix" | "open-connection" } | undefined {
+export function rowFix(
+  row: CheckRow,
+): { label: string; kind: "fix" | "open-connection" | "open-install" } | undefined {
   if (row.fix === undefined) return undefined;
+  if (row.id.startsWith("tool:")) return { label: row.fix.label, kind: "open-install" };
   return { label: row.fix.label, kind: row.id.startsWith("connection:") ? "open-connection" : "fix" };
 }
 

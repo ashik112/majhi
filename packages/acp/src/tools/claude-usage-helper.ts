@@ -44,7 +44,13 @@ async function main() {
   })();
   const query = sdk.query({
     prompt: noMessages,
-    options: { cwd: process.env.TMPDIR ?? "/tmp", abortController: abort, settingSources: [] },
+    options: {
+      cwd: process.env.TMPDIR ?? "/tmp",
+      abortController: abort,
+      settingSources: [],
+      // The installed Claude Code, as the adapter starts it.
+      ...(process.env.CLAUDE_CODE_EXECUTABLE ? { pathToClaudeCodeExecutable: process.env.CLAUDE_CODE_EXECUTABLE } : {}),
+    },
   });
   const timer = setTimeout(() => {
     console.error("Timed out reading usage");

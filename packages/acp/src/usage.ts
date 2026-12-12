@@ -18,7 +18,7 @@ export async function readUsage(
   const tool = getTool(account.tool);
   return tool.readUsage({
     account,
-    env: buildEnv(account, options.base),
+    env: { ...buildEnv(account, options.base), ...(await options.clis?.env(account.tool)) },
     adapter: options.adapters?.[account.tool] ?? tool.adapter,
     options,
     timeoutMs: options.timeoutMs ?? DEFAULT_USAGE_TIMEOUT_MS,

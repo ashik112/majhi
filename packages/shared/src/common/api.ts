@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ConfigPath } from "../system/config.ts";
+import { ToolIdSchema } from "../team/accounts.ts";
 
 export const HealthSchema = z.object({
   status: z.literal("ok"),
@@ -113,5 +114,7 @@ export type WorkspacesUpdateResult = z.infer<typeof WorkspacesUpdateResultSchema
 export const ApiErrorSchema = z.object({
   error: z.string(),
   details: z.array(z.string()).optional(),
+  /** The agent CLI the request needs and this computer lacks: the screen offers its install page. */
+  missingTool: ToolIdSchema.optional(),
 });
 export type ApiError = z.infer<typeof ApiErrorSchema>;
