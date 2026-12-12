@@ -85,7 +85,8 @@ export function runnerSetup(
       read: r.sandbox.read,
       codexGate: [
         r.codex.gate,
-        ...[r.codex.js, r.codex.node].flatMap((p) => (p === undefined ? [] : [dirname(p)])),
+        // On Windows Codex starts through the host helper (MAJHI_CODEX_LAUNCHER), so a client's user must run it.
+        ...[r.codex.js, r.codex.node, r.codex.launcher].flatMap((p) => (p === undefined ? [] : [dirname(p)])),
       ],
       clis,
       ...given,
