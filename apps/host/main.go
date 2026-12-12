@@ -44,16 +44,22 @@ func main() {
 
 func environment() map[string]string {
 	env := map[string]string{}
+	otherPath := ""
 	for _, entry := range os.Environ() {
 		name, value, ok := strings.Cut(entry, "=")
 		// Windows lists hidden per-drive entries like `=C:=C:\`, and calls PATH `Path`.
 		if !ok || name == "" {
 			continue
 		}
-		if runtime.GOOS == "windows" && strings.EqualFold(name, "PATH") {
-			name = "PATH"
+		if runtime.GOOS == "windows" && name != "PATH" && strings.EqualFold(name, "PATH") {
+			otherPath = value
+			continue
 		}
 		env[name] = value
+	}
+	// A `PATH` spelled exactly wins over `Path`.
+	if _, exact := env["PATH"]; !exact && otherPath != "" {
+		env["PATH"] = otherPath
 	}
 	return env
 }
