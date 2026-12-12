@@ -309,6 +309,7 @@ export function classifyCommand(line: string, held: readonly GateConnection[]): 
   if (held.length === 0) return { kind: "other" };
   const result = new LineResult();
   result.signedIn = usesCredential(line);
+  const powershell = isPowerShell(line);
   try {
     readLine(line, held, result, 0);
   } catch (err) {
@@ -319,6 +320,26 @@ export function classifyCommand(line: string, held: readonly GateConnection[]): 
     const fresh = new LineResult();
     fresh.write(undefined, oneLine(line), "majhi cannot read the command line", held);
     return fresh.verdict();
+  }
+  // PowerShell runs a program only by its name, or by `&`, `.`, Invoke-Expression, Start-Process and the like. A
+  // piece the POSIX reader cannot place (`$t`, `$x[0],$x[1]`, `"$PWD/$p"`) is a value there, never a program: it asks
+  // only when it names a connection's program or credential, or the line runs something it does not name.
+  // majhi is not told which shell runs the line, so what a POSIX shell would run from it still counts: a command in a
+  // substitution is read on its own like any other, and a substitution used as the program (`$(which glab) mr merge`)
+  // asks below as it does in bash. Claude Code starts each shell command fresh, so a plain `$x` there holds only what
+  // majhi put in the run's environment.
+  if (powershell) {
+    if (POWERSHELL_HIDDEN_RUN.test(line)) {
+      result.write(undefined, oneLine(line), "it runs a command the line does not name", held);
+      return result.verdict();
+    }
+    for (const action of result.unseenPrograms) {
+      const substituted = /^(?:\$\(|`)/.test(action.trim()) && mayUseConnection(line, held);
+      if (substituted || mayUseConnection(action, held, true)) {
+        result.write(undefined, action, "majhi cannot tell which program it runs", held);
+      }
+    }
+    return result.verdict();
   }
   // A command whose program the gate cannot see (`$?`, `$x.Name`, `$KUBECTL`) asks only when the line could
   // reach a connection at all: it names a held connection's program or variable, or hides what it runs. The
@@ -430,6 +451,25 @@ function gitLocal(args: readonly string[]): boolean {
   return sub !== undefined && GIT_LOCAL.has(sub);
 }
 
+/**
+ * Whether a line is PowerShell: it has syntax no POSIX shell has (`$env:X`, `[IO.File]::`, `$x = ...`, `@(...)`,
+ * `foreach (`, `-match`, a cmdlet like `Select-Object`). Agents on Windows write it, and it is read by its own rules.
+ */
+export function isPowerShell(line: string): boolean {
+  return (
+    /\$env:\w|\[[\w.]+\]::|(?:^|[;{(\s])\$[A-Za-z_][\w.[\]'"]*\s+[-+*/]?=\s|@[({]|\bforeach\s*\(|\s-(?:match|notmatch|like|notlike|replace|join|split|contains|in)\s|\b(?:Get|Set|New|Remove|Select|Where|ForEach|Format|ConvertFrom|ConvertTo|Out|Write|Test|Join|Split|Copy|Move|Measure|Sort|Group|Invoke|Start|Stop|Add|Resolve)-[A-Z][A-Za-z]+\b/.test(
+      line,
+    ) || /(?:^|[;{(\s])\$[A-Za-z_]\w*=(?!=)/.test(line)
+  );
+}
+
+/**
+ * How PowerShell runs a program the line does not name: the call and dot operators on a value, evaluated strings,
+ * script blocks, encoded commands, new processes. A backtick is PowerShell's escape character, not a command.
+ */
+const POWERSHELL_HIDDEN_RUN =
+  /\b(?:iex|invoke-expression|invoke-command|invoke-item|start-process|saps|start-job|start-threadjob)\b|&\s*[$("'{[]|(?:^|[;|{(]\s*)\.\s+[$("'{]|\[scriptblock\]|\.invoke\s*\(|-enc(?:odedcommand)?\b|(?:^|[;|{(&\s])(?:powershell|pwsh|cmd|bash|sh)(?:\.exe)?\s+[-/]|frombase64|\[diagnostics\.process\]|system\.diagnostics\.process/i;
+
 /** Ways to run a command the line does not name: evaluated strings, invoked variables, encoded scripts. */
 const HIDDEN_RUN =
   /\b(?:iex|invoke-expression|invoke-command|invoke-item|start-process|saps|eval|exec|xargs)\b|&\s*[$("'{[]|(?:^|[;|&]\s*)\.\s+[$("']|\[scriptblock\]|-enc(?:odedcommand)?\b|\b(?:powershell|pwsh)\b[^;|]*\s-e\b|frombase64|`/i;
@@ -438,7 +478,7 @@ const HIDDEN_RUN =
  * Whether a line majhi cannot parse may use one of the run's connections: it names one's program (kubectl,
  * a CLI of an env, cli, git or MCP connection, a mail sender), or runs something it does not name.
  */
-export function mayUseConnection(line: string, held: readonly GateConnection[]): boolean {
+export function mayUseConnection(line: string, held: readonly GateConnection[], powershell = false): boolean {
   const words = new Set(
     line
       .toLowerCase()
@@ -462,6 +502,7 @@ export function mayUseConnection(line: string, held: readonly GateConnection[]):
   for (const m of line.matchAll(/\$(?:env:)?\{?([A-Za-z_][A-Za-z0-9_]*)/g)) {
     if (sensitiveVariable(m[1] ?? "")) return true;
   }
+  if (powershell) return POWERSHELL_HIDDEN_RUN.test(line);
   return HIDDEN_RUN.test(line.replace(/`[tnr0"'`$]/g, ""));
 }
 

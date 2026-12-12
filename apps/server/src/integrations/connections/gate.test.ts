@@ -119,6 +119,20 @@ describe("PowerShell lines", () => {
     ["$GLAB mr merge 47", "write"],
     ["$(which glab) mr merge 47", "write"],
     ['glab mr view 47; "{0}" -f $_.iid,$_.sha.Substring(0,7),$_.title', "other"],
+    // PowerShell by its own rules: values stay values, backticks in text are text, and a hidden run still asks.
+    [
+      "$p='deploy/GITLAB-DEPLOYMENT.md'; $t=[IO.File]::ReadAllText(\"$PWD/$p\"); $pairs=@(@('`image:build:globex` for','image:build:globex (*retired*) for')); foreach($x in $pairs){ $n=([regex]::Matches($t,[regex]::Escape($x[0]))).Count; \"$n  $($x[0])\"; $t=$t.Replace($x[0],$x[1]) }; [IO.File]::WriteAllText(\"$PWD/$p\",$t)",
+      "other",
+    ],
+    ["$t = 'glab'; & $t mr merge 47", "write"],
+    ['$a = "mr merge 47"; iex "glab $a"', "write"],
+    ["$x = 1; Start-Process glab -ArgumentList 'mr','merge','47'", "write"],
+    ["$x = 1; powershell -c 'glab mr merge 47'", "write"],
+    ["$x = 1; $(which glab) mr merge 47", "write"],
+    // A substitution alone as a statement would run its output as a program in bash, so it still asks; with other
+    // text around it, it is a printed string.
+    ['$x = 1; "$($x)" | Out-Null; glab mr view 47', "write"],
+    ['$x = 1; "n: $($x)" | Out-Null; glab mr view 47', "other"],
     ['$d = (glab api "projects/acme%2Fshop/deployments" -X POST)', "write"],
   ])("a harmless setting is no command, a sensitive one is a write: %s is a %s", (line, expected) => {
     expect(kind(line, [gitlab])).toBe(expected);

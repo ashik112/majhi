@@ -37,7 +37,7 @@ const contextFields = {
   max_turns: z.number().int().min(0),
 };
 export const ContextSettingsSchema = z.strictObject({
-  cap: contextFields.cap.default(200_000),
+  cap: contextFields.cap.default(400_000),
   compact_at: contextFields.compact_at.default(0.8),
   compact_target: contextFields.compact_target.default(0.4),
   max_turns: contextFields.max_turns.default(40),
