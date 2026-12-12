@@ -9,6 +9,7 @@ import { Navigate, useRouterState } from "@tanstack/react-router";
 import { type ComponentType, lazy, Suspense } from "react";
 import { DetailPane } from "@/components/ui/list-detail";
 import { GitAccounts } from "@/features/orgs/git-accounts";
+import { isSettingsPath } from "@/features/settings/settings-frame";
 import { SetupSectionPanel } from "@/features/setup/section-panel";
 import { useOrgs } from "@/lib/studio-queries";
 
@@ -51,7 +52,11 @@ function Part({ part }: { part: SettingsPart }) {
 export function SettingsPage() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const entry = SETTINGS_ENTRIES.find((e) => settingsEntryPath(e) === path);
-  if (entry === undefined) return <Navigate to={PAGE_PATH.setup} replace />;
+  if (entry === undefined) {
+    // While a link leaves Settings, the address changes before this page goes: sending that address back here
+    // trapped the owner in Settings. Only an unknown Settings address is corrected.
+    return isSettingsPath(path) ? <Navigate to={PAGE_PATH.setup} replace /> : null;
+  }
   const several = entry.parts.length > 1;
   return (
     <Suspense fallback={null}>
