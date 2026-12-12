@@ -1,13 +1,15 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { basename, delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, resolve, win32 } from "node:path";
 import {
   localSpawner,
   prepareCodexGate,
   type RuntimeOptions,
   type Spawner,
+  type SpawnRequest,
   sandboxSpawner,
   tools,
+  windowsSpawner,
 } from "@majhi/acp";
 import type { PcAccess, ToolId } from "@majhi/shared";
 import { resolvePath } from "../../platform/config/load.ts";
@@ -113,6 +115,11 @@ export interface NativeRunnerInput {
    * a login, a usage read) is sandboxed. Absent: every run is sandboxed.
    */
   access?: (task: string) => Promise<PcAccess>;
+  /**
+   * On Windows: the workspace a run is for and its access, from its task, or for a run with none (a probe, a
+   * sign-in, a usage read) from its account. Undefined when majhi cannot tell: such a run is sandboxed.
+   */
+  workspace?: (req: SpawnRequest) => Promise<{ org: string; access: PcAccess } | undefined>;
 }
 
 /** The folders a run may not read, but for its own mounts. Read again for each run. */
@@ -235,6 +242,93 @@ export function codexGate(
       });
     }
     return cached.gate;
+  };
+}
+
+/**
+ * The folders a run must read to start `commands` on Windows, where a command is found with PATHEXT: npm's
+ * `.cmd` shims sit in the folder that also holds their packages, so that folder is the one to read.
+ */
+export async function windowsToolFolders(
+  commands: string[],
+  path: string,
+  pathext: string,
+): Promise<string[]> {
+  const exts = pathext.split(";").filter((e) => e !== "");
+  const folders: string[] = [];
+  for (const command of commands) {
+    for (const dir of path.split(";")) {
+      const clean = dir.trim().replace(/^"(.*)"$/, "$1");
+      if (clean === "" || !win32.isAbsolute(clean)) continue;
+      const candidates = [command, ...exts.map((e) => command + e)].map((c) => win32.join(clean, c));
+      const found = (
+        await Promise.all(candidates.map(async (c) => ((await isFile(c)) ? c : undefined)))
+      ).find((c) => c !== undefined);
+      if (found === undefined) continue;
+      const real = await realpath(found).catch(() => found);
+      folders.push(win32.dirname(found), packageRoot(real) ?? win32.dirname(real));
+      break;
+    }
+  }
+  return [...new Set(folders)];
+}
+
+const isFile = (path: string) =>
+  stat(path).then(
+    (s) => s.isFile(),
+    () => false,
+  );
+
+/** Where client protection's spawner gets the workspace's readiness from (system/protection). */
+export interface WindowsProtection {
+  helper: string | undefined;
+  pipe?: string | undefined;
+  ready: (org: string) => Promise<void>;
+}
+
+/**
+ * Runs on Windows with MAJHI_RUNNER=sandbox. A run of a full-access workspace (Private, by default) starts as the
+ * owner, as `nativeSpawner`'s do. Every other run starts as its client workspace's own Windows user, through the
+ * client protection service; while it is off, such a run is refused and never starts unprotected.
+ */
+export function windowsNativeSpawner(
+  input: NativeRunnerInput,
+  protection: WindowsProtection,
+  local: Spawner = localSpawner,
+): Spawner {
+  const base = input.runtime.base;
+  const helper = protection.helper;
+  const sandboxed =
+    helper === undefined
+      ? undefined
+      : windowsSpawner({
+          helper,
+          ...(protection.pipe === undefined ? {} : { pipe: protection.pipe }),
+          majhiHome: input.majhiHome,
+          protectedPaths: [input.secretsKeyFile],
+          readable: async () => [
+            ...(await windowsToolFolders(
+              [...agentCommands(input.runtime.adapters), "git", "bash"],
+              base.PATH,
+              process.env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD",
+            )),
+            ...input.codexGate,
+            ...input.read,
+          ],
+          server: input.server,
+          workspace: async (req) => (await input.workspace?.(req))?.org,
+          ready: protection.ready,
+        });
+  return async (req) => {
+    const ws = req.isolated === true ? undefined : await input.workspace?.(req).catch(() => undefined);
+    if (ws?.access === "full") return local(req);
+    if (sandboxed === undefined) {
+      throw new UserError(
+        "Client workspaces' agents run as a Windows user of their own, which needs majhi's host helper. Start majhi from its app.",
+        409,
+      );
+    }
+    return sandboxed(req);
   };
 }
 

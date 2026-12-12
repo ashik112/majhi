@@ -70,6 +70,7 @@ export * from "./system/health-run.ts";
 export * from "./system/host.ts";
 export * from "./system/machine.ts";
 export * from "./system/onboarding.ts";
+export * from "./system/protection.ts";
 export * from "./system/release-package.ts";
 export * from "./system/screens.ts";
 export * from "./system/settings.ts";

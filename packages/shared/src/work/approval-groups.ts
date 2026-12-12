@@ -23,6 +23,8 @@ export const AGENT_BLOCKED_COMMANDS: ReadonlySet<CommandName> = new Set<CommandN
   "room.fresh",
   "ssh.unlock",
   "ssh.makeKey",
+  // Shows Windows' administrator prompt on the owner's screen: only the owner's click asks for it.
+  "protection.turnOn",
   "secrets.exportKey",
   "secrets.restoreKey",
   "boss.chat",

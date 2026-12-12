@@ -405,6 +405,7 @@ import {
   UpdateStatusSchema,
 } from "./system/host.ts";
 import { OnboardingStatusSchema } from "./system/onboarding.ts";
+import { ProtectionStatusSchema, ProtectionTurnOnSchema } from "./system/protection.ts";
 import {
   AutonomyPatchSchema,
   BudgetsPatchSchema,
@@ -3786,6 +3787,20 @@ export const commands = {
         ])
         .optional(),
     }),
+  },
+  "protection.status": {
+    risk: "read",
+    summary:
+      "Client protection on Windows: whether each client workspace's agents can run as a Windows user of their own, and which workspaces wait for it",
+    input: Empty,
+    output: ProtectionStatusSchema,
+  },
+  "protection.turnOn": {
+    risk: "change",
+    summary:
+      "Turn client protection on: Windows asks the owner for an administrator's yes once. Answers on, declined or failed",
+    input: Empty,
+    output: ProtectionTurnOnSchema,
   },
   "system.version": {
     risk: "read",
