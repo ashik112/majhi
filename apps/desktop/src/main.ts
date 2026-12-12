@@ -76,6 +76,13 @@ function bundle(): Bundle {
   };
 }
 
+/** majhi's icon, for the window and the taskbar where the system does not take it from the app. */
+function windowIcon(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, "icon.png")
+    : join(app.getAppPath(), "build", "icon.png");
+}
+
 /** The login shell's PATH: an app opened from the Finder or a launcher gets a bare one. */
 function shellPath(): Promise<string> {
   const fallback = [...(process.env.PATH ?? "").split(":"), ...COMMON_PATHS].filter(Boolean).join(":");
@@ -317,6 +324,10 @@ function createWindow(): BrowserWindow {
     minHeight: 600,
     backgroundColor: "#161617",
     title: "majhi",
+    // majhi has its own top bar: the File/Edit menu stays out of sight (Alt shows it), its shortcuts still work.
+    autoHideMenuBar: true,
+    // Windows and macOS take the icon from the app itself; a Linux window has to be given it.
+    ...(process.platform === "linux" && existsSync(windowIcon()) ? { icon: windowIcon() } : {}),
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true },
   });
   // A link that leaves majhi opens in the browser; the window only ever shows majhi.

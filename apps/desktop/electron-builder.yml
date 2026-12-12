@@ -10,6 +10,9 @@ files:
 extraResources:
   - from: stage/majhi
     to: majhi
+  # The window's icon on Linux; Windows and macOS build theirs from build/icon.png.
+  - from: build/icon.png
+    to: icon.png
 npmRebuild: false
 mac:
   target: dmg
