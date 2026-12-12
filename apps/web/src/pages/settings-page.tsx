@@ -56,16 +56,14 @@ export function SettingsPage() {
   return (
     <Suspense fallback={null}>
       {several ? (
-        <div className="flex flex-col gap-3 pb-6">
+        // The frame scrolls. A pane's overscroll-contain body would keep the wheel when it has nothing to scroll
+        // (a section sized to its content), and the whole page would not move.
+        <div className="flex flex-col gap-3 pb-6 [&_*]:overscroll-auto">
           {entry.parts.map((part) => (
             <div
               key={`${part.kind}-${part.title}`}
               className={
-                // A pane holds its own scroll: given no height it would grow, and its overscroll-contain body would
-                // keep the wheel from the frame, so nothing scrolled.
-                part.kind === "section"
-                  ? "flex flex-col"
-                  : "flex h-[calc(100dvh-132px)] min-h-[560px] flex-col"
+                part.kind === "page" ? "flex h-[calc(100dvh-132px)] min-h-[560px] flex-col" : "flex flex-col"
               }
             >
               <Part part={part} />
