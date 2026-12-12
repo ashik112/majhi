@@ -228,7 +228,7 @@ export function ChatBox({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Switch label="Keep as standing instruction" checked={keep} onChange={setKeep} />
         <div className="ml-auto flex min-w-0 items-center gap-1">
-          {options.length > 1 && (
+          {options.length > 0 && (
             <MultiSelect
               label="Projects this message is about"
               options={options}
