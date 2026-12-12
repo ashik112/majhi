@@ -520,19 +520,13 @@ export class CaptainService {
   }
 
   /**
-   * "Start fresh" in a workspace's thread: the session ends and a new one starts, seeded with the
-   * summary majhi's fresh-session handoff writes (the agent's own note, else one built from the
-   * saved state). The thread's messages stay, and the room shows the summary as an item.
+   * "Start fresh" in a workspace's thread: the thread is closed and archived, still listed with its
+   * history under Chats, and a new empty one starts, as New chat does for the owner's own chat.
    */
-  async startFresh(org: string, job: Job = "backlog"): Promise<{ item: RoomItem }> {
-    const chat = this.deps.lanes.chat(org, job);
-    const agent = chat === undefined ? undefined : this.deps.store.tasks.get(chat)?.team[0];
-    if (chat === undefined || agent === undefined || this.deps.fresh === undefined) {
-      throw new UserError("That workspace has no captain thread yet.", 404);
-    }
-    const item = await this.deps.fresh(chat, agent);
-    this.deps.events.emit(["captain"]);
-    return { item };
+  async startFresh(org: string): Promise<{ chat: string }> {
+    const made = await this.deps.lanes.replace(org);
+    this.deps.events.emit(["captain", "tasks"]);
+    return { chat: made.id };
   }
 
   /**

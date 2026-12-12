@@ -97,7 +97,7 @@ function ThreadActions({ org }: { org: CaptainOrg }) {
       <Button
         variant="ghost"
         size="sm"
-        title="End this thread's session and start a new one with a short summary"
+        title="Clear this thread and start a new conversation. The old one stays under Chats"
         onClick={() => setAsking(true)}
       >
         <RotateCcw aria-hidden="true" />
@@ -106,7 +106,7 @@ function ThreadActions({ org }: { org: CaptainOrg }) {
       {asking && (
         <ConfirmDialog
           title={`Start fresh in ${org.name}?`}
-          body="The captain begins a new session here, with a short summary of this one. The messages stay in the thread."
+          body="This thread is cleared and a new conversation starts. The old one is kept under Chats."
           confirmLabel="Start fresh"
           busy={fresh.isPending}
           error={fresh.error ? describeError(fresh.error) : undefined}

@@ -58,9 +58,12 @@ export async function openChat({ config, store, tasks, agents }: BossChatDeps, a
   if (org !== undefined && sections.orgs[org] === undefined) {
     throw new UserError(`Org "${org}" does not exist.`, 409);
   }
+  // An empty chat with this agent is reused rather than piling up; one with anything said in it is not.
   for (const summary of store.tasks.list(false)) {
     if (summary.chat !== true || summary.team[0] !== agent || summary.org !== org) continue;
-    if (DEFAULT_CHAT_TITLES.includes(summary.title)) return tasks.get(summary.id);
+    if (!DEFAULT_CHAT_TITLES.includes(summary.title)) continue;
+    const said = (["owner", "agent"] as const).some((type) => store.room.ofType(summary.id, type).length > 0);
+    if (!said) return tasks.get(summary.id);
   }
   return tasks.create({
     text: CHAT_BRIEF,

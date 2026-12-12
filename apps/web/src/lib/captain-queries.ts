@@ -211,6 +211,10 @@ export function useStartFresh() {
         { org, ...(urgent === true ? { urgent } : {}) },
         { reason: `Owner started fresh in the captain's ${name} thread` },
       ),
-    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.captain }),
+    onSuccess: () =>
+      Promise.all([
+        client.invalidateQueries({ queryKey: queryKeys.captain }),
+        client.invalidateQueries({ queryKey: queryKeys.tasks }),
+      ]),
   });
 }

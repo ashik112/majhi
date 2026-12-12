@@ -1554,7 +1554,11 @@ export function createHandlers({
       return allowances(services);
     },
     "boss.chat": (input) => openBossChat(chatDeps(), input.fresh === true),
-    "chats.create": (input) => openChat(chatDeps(), input.agent),
+    // A new chat with the captain is its New chat: the current one is archived and a clean one starts.
+    "chats.create": async (input) =>
+      input.agent === (await config.sections()).boss
+        ? openBossChat(chatDeps(), true)
+        : openChat(chatDeps(), input.agent),
     "chats.rename": async (input) => services.tasks.renameChat(input.id, input.title),
     "audit.list": async (input) => services.store.permissions.list(input),
     "cleanup.preview": async (input) =>

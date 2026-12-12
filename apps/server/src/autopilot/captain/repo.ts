@@ -205,6 +205,11 @@ export class CaptainRepo {
       .run(org, job, chat, at);
   }
 
+  /** Forgets a lane's chat, so the next use makes a new one. The chat itself stays. */
+  dropLane(org: string, job: Job = "backlog"): void {
+    this.db.prepare("DELETE FROM captain_lanes WHERE org = ? AND job = ?").run(org, job);
+  }
+
   // ---------------------------------------------------------------------------
   // Runs
 

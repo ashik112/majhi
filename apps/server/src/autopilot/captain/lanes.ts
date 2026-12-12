@@ -28,7 +28,7 @@ import { providerAllowed } from "./rules.ts";
 export interface LaneDeps {
   repo: CaptainRepo;
   store: Store;
-  tasks: Pick<TaskService, "create" | "reopen" | "tellAgent" | "send">;
+  tasks: Pick<TaskService, "create" | "reopen" | "tellAgent" | "send" | "close">;
   config: ConfigService;
   agents: AgentStore;
   now: () => Date;
@@ -143,6 +143,21 @@ export class Lanes {
     );
     this.deps.repo.setLane(org, made.id, at, job);
     return this.deps.store.tasks.get(made.id) ?? made;
+  }
+
+  /**
+   * A clean thread for the workspace: each lane's chat is closed and archived (still listed with its
+   * history under Chats) and the main lane gets a new, empty one. The on-call lane is made again on its
+   * next use. Its running session ends with the close.
+   */
+  async replace(org: string): Promise<Task> {
+    const old = this.chatsOf(org);
+    for (const job of ["backlog", "reacting"] as const) this.deps.repo.dropLane(org, job);
+    for (const id of old) {
+      await this.deps.tasks.close(id, { by: "owner", whenUnshipped: "keep" });
+      this.deps.store.conversations.archive(id, true);
+    }
+    return this.ensure(org, "backlog");
   }
 
   /**

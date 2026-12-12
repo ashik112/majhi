@@ -4358,9 +4358,9 @@ export const commands = {
   "captain.startFresh": {
     risk: "change",
     summary:
-      "Start fresh in a workspace's captain thread: ends the thread's session and starts a new one that carries a short summary of the old one. The thread's messages stay. Owner only",
+      "Start fresh in a workspace's captain thread: the thread is closed and archived, still listed with its history under Chats, and a new empty one starts. Owner only",
     input: z.object({ org: z.string(), urgent: z.boolean().optional() }),
-    output: z.object({ item: RoomItemSchema }),
+    output: z.object({ chat: z.string() }),
   },
   "captain.reportBug": {
     risk: "change",
