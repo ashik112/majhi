@@ -14,6 +14,8 @@ export interface MrTarget {
   hostName?: string | undefined;
   /** The token for this call only. Never logged, never stored on the target's owner. */
   token?: string | undefined;
+  /** The token came from signing in (OAuth), so glab sends it as OAuth, not as a personal access token. */
+  oauth?: boolean | undefined;
 }
 
 export interface OpenMr {

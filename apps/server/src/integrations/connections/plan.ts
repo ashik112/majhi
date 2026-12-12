@@ -87,7 +87,11 @@ export interface PlanDeps {
   connected?: ((connection: string) => boolean) | undefined;
   /** The workspace's own git sign-in for a host, renewed when it ends soon (a `git` connection). */
   gitToken?:
-    | ((org: string, provider: GitProvider, host: string) => Promise<{ token: string } | { problem: string }>)
+    | ((
+        org: string,
+        provider: GitProvider,
+        host: string,
+      ) => Promise<{ token: string; oauth?: boolean } | { problem: string }>)
     | undefined;
 }
 
@@ -377,6 +381,8 @@ export async function planConnections(
         } else if (provider === "gitlab") {
           setVar(h.id, "GITLAB_TOKEN", answer.token);
           setVar(h.id, "GITLAB_HOST", host);
+          // glab sends GITLAB_TOKEN as a personal access token unless told: a signed-in one got 401.
+          if (answer.oauth === true) setVar(h.id, "GLAB_IS_OAUTH2", "true");
         } else {
           // A Bitbucket Cloud token is saved as `email:token`; Server's access token has no email.
           const at = answer.token.indexOf(":");

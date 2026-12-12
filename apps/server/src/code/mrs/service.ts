@@ -111,6 +111,8 @@ export interface MrDeps {
    * expire. Without it the secret is read as is.
    */
   freshToken?: (ref: string) => Promise<string | undefined>;
+  /** Whether a token reference came from signing in (OAuth) rather than being pasted. */
+  fromSignIn?: (ref: string) => Promise<boolean>;
   /** The org's own token for an https push, when it signed in to that host. Else the helper uses the saved login. */
   pushAuth?: (org: string, url: string) => Promise<GitAuth | undefined>;
   /**
@@ -366,7 +368,12 @@ export class MrService {
 
   private async targetOf(ctx: RepoContext): Promise<MrTarget> {
     const token = await this.token(ctx.project, ctx.target.host, ctx.remoteConfig);
-    return { ...ctx.target, ...(token === undefined ? {} : { token }) };
+    if (token === undefined) return { ...ctx.target };
+    const ref =
+      ctx.remoteConfig?.token ??
+      (await this.deps.config.sections()).orgs[ctx.project.org]?.mr_tokens?.[ctx.target.host];
+    const oauth = ref !== undefined && (await this.deps.fromSignIn?.(ref).catch(() => false)) === true;
+    return { ...ctx.target, token, ...(oauth ? { oauth } : {}) };
   }
 
   // ---------------------------------------------------------------------------

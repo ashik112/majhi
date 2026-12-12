@@ -110,6 +110,8 @@ export class GitLabHost implements MrHostClient {
   private run(t: MrTarget, args: string[], input?: string) {
     const env: Record<string, string> = { GLAB_NO_PROMPT: "1", NO_COLOR: "1" };
     if (t.token !== undefined) env.GITLAB_TOKEN = t.token;
+    // glab sends a GITLAB_TOKEN as a personal access token unless told; a signed-in token then gets 401.
+    if (t.token !== undefined && t.oauth === true) env.GLAB_IS_OAUTH2 = "true";
     if (t.hostName !== undefined && t.hostName !== "gitlab.com") env.GITLAB_HOST = t.hostName;
     return this.exec(this.bin, args, { env, input });
   }

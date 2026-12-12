@@ -1779,11 +1779,13 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     const token = await gitTokens
       .value(cred.tokenRef, { minLeftMs: SESSION_TOKEN_MIN_LEFT_MS })
       .catch(() => undefined);
-    return token === undefined ? { problem: signedOut(org, host) } : { token };
+    if (token === undefined) return { problem: signedOut(org, host) };
+    return cred.oauthRef === undefined ? { token } : { token, oauth: true };
   };
   const mrs = new MrService({
     gitLogins,
     freshToken: (ref) => gitTokens.value(ref),
+    fromSignIn: (ref) => gitTokens.fromSignIn(ref),
     pushAuth: async (org, url) =>
       pushAuthFor(gitTokens, (await config.sections()).orgs, org, url, (host) =>
         mrKindOf(classifyHost(host)),

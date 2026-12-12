@@ -162,6 +162,11 @@ export class GitTokens {
     }
   }
 
+  /** Whether this token came from signing in (OAuth), not pasted: glab must then send it as OAuth. */
+  async fromSignIn(tokenRef: string): Promise<boolean> {
+    return (await this.grantRefOf(tokenRef)) !== undefined;
+  }
+
   /** The `oauth` ref of the git account whose token this is, in any org. */
   private async grantRefOf(tokenRef: string): Promise<string | undefined> {
     for (const org of Object.values(await this.deps.orgs())) {
