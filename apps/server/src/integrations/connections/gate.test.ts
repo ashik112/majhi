@@ -139,6 +139,13 @@ describe("PowerShell lines", () => {
 
   it.each<[line: string, kind: "read" | "write" | "other"]>([
     ["$j.sha; $j.diff_refs.base_sha", "other"],
+    ['cd acme; python -m py_compile a.py; if ($?) { "compiled ok" }; git diff --stat', "other"],
+    ['"set: $([bool]$t)"; $n = [int]$x.Count', "other"],
+    ["$? glab mr merge 4", "write"],
+    ["$tool --version; $runner build", "other"],
+    ["$tool mr merge 4; glab mr list", "write"],
+    ["$(which glab) mr merge 4", "write"],
+    ["& $tool mr merge 4", "write"],
     ["$KUBECTL delete pod x", "write"],
     ["$f=C:\\acme\\a.tsx; $l=Get-Content $f; $l.Count; $l", "other"],
     ["$m; $_.FullName; $m.Line } }", "other"],

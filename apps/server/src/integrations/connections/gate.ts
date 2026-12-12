@@ -319,6 +319,13 @@ export function classifyCommand(line: string, held: readonly GateConnection[]): 
     fresh.write(undefined, oneLine(line), "majhi cannot read the command line", held);
     return fresh.verdict();
   }
+  // A command whose program the gate cannot see (`$?`, `$x.Name`, `$KUBECTL`) asks only when the line could
+  // reach a connection at all: it names a held connection's program or variable, or hides what it runs. The
+  // same rule as a line that cannot be parsed, so no shell's own syntax asks the owner.
+  if (result.unseenPrograms.length > 0 && mayUseConnection(line, held)) {
+    for (const action of result.unseenPrograms)
+      result.write(undefined, action, "majhi cannot tell which program it runs", held);
+  }
   return result.verdict();
 }
 
@@ -472,6 +479,14 @@ class LineResult {
     this.others = true;
   }
 
+  /** Commands whose program the gate cannot see. */
+  readonly unseenPrograms: string[] = [];
+
+  unseen(action: string): void {
+    this.unseenPrograms.push(action);
+    this.others = true;
+  }
+
   /** Variables set earlier on the line for the commands after them: `export NAME=x;` or PowerShell `$env:NAME = x;`. */
   readonly lineVariables = new Set<string>();
 
@@ -528,9 +543,10 @@ function readCommand(
   // A value on its own, like PowerShell's `$j.sha` (block braces around it are no arguments): it can act on
   // no connection, in any shell.
   const rest = args.filter((a) => !/^[{}()]+$/.test(a));
-  // ...and a loop variable (`foreach($n in 47,41)`, `for $n in`) is no program either.
+  // ...and a loop variable (`foreach($n in 47,41)`, `for $n in`) is no program either. So is a shell's own
+  // value (`$?`, `$$`, `$^`) and a PowerShell cast of a value (`[bool]$t`, `[int]$x.Count`).
   if (
-    /^\$[A-Za-z_][\w.[\]:]*$/.test(program) &&
+    /^(?:\[[\w.]+\])*\$(?:[?$^]|[A-Za-z_][\w.[\]:]*)$/.test(program) &&
     (rest.length === 0 || rest[0] === "in") &&
     cmd.redirects.length === 0
   ) {
@@ -546,9 +562,10 @@ function readCommand(
     result.other();
     return;
   }
-  // A program the gate cannot see, like `$KUBECTL` or `$(which kubectl)`.
+  // A program the gate cannot see, like `$KUBECTL` or `$(which kubectl)`: classifyCommand decides from the
+  // whole line whether it could be a connection's.
   if (/[$`]/.test(program)) {
-    result.write(undefined, text, "majhi cannot tell which program it runs", held);
+    result.unseen(text);
     return;
   }
   if (SHELLS.has(name) || name === "eval") {
@@ -603,7 +620,7 @@ function readCommand(
         env.id,
         text,
         verb === "write"
-          ? `${name} ${firstVerb(args) ?? ""} changes something`.trim()
+          ? `${[name, ...args.filter((a) => /^[a-z][\w-]*$/.test(a)).slice(0, 2)].join(" ")} changes something`
           : `majhi cannot tell what this ${name} command does`,
         held,
       );
