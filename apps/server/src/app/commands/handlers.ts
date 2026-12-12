@@ -1259,7 +1259,15 @@ export function createHandlers({
           return { item: asked };
         }
       }
-      if (input.to === "captain" && ctx.meta.actor.kind === "owner" && input.attachments.length === 0) {
+      // When the captain itself works the task, the message goes straight to it there: it has the task's
+      // context, and the workspace lane would only relay the message back to it.
+      const boss = input.to === "captain" ? await services.lanes.boss() : undefined;
+      if (
+        input.to === "captain" &&
+        ctx.meta.actor.kind === "owner" &&
+        input.attachments.length === 0 &&
+        (boss === undefined || !services.tasks.get(input.task).team.includes(boss))
+      ) {
         const task = services.tasks.get(input.task);
         const posted = services.hears.postOwner(task, captured.text);
         if (posted !== undefined) {
