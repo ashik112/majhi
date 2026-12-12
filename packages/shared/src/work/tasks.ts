@@ -154,8 +154,8 @@ export const AskOptionSchema = z.object({
 });
 export type AskOption = z.infer<typeof AskOptionSchema>;
 
-/** Prefix for tasks without an org. */
-export const LOCAL_TASK_PREFIX = "LOCAL";
+/** Prefix for tasks without an org: they are HQ's, the owner's own level. Older ones keep LOCAL-. */
+export const LOCAL_TASK_PREFIX = "HQ";
 
 export const TaskKindSchema = z.enum(["code", "ops", "chat"]);
 export type TaskKind = z.infer<typeof TaskKindSchema>;

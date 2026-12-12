@@ -18,7 +18,7 @@ afterEach(async () => {
 });
 
 /** Words that only Globex's or Private's rows hold. */
-const FOREIGN = [/globex/i, /\bGLX-\d/, /\bLOCAL-\d/, /claude-other/];
+const FOREIGN = [/globex/i, /\bGLX-\d/, /\bHQ-\d/, /claude-other/];
 
 async function world() {
   w = await bossWorld({ real: false });

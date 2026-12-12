@@ -73,7 +73,8 @@ export class CaptainTell {
         409,
       );
     }
-    if (lane !== undefined && (task.org ?? PRIVATE) !== lane) {
+    // HQ's lane is the owner's own level: it reaches every workspace. A client's lane stays in its own.
+    if (lane !== undefined && lane !== PRIVATE && (task.org ?? PRIVATE) !== lane) {
       throw new UserError(
         `Refused: ${task.id} belongs to another workspace, and this lane works in its own only.`,
         409,

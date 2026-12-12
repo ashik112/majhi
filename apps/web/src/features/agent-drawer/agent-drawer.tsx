@@ -56,7 +56,7 @@ export function AgentDrawer({ id }: { id: string }) {
           <span className="truncate font-mono text-base font-semibold">@{id}</span>
           {info && (
             <span className="truncate text-xs text-fg-faint">
-              {info.role} · {info.scope === "root" ? "root agent" : info.scope}
+              {info.role} · {info.scope === "root" ? "every workspace" : info.scope}
             </span>
           )}
         </span>

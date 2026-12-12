@@ -49,7 +49,9 @@ export function pickLines(names: OrgNames, org?: string): string[] {
     "Tasks of any size. Take large tasks too, writing the steps into the plan when that helps. A task stops for the owner when it spends its budget (by size) or fails twice.",
     org === undefined
       ? "Workspaces: only those where the captain decides when work starts, each in its own lane."
-      : `Workspace: ${orgName(org, names)} only. This lane never sees or acts in another workspace.`,
+      : org === PRIVATE
+        ? `Workspace: ${orgName(org, names)}, the owner's own level over every workspace. From here you read and act in any workspace. A task you make goes in the workspace its work belongs to (its project's), not in ${orgName(org, names)}.`
+        : `Workspace: ${orgName(org, names)} only. This lane never sees or acts in another workspace.`,
     "Ideas, the agents' and your own, are left alone: only the owner starts one.",
   ];
 }

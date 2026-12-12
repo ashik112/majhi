@@ -45,7 +45,7 @@ export {
 /** Display name of the built-in org: the owner's own space over every workspace. Its id stays `private`. */
 export const PRIVATE_NAME = "HQ";
 /** Default task key prefix of the built-in org. */
-export const PRIVATE_KEY = "PRV";
+export const PRIVATE_KEY = "HQ";
 /** Neutral dot color of the built-in org. */
 export const PRIVATE_COLOR = "#8a8f98";
 /** Git hosts majhi can open and merge MRs on (5.5). Other hosts get a push and no MR. */
@@ -192,7 +192,7 @@ export const OrgConfigSchema = z.looseObject({
   key: z
     .string()
     .regex(/^[A-Z][A-Z0-9]{0,9}$/, "Use 1 to 10 capital letters or digits, starting with a letter")
-    .refine((k) => k !== "LOCAL", "LOCAL is reserved for tasks without an org")
+    .refine((k) => k !== "HQ", "HQ is reserved for your own tasks")
     .optional(),
   /** Who commits made in this org's repos are authored as. */
   identity: z

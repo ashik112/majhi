@@ -4,7 +4,7 @@ const MAX_KEY = 10;
 
 /**
  * The task key prefix of every org: its own `key`, else letters from its name
- * (first letters of the words, or the first three letters of a single word),
+ * (first letters of the words, or a single word whole, up to 10 letters),
  * capitalized. Explicit keys are reserved first; a derived key that is taken
  * gets a digit. Orgs are handled in config order, so adding an org never
  * changes the key of an earlier one.
@@ -28,7 +28,7 @@ export function orgKeys(orgs: Readonly<Record<string, OrgConfig>>): Map<string, 
   return keys;
 }
 
-/** `Acme Corp` gives `AC`, `Globex` gives `IDE`, `acme` gives `ACM`. */
+/** `Acme Corp` gives `AC`, `Globex` gives `GLOBEX`, `acme` gives `ACME`. */
 export function deriveKey(name: string, fallback: string): string {
   const words = name
     .split(/[^A-Za-z0-9]+/)
@@ -36,7 +36,7 @@ export function deriveKey(name: string, fallback: string): string {
     .filter((w) => /[A-Za-z]/.test(w));
   let key = "";
   if (words.length > 1) key = words.map((w) => w.replace(/^[^A-Za-z]+/, "")[0] ?? "").join("");
-  else if (words.length === 1) key = (words[0] ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 3);
+  else if (words.length === 1) key = (words[0] ?? "").replace(/[^A-Za-z0-9]/g, "");
   key = key.toUpperCase().slice(0, MAX_KEY);
   if (!/^[A-Z]/.test(key))
     key = fallback

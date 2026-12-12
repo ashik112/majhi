@@ -50,7 +50,7 @@ export function groupAgents(entries: readonly AgentEntry[], orgs: readonly OrgVi
   const inScope = (scope: string) => ok.filter((e) => e.agent.frontmatter.scope === scope).sort(byBossThenId);
 
   const groups: AgentGroup[] = [
-    { scope: ROOT_SCOPE, label: "Root", entries: inScope(ROOT_SCOPE), canAdd: true },
+    { scope: ROOT_SCOPE, label: "Everywhere", entries: inScope(ROOT_SCOPE), canAdd: true },
   ];
   const known = new Set<string>([ROOT_SCOPE]);
   for (const org of orgs) {

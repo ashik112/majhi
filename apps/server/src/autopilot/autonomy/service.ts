@@ -47,6 +47,7 @@ import {
   mayWork,
   OWNER,
   PRIVATE,
+  PRIVATE_NAME,
   type QueueItem,
   type RoomItem,
   restOf,
@@ -1561,7 +1562,7 @@ export class AutonomyService {
           : (hardLimit(call, world) ??
             (await this.laneRefusal(lane, world.org)) ??
             (await this.pickRefusal(caller, command, input, world.org, ctx)) ??
-            (await this.gateRefusal(caller, command, input, lane)));
+            (await this.gateRefusal(caller, command, input, lane === PRIVATE ? world.org : lane)));
     if (why === undefined) return undefined;
     this.event({
       kind: "refused",
@@ -1583,7 +1584,8 @@ export class AutonomyService {
    */
   async laneScope(task: string): Promise<LaneReads | undefined> {
     const lane = this.laneOrg(task);
-    if (lane === undefined) return undefined;
+    // HQ's lane reads every workspace; only a client's lane is narrowed to its own.
+    if (lane === undefined || lane === PRIVATE) return undefined;
     const sections = await this.deps.config.sections();
     const agents = new Map<string, string>();
     for (const a of await this.deps.agents.list()) {
@@ -1593,7 +1595,7 @@ export class AutonomyService {
       const t = this.deps.store.tasks.get(id);
       return t === undefined ? undefined : (t.org ?? null);
     });
-    const name = (org: string) => (org === PRIVATE ? "Private" : (sections.orgs[org]?.name ?? org));
+    const name = (org: string) => (org === PRIVATE ? PRIVATE_NAME : (sections.orgs[org]?.name ?? org));
     return {
       refusal: (command, input) => readRefusal(lane, command, input, world, name),
       input: (command, input) => forceOrg(command, input, lane),
@@ -1645,7 +1647,8 @@ export class AutonomyService {
   }
 
   private async laneRefusal(lane: string | undefined, org: string): Promise<string | undefined> {
-    if (lane === undefined || org === lane) return undefined;
+    // HQ's lane is the owner's own level: it reaches every workspace. A client's lane stays in its own.
+    if (lane === undefined || lane === PRIVATE || org === lane) return undefined;
     return `Refused: this lane works in ${await this.orgName(lane)} only, and the call is about ${await this.orgName(org)}. Each workspace has its own lane.`;
   }
 
