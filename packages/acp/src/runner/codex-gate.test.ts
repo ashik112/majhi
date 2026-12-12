@@ -132,36 +132,45 @@ describe("Codex's hook in a native run", () => {
     }
   });
 
-  it("the launcher starts only the app server, only with the hook, and passes each override as one argument", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "majhi-gate-"));
-    try {
-      // Stands in for Node: prints the arguments it got, one per line.
-      const echo = join(dir, "echo-args");
-      await writeFile(echo, '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done\n');
-      await chmod(echo, 0o755);
-      const env = { PATH: "/usr/bin:/bin", MAJHI_CODEX_NODE: echo, MAJHI_CODEX_JS: "/codex.js" };
-      await expect(run("/bin/sh", [LAUNCHER, "app-server"], { env })).rejects.toThrow();
-      const args = codexGateArgs("/opt/node/bin/node '/opt/my app/hook.mjs'", HASH);
-      const { stdout } = await run("/bin/sh", [LAUNCHER, "app-server", "--listen", "stdio://"], {
-        env: { ...env, MAJHI_CODEX_ARGS: args.join("\n") },
-      });
-      expect(stdout.trimEnd().split("\n")).toEqual([
-        "/codex.js",
-        "app-server",
-        ...args,
-        "--listen",
-        "stdio://",
-      ]);
-      const gated = { ...env, MAJHI_CODEX_ARGS: args.join("\n") };
-      // A flag before the subcommand: the overrides still follow `app-server`.
-      const flagged = await run("/bin/sh", [LAUNCHER, "--verbose", "app-server"], { env: gated });
-      expect(flagged.stdout.trimEnd().split("\n")).toEqual(["/codex.js", "--verbose", "app-server", ...args]);
-      // Anything but the app server would run in full access unasked: refused.
-      for (const other of [["exec", "rm -rf /"], ["login"], ["-c", "x=1", "exec", "ls"]]) {
-        await expect(run("/bin/sh", [LAUNCHER, ...other], { env: gated })).rejects.toThrow(/only as/);
+  // The launcher is a POSIX sh script; Windows has no launcher yet (see docs/PROGRESS.md).
+  it.skipIf(process.platform === "win32")(
+    "the launcher starts only the app server, only with the hook, and passes each override as one argument",
+    async () => {
+      const dir = await mkdtemp(join(tmpdir(), "majhi-gate-"));
+      try {
+        // Stands in for Node: prints the arguments it got, one per line.
+        const echo = join(dir, "echo-args");
+        await writeFile(echo, '#!/bin/sh\nfor a in "$@"; do printf "%s\\n" "$a"; done\n');
+        await chmod(echo, 0o755);
+        const env = { PATH: "/usr/bin:/bin", MAJHI_CODEX_NODE: echo, MAJHI_CODEX_JS: "/codex.js" };
+        await expect(run("/bin/sh", [LAUNCHER, "app-server"], { env })).rejects.toThrow();
+        const args = codexGateArgs("/opt/node/bin/node '/opt/my app/hook.mjs'", HASH);
+        const { stdout } = await run("/bin/sh", [LAUNCHER, "app-server", "--listen", "stdio://"], {
+          env: { ...env, MAJHI_CODEX_ARGS: args.join("\n") },
+        });
+        expect(stdout.trimEnd().split("\n")).toEqual([
+          "/codex.js",
+          "app-server",
+          ...args,
+          "--listen",
+          "stdio://",
+        ]);
+        const gated = { ...env, MAJHI_CODEX_ARGS: args.join("\n") };
+        // A flag before the subcommand: the overrides still follow `app-server`.
+        const flagged = await run("/bin/sh", [LAUNCHER, "--verbose", "app-server"], { env: gated });
+        expect(flagged.stdout.trimEnd().split("\n")).toEqual([
+          "/codex.js",
+          "--verbose",
+          "app-server",
+          ...args,
+        ]);
+        // Anything but the app server would run in full access unasked: refused.
+        for (const other of [["exec", "rm -rf /"], ["login"], ["-c", "x=1", "exec", "ls"]]) {
+          await expect(run("/bin/sh", [LAUNCHER, ...other], { env: gated })).rejects.toThrow(/only as/);
+        }
+      } finally {
+        await rm(dir, { recursive: true, force: true });
       }
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
+    },
+  );
 });

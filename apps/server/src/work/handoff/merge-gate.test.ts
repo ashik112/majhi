@@ -1,8 +1,9 @@
+import { spawnSync } from "node:child_process";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { HandoffState, MergeChecks, QueuedMerge, Task } from "@majhi/shared";
 import Database from "better-sqlite3";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, type TestContext } from "vitest";
 import { MIGRATIONS } from "../../platform/store/migrations.ts";
 import { type BossWorld, bossWorld } from "../../testing/boss.ts";
 import { git } from "../../testing/fixtures.ts";
@@ -14,6 +15,8 @@ afterEach(async () => {
   w = undefined;
 });
 const who = ["-c", "user.name=Builder", "-c", "user.email=builder@example.com"];
+/** The failing check is a Makefile target; Git for Windows ships no `make`. */
+const noMake = spawnSync("make", ["--version"]).error !== undefined;
 
 /** Acme with a Makefile test, Autonomous off, and a task in review whose check has been judged. */
 async function reviewed(testBody: string, withChecks = true) {
@@ -51,10 +54,11 @@ const handoff = async (id: string) =>
 const tip = (repo: string, ref: string) => git(repo, "rev-parse", ref).then((s) => s.trim());
 
 describe("the merge rule", { timeout: 90_000 }, () => {
-  it.each<[string, () => Promise<void>]>([
+  it.for<[string, (ctx: TestContext) => Promise<void>]>([
     [
       "a failed check, an agent, a wrong sha",
-      async () => {
+      async (ctx) => {
+        if (noMake) ctx.skip("no make on this machine");
         const { h, id, repo } = await reviewed('\t@test ! -f work.txt || { echo "FAIL: nope"; exit 1; }');
         const options = (await h.cmd("tasks.shipOptions", { id })).body;
         expect(options.checks.verdict).toEqual({ kind: "failed", check: "test" });
@@ -139,7 +143,7 @@ describe("the merge rule", { timeout: 90_000 }, () => {
         expect(refused).toHaveLength(1);
       },
     ],
-  ])("merges only with green checks on the exact head: refuses %s", async (_name, run) => {
-    await run();
+  ])("merges only with green checks on the exact head: refuses %s", async ([_name, run], ctx) => {
+    await run(ctx);
   });
 });

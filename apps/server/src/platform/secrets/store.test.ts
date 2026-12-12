@@ -47,7 +47,8 @@ describe("SecretStore", () => {
     // Nothing at all: a new key, readable by the owner only, that the store then uses.
     await rm(store.file);
     expect(await store.makeKeyIfMissing()).toBe(true);
-    expect((await stat(keyFile)).mode & 0o777).toBe(0o600);
+    // Windows has no file modes: there the folder's access list (the owner's profile) keeps it private.
+    if (process.platform !== "win32") expect((await stat(keyFile)).mode & 0o777).toBe(0o600);
     await store.set("codex-b", "sk-test-fake-1111");
     expect(await store.get("codex-b")).toBe("sk-test-fake-1111");
   });

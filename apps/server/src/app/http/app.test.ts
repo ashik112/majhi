@@ -8,7 +8,7 @@ import type { EventHub } from "../../platform/events/hub.ts";
 import { isLoopbackOrigin, isOwnerOrigin } from "../../platform/http/origin.ts";
 import type { TerminalManager } from "../../runtime/terminal/manager.ts";
 import { tempDir, testEnv } from "../../testing/fixtures.ts";
-import { createMajhiApp } from "../server.ts";
+import { createMajhi, type Majhi } from "../server.ts";
 import { attachSockets, type UpgradeSource } from "../sockets.ts";
 
 describe("HTTP API", () => {
@@ -16,13 +16,19 @@ describe("HTTP API", () => {
   let cleanup: () => Promise<void>;
   let env: ServerEnv;
   let app: Hono;
+  let majhi: Majhi;
 
   beforeEach(async () => {
     ({ dir, cleanup } = await tempDir());
     env = testEnv(dir, { version: "1.2.3-test" });
-    app = createMajhiApp(env);
+    majhi = createMajhi(env);
+    app = majhi.app;
   });
-  afterEach(() => cleanup());
+  // Closed first: Windows cannot delete the folder while the databases are open.
+  afterEach(async () => {
+    await majhi.close();
+    await cleanup();
+  });
 
   const cmd = (name: string, body?: unknown, headers: Record<string, string> = {}) =>
     app.request(`/api/cmd/${name}`, {
