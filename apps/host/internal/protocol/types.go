@@ -254,6 +254,8 @@ type GitCliLoginResult struct {
 	Token        string `json:"token,omitempty"`
 	RefreshToken string `json:"refreshToken,omitempty"`
 	ExpiresAt    string `json:"expiresAt,omitempty"`
+	// Account is the host's user name, when the sign-in names it (Git Credential Manager does).
+	Account string `json:"account,omitempty"`
 }
 
 // CliLoginResult is what a `cli.login` ended with.

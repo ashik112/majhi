@@ -36,13 +36,20 @@ const ENDED_WORDS: Record<"denied" | "expired" | "cancelled", string> = {
 };
 
 /** The app name the host shows on its approve page, so the owner knows what they approve. */
-const CLI_APP: Record<"github" | "gitlab", string> = { github: "GitHub CLI", gitlab: "GitLab CLI" };
+const CLI_APP: Record<MrHost, string> = {
+  github: "GitHub CLI",
+  gitlab: "GitLab CLI",
+  bitbucket: "Git Credential Manager",
+};
+
+/** "Sign in with ..." per host: the CLI that signs in, or for Bitbucket the host itself. */
+export const SIGN_IN_WITH: Record<MrHost, string> = { github: "gh", gitlab: "glab", bitbucket: "Bitbucket" };
 
 /**
  * Signing one workspace in to one git host: the browser sign-in through the host's CLI on this
- * computer (a code for GitHub, an approve page for GitLab), a live wait, and who it works as. When
- * there is no browser sign-in, or the owner asks for it, a pasted token with the exact steps.
- * Bitbucket always takes a pasted API token.
+ * computer (a code for GitHub, an approve page for GitLab and Bitbucket), a live wait, and who it
+ * works as. When there is no browser sign-in, or the owner asks for it, a pasted token with the
+ * exact steps.
  */
 export function SignIn({
   workspace,
@@ -60,11 +67,9 @@ export function SignIn({
   onClose: () => void;
 }) {
   const start = useSignInStart();
-  const direct = paste || kind === "bitbucket";
+  const direct = paste;
   const [phase, setPhase] = useState<Phase>(
-    direct
-      ? { kind: "paste", reason: kind === "bitbucket" ? "bitbucket" : "chosen", host: DEFAULT_GIT_HOST[kind] }
-      : { kind: "starting" },
+    direct ? { kind: "paste", reason: "chosen", host: DEFAULT_GIT_HOST[kind] } : { kind: "starting" },
   );
   const [attempt, setAttempt] = useState(0);
   const label = HOST_LABEL[kind];
@@ -208,14 +213,21 @@ function Flow({
           {workspace.name}, and the sign-in ends here by itself.
         </p>
       )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <ExternalButton href={page} variant="primary" size="lg">
-          Open {label}
-        </ExternalButton>
-        <span className="text-sm text-fg-faint">
-          {start.opened ? "Opened in your browser. Open it again if you closed it." : "Opens in a new tab."}
-        </span>
-      </div>
+      {start.kind === "bitbucket" ? (
+        // GCM opens its own page, tied to this sign-in: another tab would not finish it.
+        <p className="m-0 text-sm text-fg-faint text-pretty">
+          {CLI_APP.bitbucket} opened {label} in your browser. If you closed it, cancel and start again.
+        </p>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <ExternalButton href={page} variant="primary" size="lg">
+            Open {label}
+          </ExternalButton>
+          <span className="text-sm text-fg-faint">
+            {start.opened ? "Opened in your browser. Open it again if you closed it." : "Opens in a new tab."}
+          </span>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4">
         <Waiting>Waiting for {label}</Waiting>
         <Expiry until={start.expiresAt} label={start.state === "device" ? "Code works for" : "Works for"} />

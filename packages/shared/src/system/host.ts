@@ -325,8 +325,12 @@ export type HostLoginProgress = z.infer<typeof HostLoginProgressSchema>;
 export const HostProgressSchema = z.union([HostCloneProgressSchema, HostLoginProgressSchema]);
 export type HostProgress = z.infer<typeof HostProgressSchema>;
 
-/** The git host CLIs majhi signs in with. */
-export const GitCliSchema = z.enum(["gh", "glab"]);
+/**
+ * The git host CLIs majhi signs in with. `gcm` is Git Credential Manager (shipped with Git for
+ * Windows), which signs a workspace in to Bitbucket Cloud with its own OAuth app, in a GCM
+ * namespace and store of the workspace's own (`<MAJHI_HOME>/git/<org>/gcm`).
+ */
+export const GitCliSchema = z.enum(["gh", "glab", "gcm"]);
 export type GitCli = z.infer<typeof GitCliSchema>;
 
 /**
@@ -344,6 +348,8 @@ export const GitCliLoginResultSchema = z.discriminatedUnion("state", [
     refreshToken: z.string().min(1).max(4096).optional(),
     /** When the access token stops working, from glab's config. */
     expiresAt: z.iso.datetime({ offset: true }).optional(),
+    /** The host's user name, when the sign-in names it (GCM does). Refreshing through GCM needs it. */
+    account: z.string().min(1).max(255).optional(),
   }),
   z.object({ state: z.literal("cancelled") }),
 ]);
@@ -597,6 +603,22 @@ export const HostJobSchema = z.discriminatedUnion("method", [
     params: z.object({ host: z.string().min(1).max(255), username: z.string().min(1).max(255) }),
   }),
   /**
+   * The current Bitbucket access token of a workspace signed in through Git Credential Manager,
+   * from its own GCM store and never interactively: GCM refreshes an expired one with the refresh
+   * token it keeps there. The result goes straight into that workspace's secrets.
+   */
+  z.object({
+    id: z.string(),
+    method: z.literal("git.gcmToken"),
+    params: z.object({ org: IdSchema, username: z.string().min(1).max(255) }),
+  }),
+  /** Erases a workspace's Git Credential Manager sign-in and removes its store. Others are not touched. */
+  z.object({
+    id: z.string(),
+    method: z.literal("git.gcmLogout"),
+    params: z.object({ org: IdSchema }),
+  }),
+  /**
    * Give a key its passphrase once: the helper loads the key, and the Keychain or keyring keeps the
    * passphrase when there is one. `passphrase` must never be logged, stored or echoed in an error, on
    * either side.
@@ -673,6 +695,8 @@ export const HostResultSchemas = {
   "cli.check": CliCheckResultSchema,
   "cli.logout": z.object({ revoked: z.boolean() }),
   "git.credential": z.object({ secret: z.string().min(1) }),
+  "git.gcmToken": z.object({ token: z.string().min(1) }),
+  "git.gcmLogout": z.object({ removed: z.boolean() }),
   update: z.object({ accepted: z.literal(true) }),
   restart: z.object({ accepted: z.literal(true) }),
   "decisions.status": LayaStatusSchema,

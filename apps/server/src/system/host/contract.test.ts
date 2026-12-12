@@ -474,6 +474,11 @@ describe.skipIf(process.platform === "win32")(
       expect((await call("git.cliLoginCancel", { signIn: "si_BBBBBBBBBBBB" })).result).toEqual({
         cancelled: false,
       });
+      // A workspace never signed in through Git Credential Manager: GCM is not even started.
+      await expect(call("git.gcmToken", { org: "acme", username: "acme-dev" })).rejects.toThrow(
+        "Bitbucket needs a new sign-in for this workspace.",
+      );
+      expect((await call("git.gcmLogout", { org: "acme" })).result).toEqual({ removed: false });
 
       const login = await call("cli.login", {
         signIn: "si_CCCCCCCCCCCC",

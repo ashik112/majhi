@@ -45,6 +45,8 @@ type Handlers struct {
 	GitToken           func(protocol.GitTokenParams) (string, error)
 	GitPush            func(protocol.GitPushParams) error
 	GitCredential      func(protocol.GitCredentialParams) (string, error)
+	GitGCMToken        func(protocol.GitGCMTokenParams) (string, error)
+	GitGCMLogout       func(protocol.GitGCMLogoutParams) (bool, error)
 	GitClone           func(p protocol.GitCloneParams, progress func(protocol.CloneProgress)) (protocol.CloneResult, error)
 	GitLsRemote        func(protocol.GitLsRemoteParams) (protocol.LsRemoteResult, error)
 	GitCliLogin        func(p protocol.GitCliLoginParams, progress func(protocol.LoginProgress)) (protocol.GitCliLoginResult, error)
@@ -325,6 +327,26 @@ func Run(job protocol.Job, h *Handlers, reply Send, progress SendProgress) {
 			failErr(err)
 		} else {
 			ok(map[string]string{"secret": secret})
+		}
+	case protocol.MethodGitGCMToken:
+		if h.GitGCMToken == nil {
+			notBuilt()
+			return
+		}
+		if token, err := h.GitGCMToken(job.Params.(protocol.GitGCMTokenParams)); err != nil {
+			failErr(err)
+		} else {
+			ok(map[string]string{"token": token})
+		}
+	case protocol.MethodGitGCMLogout:
+		if h.GitGCMLogout == nil {
+			notBuilt()
+			return
+		}
+		if removed, err := h.GitGCMLogout(job.Params.(protocol.GitGCMLogoutParams)); err != nil {
+			failErr(err)
+		} else {
+			ok(map[string]bool{"removed": removed})
 		}
 	case protocol.MethodSSHKeygen:
 		if h.SSHKeygen == nil {

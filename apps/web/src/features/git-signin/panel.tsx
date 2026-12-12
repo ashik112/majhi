@@ -90,7 +90,7 @@ export function GitSignInPanel({
         )}
       </AnimatePresence>
 
-      {active?.paste !== true && active?.kind !== "bitbucket" && (
+      {active?.paste !== true && (
         <p className="m-0 text-sm text-fg-faint">
           Have a token already?{" "}
           <button

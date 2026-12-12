@@ -1760,7 +1760,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
           if (loaded.state.status !== "loaded") return [];
           return [...loaded.state.config.workspaces, loaded.state.config.tasksDir, ...loaded.projectPaths];
         });
-  const gitTokens = createGitTokens(config, secrets, options.gitFetch ?? fetch);
+  const gitTokens = createGitTokens(config, secrets, options.gitFetch ?? fetch, options.hostLink);
   const signedOut = (org: string, host: string) =>
     `${org} is not signed in to ${host}. Sign the workspace in to ${host} on the Workspaces page.`;
   gitSignIn.token = async (org, provider, host) => {

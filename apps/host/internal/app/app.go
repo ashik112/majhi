@@ -283,8 +283,18 @@ func New(o Options) (*App, error) {
 		AuthEnv: func(auth protocol.GitAuth) (git.AuthEnv, error) { return git.BuildAuthEnv(authDeps, auth) },
 	}
 	cloneDeps := git.CloneDeps{AuthDeps: authDeps, Run: deps.Run, Socket: logins.Socket}
+	// Git Credential Manager signs a workspace in to Bitbucket Cloud (git/gcm.go). An isolated helper
+	// never finds it, so a test never opens a real sign-in.
+	findGCM := func() string {
+		if cfg.Isolated {
+			return ""
+		}
+		return git.FindGCM(deps.Run, path, nil)
+	}
+	gcmDeps := git.GCMDeps{Run: deps.Run, MajhiHome: cfg.MajhiHome, Path: path, OS: o.GOOS, Find: findGCM}
 	gitLogins := clitools.NewLogins(clitools.LoginDeps{
 		MajhiHome: cfg.MajhiHome, Path: path, Find: deps.Find, Env: env,
+		GCM: findGCM, Run: deps.Run, OS: o.GOOS,
 	})
 	toolLogins := clitools.NewToolLogins(clitools.ToolDeps{MajhiHome: cfg.MajhiHome, Path: path, Find: deps.Find, Env: env})
 
@@ -362,6 +372,10 @@ func New(o Options) (*App, error) {
 		GitCliLogin:       gitLogins.Login,
 		GitCliLoginCancel: gitLogins.Cancel,
 		GitCredential:     func(p protocol.GitCredentialParams) (string, error) { return git.Credential(pushDeps, p) },
+		GitGCMToken: func(p protocol.GitGCMTokenParams) (string, error) {
+			return git.GCMToken(gcmDeps, p.Org, p.Username)
+		},
+		GitGCMLogout: func(p protocol.GitGCMLogoutParams) (bool, error) { return git.GCMLogout(gcmDeps, p.Org) },
 		Notify: func(p protocol.NotifyParams) (notify.Outcome, error) {
 			return notify.Show(notifier, cfg.URL, notify.Params{Title: p.Title, Message: p.Message, Path: p.Path, Sound: p.Sound})
 		},
