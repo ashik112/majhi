@@ -116,7 +116,9 @@ export type RoomAction =
   | { type: "local"; item: RoomItem }
   /** Takes an item out, like a message shown before the server had it that then failed. */
   | { type: "drop"; id: string }
-  | { type: "connection"; connection: Connection };
+  | { type: "connection"; connection: Connection }
+  /** Another room is shown in the same place: its own state replaces this one's. */
+  | { type: "reset"; state: RoomState };
 
 /** Ids of messages shown before the server stored them. */
 export const PENDING_PREFIX = "pending:";
@@ -159,6 +161,8 @@ function withStored(items: readonly RoomItem[], incoming: readonly RoomItem[]): 
 /** Applies one socket message or fetch result. Pure, so it can be tested and cached per task. */
 export function roomReducer(state: RoomState, action: RoomAction): RoomState {
   switch (action.type) {
+    case "reset":
+      return action.state;
     case "connection":
       return state.connection === action.connection ? state : { ...state, connection: action.connection };
     case "local":

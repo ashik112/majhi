@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { cmd } from "@/lib/api";
 import { useMarkRead } from "@/lib/conversation-queries";
 import { closeSocket, reconnectDelay, wsUrl } from "@/lib/events-model";
@@ -29,20 +29,26 @@ function remember(taskId: string, state: RoomState): void {
   }
 }
 
+/** What a room shows when it opens: its cached messages, or none. A window around a search match is not kept. */
+function opening(taskId: string): RoomState {
+  const cached = roomCache.get(taskId);
+  return { ...(cached === undefined || cached.newer ? emptyRoom : cached), connection: "connecting" };
+}
+
 /**
  * One task's room: the socket at `/api/tasks/<id>/room` (snapshot, then upserts), reconnecting with
  * backoff. Every reconnect brings a fresh snapshot, which is merged in. State is cached per task.
  */
 export function useRoom(taskId: string) {
   const client = useQueryClient();
-  const [state, dispatch] = useReducer(roomReducer, taskId, (id) => {
-    // A window around a search match is not kept: the room opens at its newest messages again.
-    const cached = roomCache.get(id);
-    return {
-      ...(cached === undefined || cached.newer ? emptyRoom : cached),
-      connection: "connecting" as const,
-    };
-  });
+  const [state, dispatch] = useReducer(roomReducer, taskId, opening);
+  // The same place may show another room (a new chat, another conversation picked): it starts from that room's own
+  // state, never the last one's, which would show the old messages and be remembered as the new room's.
+  const [shown, setShown] = useState(taskId);
+  if (shown !== taskId) {
+    setShown(taskId);
+    dispatch({ type: "reset", state: opening(taskId) });
+  }
   useEffect(() => remember(taskId, state), [taskId, state]);
   // Showing the newest agent message is reading it, wherever the room is shown.
   useMarkRead(taskId, state.newer ? undefined : newestAgentAt(state.items));
