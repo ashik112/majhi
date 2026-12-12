@@ -310,7 +310,7 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
 }
 
 /**
- * PATH, TMPDIR, LANG and PLAYWRIGHT_BROWSERS_PATH from the server's environment, and nothing else. SSH_AUTH_SOCK is
+ * PATH, TMPDIR, LANG, PLAYWRIGHT_BROWSERS_PATH and ELECTRON_RUN_AS_NODE from the server's environment, and nothing else. SSH_AUTH_SOCK is
  * left out on purpose: only the server's own git uses it, never an agent run (SPEC 4.5).
  */
 export function baseEnv(source: NodeJS.ProcessEnv): RuntimeOptions["base"] {
@@ -318,6 +318,9 @@ export function baseEnv(source: NodeJS.ProcessEnv): RuntimeOptions["base"] {
   if (source.TMPDIR) base.TMPDIR = source.TMPDIR;
   if (source.LANG) base.LANG = source.LANG;
   if (source.PLAYWRIGHT_BROWSERS_PATH) base.PLAYWRIGHT_BROWSERS_PATH = source.PLAYWRIGHT_BROWSERS_PATH;
+  // The desktop app runs the adapters with its own binary (apps/desktop/src/rules.ts): without this it would start a
+  // second copy of the app instead of running the adapter's JS.
+  if (source.ELECTRON_RUN_AS_NODE) base.ELECTRON_RUN_AS_NODE = source.ELECTRON_RUN_AS_NODE;
   return base;
 }
 

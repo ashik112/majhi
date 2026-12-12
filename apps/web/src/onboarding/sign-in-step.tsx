@@ -190,14 +190,33 @@ export function SignInStep({ onNext }: { onNext: () => void }) {
     );
   }
 
+  // Back to the sign-in buttons. A started account stays and is picked up again by the next sign-in.
+  const back = finishing ? null : (
+    <div>
+      <Button
+        variant="ghost"
+        onClick={() => {
+          setStage(undefined);
+          setKey(undefined);
+          setProblem(undefined);
+        }}
+      >
+        Back
+      </Button>
+    </div>
+  );
+
   if (key !== undefined) {
     return (
-      <div className="rounded-xl border border-line-strong bg-card p-5">
-        <AddAccountFlow
-          defaultOrg={key}
-          onHealthy={(id) => void finish(id, key)}
-          renderDone={() => (finishing ? <p className="m-0 text-base text-fg-muted">Setting up</p> : null)}
-        />
+      <div className="flex flex-col gap-3">
+        <div className="rounded-xl border border-line-strong bg-card p-5">
+          <AddAccountFlow
+            defaultOrg={key}
+            onHealthy={(id) => void finish(id, key)}
+            renderDone={() => (finishing ? <p className="m-0 text-base text-fg-muted">Setting up</p> : null)}
+          />
+        </div>
+        {back}
       </div>
     );
   }
@@ -214,6 +233,7 @@ export function SignInStep({ onNext }: { onNext: () => void }) {
           </p>
         )}
         {problem && <Problem>{problem}</Problem>}
+        {back}
       </div>
     );
   }
