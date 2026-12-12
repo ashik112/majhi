@@ -65,7 +65,7 @@ export const PAGE_LABEL: Record<PageName, string> = {
   orgs: "Workspaces",
   projects: "Projects",
   accounts: "AI accounts",
-  git: "Git and SSH",
+  git: "Git",
   connections: "Connections",
   agents: "Agents",
   captain: "Captain",
@@ -180,7 +180,7 @@ export const SETTINGS_GROUPS: readonly { label: string; entries: readonly Settin
       { id: "accounts", label: "AI accounts", page: "accounts", parts: [page("accounts", "AI accounts")] },
       {
         id: "git",
-        label: "Git and SSH",
+        label: "Git",
         page: "git",
         parts: [section("ssh"), { kind: "git", title: "Git logins" }],
       },
