@@ -1,9 +1,10 @@
 import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { createInterface } from "node:readline";
 import { app, BrowserWindow, dialog, session, shell } from "electron";
 import {
   type Bundle,
@@ -16,7 +17,7 @@ import {
   LOOPBACK,
   opensOutside,
   originOf,
-  PATH_MARK,
+  PRINT_PATH,
   parseShellPath,
   serverEnv,
 } from "./rules.ts";
@@ -28,6 +29,8 @@ const STOP_GRACE_MS = 10_000;
 const SHELL_TIMEOUT_MS = 5_000;
 /** How long to wait before starting the host helper again after it stopped on its own. */
 const HELPER_RESTART_MS = 5_000;
+/** Seconds a held but silent port 7070 gets to answer as majhi (a Docker majhi starting) before the app starts its own. */
+const HELD_PORT_TRIES = 20;
 
 const LOG_DIR = join(homedir(), ".majhi", "logs");
 const LOG_FILE = join(LOG_DIR, "desktop.log");
@@ -80,21 +83,91 @@ function shellPath(): Promise<string> {
   return new Promise((resolve) => {
     execFile(
       sh,
-      ["-ilc", `printf '${PATH_MARK}%s${PATH_MARK}' "$PATH"`],
+      ["-ilc", PRINT_PATH],
       { timeout: SHELL_TIMEOUT_MS, env: { ...process.env, TERM: "dumb" } },
       (_err, stdout) => resolve(parseShellPath(String(stdout)) ?? fallback),
     );
   });
 }
 
-/** Whether majhi already answers on this port (the Docker one, or another copy started by hand). */
-async function majhiAt(port: number): Promise<boolean> {
+/** What answers on a port: majhi (the Docker one, or a copy started by hand), another web server, or nothing yet. */
+async function answerAt(port: number): Promise<"majhi" | "other" | "silent"> {
   try {
     const res = await fetch(`${originOf(port)}/health`, { signal: AbortSignal.timeout(1_500) });
-    return res.ok && isMajhiHealth(await res.json());
+    const body: unknown = await res.json().catch(() => undefined);
+    return res.ok && isMajhiHealth(body) ? "majhi" : "other";
   } catch {
-    return false;
+    return "silent";
   }
+}
+
+/**
+ * Whether majhi runs on its usual port. A port that is held but does not answer yet may be a Docker majhi still
+ * starting: it gets a while, so the app does not start a second majhi on the same files next to it. Another web
+ * server there is not majhi, and the app moves on at once.
+ */
+async function majhiRuns(): Promise<boolean> {
+  for (let i = 0; i <= HELD_PORT_TRIES; i++) {
+    const answer = await answerAt(DEFAULT_PORT);
+    if (answer !== "silent") return answer === "majhi";
+    if (await portFree(DEFAULT_PORT)) return false;
+    await new Promise((r) => setTimeout(r, 1_000));
+  }
+  return false;
+}
+
+/** What this app started, by process id: a crash or a forced quit leaves them, and the next launch ends them. */
+const STATE_FILE = join(homedir(), ".majhi", "desktop.json");
+
+function recordStarted(): void {
+  try {
+    mkdirSync(dirname(STATE_FILE), { recursive: true });
+    writeFileSync(STATE_FILE, JSON.stringify({ server: server?.pid, helper: helper?.pid }));
+  } catch (err) {
+    log(
+      `Could not record the processes this app started: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
+/** The command line of a running process, or undefined when it is gone. */
+function commandOf(pid: number): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    execFile("ps", ["-o", "command=", "-p", String(pid)], { timeout: 5_000 }, (err, stdout) =>
+      resolve(err ? undefined : String(stdout).trim() || undefined),
+    );
+  });
+}
+
+/** Ends the server and helper a previous launch of this app left running, so this one starts clean. */
+async function endLeftovers(): Promise<void> {
+  let left: { server?: unknown; helper?: unknown };
+  try {
+    left = JSON.parse(readFileSync(STATE_FILE, "utf8"));
+  } catch {
+    return;
+  }
+  const files = bundle();
+  const ours = [
+    { pid: left.server, mark: files.serverMain },
+    { pid: left.helper, mark: files.helper },
+  ];
+  for (const { pid, mark } of ours) {
+    if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 1) continue;
+    // Only a process that is still this app's: a process id is reused once its process is gone.
+    if (!(await commandOf(pid))?.includes(mark)) continue;
+    log(`Ending the majhi process ${pid} an earlier launch left running.`);
+    try {
+      process.kill(pid, "SIGTERM");
+      for (let i = 0; i < STOP_GRACE_MS / 250 && (await commandOf(pid)) !== undefined; i++) {
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      if ((await commandOf(pid)) !== undefined) process.kill(pid, "SIGKILL");
+    } catch {
+      // Gone meanwhile.
+    }
+  }
+  rmSync(STATE_FILE, { force: true });
 }
 
 function portFree(port: number): Promise<boolean> {
@@ -133,15 +206,13 @@ function startHelper(at: string): void {
     stdio: ["ignore", "pipe", "pipe"],
   });
   helper = child;
-  const read = (chunk: Buffer) => {
-    for (const line of chunk.toString().split("\n")) if (line.trim() !== "") log(`host: ${line}`);
-  };
-  child.stdout?.on("data", read);
-  child.stderr?.on("data", read);
+  recordStarted();
+  readLines(child, (line) => log(`host: ${line}`));
   child.once("error", (err) => log(`host helper could not start: ${err.message}`));
   child.once("exit", (code, signal) => {
     if (helper === child) helper = undefined;
-    if (stopping) return;
+    // With the server gone there is nothing to help: it starts again with the next server.
+    if (stopping || server === undefined) return;
     log(`host helper stopped (${signal ?? `exit ${code}`}); starting it again.`);
     setTimeout(() => startHelper(at), HELPER_RESTART_MS).unref();
   });
@@ -164,42 +235,55 @@ async function startServer(port: number): Promise<void> {
   });
   const child = spawn(process.execPath, [files.serverMain], { env, stdio: ["ignore", "pipe", "pipe"] });
   server = child;
+  recordStarted();
   let ready = false;
   await new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(
-      () => reject(new Error("majhi did not start within two minutes.")),
-      START_TIMEOUT_MS,
-    );
-    const read = (chunk: Buffer) => {
-      for (const line of chunk.toString().split("\n")) {
-        if (line.trim() === "") continue;
-        log(line);
-        if (isListeningLine(line)) {
-          ready = true;
-          clearTimeout(timer);
-          resolve();
-        }
+    const timer = setTimeout(() => {
+      // A late start would hold the port with no window on it: end it.
+      void stopChild(child);
+      reject(new Error("majhi did not start within two minutes."));
+    }, START_TIMEOUT_MS);
+    readLines(child, (line) => {
+      log(line);
+      if (isListeningLine(line)) {
+        ready = true;
+        clearTimeout(timer);
+        resolve();
       }
-    };
-    child.stdout?.on("data", read);
-    child.stderr?.on("data", read);
+    });
     child.once("error", (err) => {
       clearTimeout(timer);
       reject(err);
     });
     child.once("exit", (code, signal) => {
       clearTimeout(timer);
-      server = undefined;
+      // A server that timed out may end after the next start began: that one's helper stays.
+      const current = server === child || server === undefined;
+      if (server === child) server = undefined;
       if (!stopping) {
         const why = `majhi stopped (${signal ?? `exit ${code}`}).`;
-        // Before it was ready, the start's own error page says so; after, the window says it stopped.
+        // Its helper has nothing left to do.
+        if (current) void stopChild(helper);
+        // Before it was ready, the start's own error page says so; after, the window says it stopped, and a
+        // window opened again starts majhi anew rather than loading the stopped one.
         if (ready) {
           log(why);
+          if (current) starting = undefined;
           void showProblem(why);
         } else reject(new Error(why));
       }
     });
   });
+}
+
+/** Calls `each` with every whole line a child prints, however its output is cut into chunks. */
+function readLines(child: ChildProcess, each: (line: string) => void): void {
+  for (const stream of [child.stdout, child.stderr]) {
+    if (stream === null) continue;
+    createInterface({ input: stream }).on("line", (line) => {
+      if (line.trim() !== "") each(line);
+    });
+  }
 }
 
 function page(title: string, body: string): string {
@@ -260,26 +344,38 @@ function limitPermissions(): void {
   });
 }
 
+/** Finds or starts majhi, once: a window opened again while it starts waits for the same start. */
+let starting: Promise<string> | undefined;
+
+function startMajhi(): Promise<string> {
+  starting ??= (async () => {
+    await endLeftovers();
+    if (await majhiRuns()) {
+      log(`majhi already runs on ${DEFAULT_PORT}; opening it.`);
+      return originOf(DEFAULT_PORT);
+    }
+    const port = await freePort();
+    await startServer(port);
+    const at = originOf(port);
+    startHelper(at);
+    return at;
+  })().catch((err: unknown) => {
+    starting = undefined;
+    throw err;
+  });
+  return starting;
+}
+
 async function open(): Promise<void> {
   window = createWindow();
   await window.loadURL(page("Starting majhi", "<p>One moment.</p>"));
-  if (origin === undefined) {
-    try {
-      if (await majhiAt(DEFAULT_PORT)) {
-        log(`majhi already runs on ${DEFAULT_PORT}; opening it.`);
-        origin = originOf(DEFAULT_PORT);
-      } else {
-        const port = await freePort();
-        await startServer(port);
-        origin = originOf(port);
-        startHelper(origin);
-      }
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      log(message);
-      await showProblem(message);
-      return;
-    }
+  try {
+    origin = await startMajhi();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    log(message);
+    await showProblem(message);
+    return;
   }
   if (window !== undefined && !window.isDestroyed()) await window.loadURL(origin);
 }
@@ -288,6 +384,7 @@ async function open(): Promise<void> {
 async function stopServer(): Promise<void> {
   stopping = true;
   await Promise.all([stopChild(helper), stopChild(server)]);
+  rmSync(STATE_FILE, { force: true });
 }
 
 function stopChild(child: ChildProcess | undefined): Promise<void> {
@@ -338,7 +435,7 @@ if (!app.requestSingleInstanceLock()) {
 
   let stopped = false;
   app.on("before-quit", (event) => {
-    if (stopped || server === undefined) return;
+    if (stopped || (server === undefined && helper === undefined)) return;
     event.preventDefault();
     void stopServer().finally(() => {
       stopped = true;

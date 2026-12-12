@@ -5,6 +5,7 @@ import type { Spawner, SpawnRequest } from "@majhi/acp";
 import { PRIVATE, pcAccess } from "@majhi/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  codexGate,
   driveRoots,
   hiddenFolders,
   type NativeRunnerInput,
@@ -38,40 +39,6 @@ describe("PC access per workspace", () => {
     expect(used).toEqual(["full", "sandboxed", "sandboxed", "sandboxed"]);
   });
 
-  it("starts every Codex session, full or sandboxed, through majhi's hook, and none when the hook cannot load", async () => {
-    const envs: Record<string, string>[] = [];
-    const keep: Spawner = async (req) => {
-      envs.push(req.env);
-      return undefined as never;
-    };
-    let gateWorks = true;
-    const gate = async () => {
-      if (!gateWorks) throw new Error("Codex loads majhi's safety hook as untrusted");
-      return { CODEX_PATH: "/opt/majhi/codex/launcher.sh" };
-    };
-    const spawn = nativeSpawner(
-      { access: async (task: string) => (task === "PRV-1" ? "full" : "sandboxed") } as NativeRunnerInput,
-      keep,
-      keep,
-      gate,
-    );
-    const codex = { tool: "codex", home: "/h/ws", accountHome: "/h/acct" } as SpawnRequest["account"];
-    await spawn(request({ task: "PRV-1", account: codex }));
-    await spawn(request({ task: "ACM-1", account: codex }));
-    // A sign-in or a probe uses the account's own folder: no session, so Codex there runs no tools.
-    await spawn(request({ account: { tool: "codex", home: "/h/acct" } as SpawnRequest["account"] }));
-    await spawn(request({ task: "ACM-1", account: { ...codex, tool: "claude" } as SpawnRequest["account"] }));
-    expect(envs.map((e) => e.CODEX_PATH)).toEqual([
-      "/opt/majhi/codex/launcher.sh",
-      "/opt/majhi/codex/launcher.sh",
-      undefined,
-      undefined,
-    ]);
-    gateWorks = false;
-    await expect(spawn(request({ task: "PRV-1", account: codex }))).rejects.toThrow(/untrusted/);
-    expect(envs).toHaveLength(4);
-  });
-
   it("gives Private full access and sandboxes clients, unless a workspace says otherwise", () => {
     expect(pcAccess(PRIVATE, undefined)).toBe("full");
     expect(pcAccess("acme", { name: "Acme" })).toBe("sandboxed");
@@ -95,6 +62,47 @@ beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "majhi-native-folders-"));
 });
 afterEach(() => rm(root, { recursive: true, force: true }));
+
+describe("Codex's hook gate", () => {
+  it("checks the hook once per Codex install, and again after Codex is updated", async () => {
+    const pkg = join(root, "codex");
+    await mkdir(join(pkg, "bin"), { recursive: true });
+    await writeFile(join(pkg, "bin", "codex.js"), "");
+    await writeFile(join(pkg, "package.json"), '{"version":"0.158.0"}');
+    await writeFile(join(root, "node"), "");
+    let checks = 0;
+    const gate = codexGate(
+      { base: { PATH: "/usr/bin" } },
+      { gate: "/opt/majhi/codex", js: join(pkg, "bin", "codex.js"), node: join(root, "node") },
+      async () => {
+        checks++;
+        return { CODEX_PATH: "/opt/majhi/codex/launcher.sh" };
+      },
+      "linux",
+    );
+    await gate();
+    await gate();
+    expect(checks).toBe(1);
+    await writeFile(join(pkg, "package.json"), '{"version":"0.172.0"}');
+    await gate();
+    expect(checks).toBe(2);
+  });
+
+  it("refuses Codex on Windows, where the launcher cannot run", async () => {
+    let checks = 0;
+    const gate = codexGate(
+      { base: { PATH: "" } },
+      { gate: "C:\\majhi\\codex" },
+      async () => {
+        checks++;
+        return {};
+      },
+      "win32",
+    );
+    await expect(gate()).rejects.toThrow(/runner container/);
+    expect(checks).toBe(0);
+  });
+});
 
 describe("native runner folders", () => {
   it("hides other drives, and on WSL the Windows drives wherever they are mounted", async () => {

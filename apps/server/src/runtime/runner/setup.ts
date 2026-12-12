@@ -1,10 +1,11 @@
 import { execFile } from "node:child_process";
+import { dirname } from "node:path";
 import { promisify } from "node:util";
 import { dockerSpawner, type RunnerConfig, type RuntimeOptions, removeStaleRunners } from "@majhi/acp";
 import type { ServerEnv } from "../../env.ts";
 import { errorMessage } from "../../platform/errors.ts";
 import { dockerInspect, type Inspect, RunnerNetwork } from "./network.ts";
-import { type NativeRunnerInput, nativeSpawner } from "./sandbox.ts";
+import { codexGate, type NativeRunnerInput, nativeSpawner } from "./sandbox.ts";
 
 const run = promisify(execFile);
 
@@ -63,13 +64,23 @@ export function runnerSetup(
       runtime: env.runtime,
       hide: r.sandbox.hide,
       read: r.sandbox.read,
-      codexGate: r.sandbox.codexGate,
-      codexJs: r.sandbox.codexJs,
+      codexGate: [
+        r.codex.gate,
+        ...[r.codex.js, r.codex.node].flatMap((p) => (p === undefined ? [] : [dirname(p)])),
+      ],
       ...native,
     });
-    return { sessionOptions: { ...env.runtime, spawner }, runner: undefined };
+    return {
+      sessionOptions: { ...env.runtime, spawner, codexGate: codexGate(env.runtime, r.codex) },
+      runner: undefined,
+    };
   }
-  if (r.mode !== "container") return { sessionOptions: env.runtime, runner: undefined };
+  // Next to majhi, Codex asks through the same hook. A runner's image installs it itself (docker/codex/).
+  if (r.mode !== "container") {
+    // The same options object as before, not a copy: what changes on it later (tests swap adapters) still counts.
+    env.runtime.codexGate = codexGate(env.runtime, r.codex);
+    return { sessionOptions: env.runtime, runner: undefined };
+  }
   const network = new RunnerNetwork(r.network, inspect ?? dockerInspect(r.docker, r.cliEnv));
   const cleaned = removeStaleRunners({ docker: r.docker, cliEnv: r.cliEnv });
   const imageReady = localRunnerReady(r.image, () =>

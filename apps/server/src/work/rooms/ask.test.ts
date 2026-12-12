@@ -88,7 +88,7 @@ describe("room.answerAsk routing", () => {
     expect(w.h.majhi.services.room.get(taskId, card.id)).toMatchObject({ state: "answered" });
   });
 
-  it("keeps a task the owner paused paused when the captain answers its question; the agent reads it later", async () => {
+  it("keeps a task the owner paused paused when the captain answers its question, and the card open for the owner", async () => {
     const b = await bossWorld({ real: false });
     w = b;
     const taskId = (
@@ -99,11 +99,17 @@ describe("room.answerAsk routing", () => {
     ]);
     expect((await w.h.cmd("tasks.stop", { id: taskId })).status).toBe(200);
 
-    await w.h.majhi.services.tasks.answerAsk(taskId, card.id, { q1: "opt" }, "boss");
+    // An answer held only in memory would be lost with a restart while the card said answered: refused instead.
+    await expect(
+      w.h.majhi.services.tasks.answerAsk(taskId, card.id, { q1: "opt" }, "boss"),
+    ).rejects.toThrow();
     expect(w.h.majhi.services.store.tasks.get(taskId)?.status).toBe("paused");
-    expect(w.h.majhi.services.room.get(taskId, card.id)).toMatchObject({ state: "answered", by: "captain" });
-    const lines = (await b.items(taskId)).filter((i) => i.type === "system").map((i) => JSON.stringify(i));
-    expect(lines.some((l) => l.includes("stays paused"))).toBe(true);
+    expect(w.h.majhi.services.room.get(taskId, card.id)).toMatchObject({ state: "pending" });
+    // The owner's own answer resumes the task.
+    expect(
+      (await w.h.cmd("room.answerAsk", { task: taskId, item: card.id, answers: { q1: "opt" } })).status,
+    ).toBe(200);
+    expect(w.h.majhi.services.room.get(taskId, card.id)).toMatchObject({ state: "answered" });
   });
 
   it("holds the room's answer under the card's decision id, so Needs you and the room share one Undo", async () => {

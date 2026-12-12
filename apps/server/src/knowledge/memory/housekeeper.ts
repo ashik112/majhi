@@ -504,8 +504,6 @@ export interface HousekeeperDeps {
   rooms?: RoomAccess | undefined;
   /** Sessions run in runner containers, where Codex has no sandbox of its own and its hook must be answered. */
   containerRunner?: boolean | undefined;
-  /** Codex starts in full access with majhi's hook (a runner, or a native run), which must be answered. */
-  codexHook?: boolean | undefined;
 }
 
 /** What the agent reads when a session that only answers is asked to use a tool. */
@@ -671,7 +669,7 @@ export class Housekeeper {
     const settings = await deps.config.settings();
     const wanted = mode.kind === "repo" ? settings.wiki.writer_model : settings.memory.housekeeper_model;
     // Notes only answer, so every tool request is refused. A repo may be read and searched, nothing else. A Codex
-    // session has no read tool: it reads through majhi's files server, and in a runner its hook asks the same rule.
+    // session has no read tool: it reads through majhi's files server, and its hook asks the same rule.
     const codex = account.tool === "codex" ? deps.rooms : undefined;
     const rule =
       mode.kind === "repo"
@@ -680,7 +678,8 @@ export class Housekeeper {
     const bound = codex?.attachSession({
       decide: rule,
       ...(mode.kind === "repo" ? { files: { root: mode.root, also: mode.also ?? [] } } : {}),
-      hook: deps.codexHook === true,
+      // Every Codex session asks majhi through its PreToolUse hook, in a runner and natively.
+      hook: true,
     });
     let session: AgentSession;
     try {

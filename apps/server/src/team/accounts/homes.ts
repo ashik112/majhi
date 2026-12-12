@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { type AccountRuntime, agentHomePath, INTERNAL_ORG } from "@majhi/acp";
-import { type AccountConfig, PRIVATE, type Task } from "@majhi/shared";
+import { type AccountConfig, type PcAccess, PRIVATE, type Task } from "@majhi/shared";
 
 /** `<majhi home>/accounts/<id>`: the account's own folder. Ids cannot contain slashes or dots. Sign-in, probes and usage reads only. */
 export function accountHome(majhiHome: string, id: string): string {
@@ -45,6 +45,35 @@ export function sessionRuntime(
   };
   if (apiKey !== undefined) account.apiKey = apiKey;
   return account;
+}
+
+/**
+ * Where majhi runs agents natively (MAJHI_RUNNER=sandbox, the desktop app), why a session may not use this
+ * account, or undefined when it may. There every session on an account shares the account's folder as its home,
+ * and an agent can write in it (a hook, an MCP server, CLAUDE.md, its transcripts) what the next session on it
+ * runs or reads. So a sandboxed session only uses its own workspace's account: never Private's, whose sessions
+ * may use the whole computer, and never one another client shares. A full-access session only uses an account of
+ * a full-access workspace, which no sandboxed session uses.
+ */
+export function homeRefusal(input: {
+  accountId: string;
+  account: AccountConfig;
+  /** The session's workspace (`private` for a task with none) and its access. */
+  org: string;
+  session: PcAccess;
+  /** The access of the workspace that owns the account. */
+  owner: PcAccess;
+  /** The session's workspace's name, for the sentence. */
+  workspace: string;
+}): string | undefined {
+  const tool = input.account.tool === "codex" ? "Codex" : "Claude";
+  if (input.session === "sandboxed" && input.account.org !== input.org) {
+    return `${input.workspace}'s agents are sandboxed, so they sign in with ${input.workspace}'s own ${tool} account, never one other workspaces share. In Accounts, add a ${tool} account for ${input.workspace} and sign in, then give ${input.workspace}'s agents that account.`;
+  }
+  if (input.session === "full" && input.owner === "sandboxed") {
+    return `${input.accountId} belongs to a sandboxed workspace, so ${input.workspace}'s agents, which may use this whole computer, cannot share it. Give ${input.workspace} its own account in Accounts.`;
+  }
+  return undefined;
 }
 
 /**

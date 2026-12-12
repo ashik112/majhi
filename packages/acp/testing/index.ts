@@ -58,6 +58,12 @@ export interface FakeAgentOptions {
 const FAKE_AGENT = fileURLToPath(new URL("./fake-agent.ts", import.meta.url));
 
 /**
+ * A stand-in for Codex's `bin/codex.js` that answers `hooks/list` like Codex (fake-codex.mjs), for MAJHI_CODEX_JS:
+ * fake Codex agents next to majhi then start through the same hook gate as real ones.
+ */
+export const FAKE_CODEX_JS = fileURLToPath(new URL("./fake-codex.mjs", import.meta.url));
+
+/**
  * Command that runs the fake ACP adapter for `tool`, for `RuntimeOptions.adapters`.
  * Options travel as flags because agent environments are built from scratch.
  */

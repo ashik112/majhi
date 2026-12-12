@@ -27,7 +27,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { generateKey } from "../apps/server/src/platform/secrets/store.ts";
 import { hostBinary as hostBinaryFor } from "../apps/server/src/testing/hostBinary.ts";
-import { fakeAdapter, fakeUsage } from "../packages/acp/testing/index.ts";
+import { FAKE_CODEX_JS, fakeAdapter, fakeUsage } from "../packages/acp/testing/index.ts";
 import { E2E_PORT, E2E_ROOT, HOST_HOME, MAJHI_HOME, OFFLINE_FILE, SECRETS_KEY_FILE } from "./paths.ts";
 
 // Keep the owner's own git config (signing, hooks, templates) out of the fixture and the server.
@@ -126,6 +126,8 @@ Object.assign(process.env, gitEnv, {
   MAJHI_SECRETS_KEY_FILE: SECRETS_KEY_FILE,
   MAJHI_ADAPTER_CLAUDE: command("claude"),
   MAJHI_ADAPTER_CODEX: command("codex"),
+  // Codex sessions start through majhi's hook gate, as in the app: it asks this fake Codex for the hook's trust.
+  MAJHI_CODEX_JS: FAKE_CODEX_JS,
   MAJHI_USAGE_CLAUDE: JSON.stringify([fakeUsage(fakes).command, ...fakeUsage(fakes).args]),
   // Tests cannot cut the network: majhi counts as offline while this file exists, checked twice a second.
   MAJHI_NET_PROBE: `file:${OFFLINE_FILE}`,

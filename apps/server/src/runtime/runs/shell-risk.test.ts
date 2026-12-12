@@ -24,6 +24,16 @@ describe("a shell command that names a path", () => {
   ])("naming a login or majhi's home is a secret: %s", (line) => {
     expect(shellRisk(line, scope)).toBe("secret");
   });
+
+  // A second Codex runs without majhi's hook: none of its calls would ask.
+  it.each([
+    '"$MAJHI_CODEX_NODE" "$MAJHI_CODEX_JS" exec --dangerously-bypass-approvals-and-sandbox ls',
+    "node /opt/majhi/node_modules/@openai/codex/bin/codex.js exec ls",
+    "npx codex exec ls",
+    "codex exec ls",
+  ])("starting another Codex asks: %s", (line) => {
+    expect(shellRisk(line, scope)).toBe("secret");
+  });
 });
 
 /**

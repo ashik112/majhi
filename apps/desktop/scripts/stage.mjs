@@ -56,7 +56,9 @@ for (const name of externals) {
     throw new Error(`stage: ${name} is external in the server build but not a dependency.`);
   dependencies[name] = version;
 }
-Object.assign(dependencies, app.bundled);
+// `pinned`: what the adapters depend on by a range, held at one exact version (no command on PATH). Codex is one:
+// majhi's hook for it was checked with this version (below), and a new one ships only once that check passes.
+Object.assign(dependencies, app.bundled, app.pinned);
 writeFileSync(
   join(out, "server", "package.json"),
   `${JSON.stringify({ name: "majhi-server", private: true, type: "module", dependencies }, null, 2)}\n`,
@@ -100,15 +102,18 @@ for (const napi of subdirs(onnx)) {
   }
 }
 
-// On Linux the sandbox finds its seccomp helper next to the bundle: server/vendor/seccomp.
-const acp = createRequire(join(repo, "packages", "acp", "package.json"));
-const srt = packageRoot(acp.resolve("@anthropic-ai/sandbox-runtime"));
-cpSync(join(srt, "vendor", "seccomp"), join(out, "server", "vendor", "seccomp"), {
-  recursive: true,
-  filter: (src) => !src.endsWith(".ts"),
-});
+// On Linux the sandbox finds its seccomp helper next to the bundle: server/vendor/seccomp. A Mac needs none, and
+// Linux binaries in a Mac app would only trouble its signing.
+if (process.platform === "linux") {
+  const acp = createRequire(join(repo, "packages", "acp", "package.json"));
+  const srt = packageRoot(acp.resolve("@anthropic-ai/sandbox-runtime"));
+  cpSync(join(srt, "vendor", "seccomp"), join(out, "server", "vendor", "seccomp"), {
+    recursive: true,
+    filter: (src) => !src.endsWith(".ts"),
+  });
+}
 
-// One command per adapter bin, run with whichever `node` PATH finds first.
+// One command per adapter bin, run with the app's own Node: the owner's may be too old for the adapters.
 for (const name of Object.keys(app.bundled)) {
   const root = join(out, "server", "node_modules", name);
   const pkg = readJson(join(root, "package.json"));
@@ -117,7 +122,7 @@ for (const name of Object.keys(app.bundled)) {
     const from = relative(join(out, "bin", "adapters"), join(root, target));
     writeScript(
       join(out, "bin", "adapters", bin),
-      `#!/bin/sh\nd=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\nexec node "$d/${from}" "$@"\n`,
+      `#!/bin/sh\nd=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\nexec "$d/../node/node" "$d/${from}" "$@"\n`,
     );
   }
 }
@@ -130,6 +135,34 @@ for (const file of ["launcher.sh", "hook.mjs"]) {
 chmodSync(join(out, "codex", "launcher.sh"), 0o755);
 const codexJs = join(out, "server", "node_modules", "@openai", "codex", "bin", "codex.js");
 if (!existsSync(codexJs)) throw new Error(`stage: Codex is not where codex-acp finds it (${codexJs}).`);
+for (const [name, version] of Object.entries(app.pinned)) {
+  // One copy, at the pinned version: codex-acp must not have taken a newer one of its own.
+  const copies = [
+    join(out, "server", "node_modules", name),
+    ...subdirs(join(out, "server", "node_modules", "@agentclientprotocol")).map((d) =>
+      join(d, "node_modules", name),
+    ),
+  ].filter((p) => existsSync(join(p, "package.json")));
+  const versions = copies.map((p) => readJson(join(p, "package.json")).version);
+  if (versions.length !== 1 || versions[0] !== version) {
+    throw new Error(`stage: ${name} must be ${version} once, found ${versions.join(", ") || "none"}.`);
+  }
+}
+// The app's Codex must load majhi's hook trusted, with hooks on and unified_exec off. Otherwise no Codex session
+// could start in the app: fail the build instead, so a Codex that breaks the gate never ships.
+console.log("stage: checking majhi's hook with the bundled Codex");
+run(
+  process.execPath,
+  [
+    "--experimental-strip-types",
+    "--no-warnings",
+    join(desktop, "scripts", "check-codex-gate.mts"),
+    process.execPath,
+    codexJs,
+    join(out, "codex"),
+  ],
+  desktop,
+);
 
 // The host helper, built as the Dockerfile builds it, for this machine.
 const go = findGo();
@@ -149,6 +182,14 @@ writeScript(
     'd=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)',
     'for e in "$d/../../../../MacOS/majhi" "$d/../../../../majhi"; do',
     '  if [ -x "$e" ]; then ELECTRON_RUN_AS_NODE=1 exec "$e" "$@"; fi',
+    "done",
+    "# Run from source (stage/ has no app around it): another Node on PATH, never this one, however PATH spells it.",
+    'self=$(cd -- "$d" && pwd -P)',
+    "IFS=:",
+    "for p in $PATH; do",
+    '  [ -x "$p/node" ] || continue',
+    '  [ "$(cd -- "$p" 2>/dev/null && pwd -P)" = "$self" ] && continue',
+    '  exec "$p/node" "$@"',
     "done",
     'echo "majhi: cannot find the app to run as node" >&2',
     "exit 127",

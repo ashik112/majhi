@@ -921,8 +921,6 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       usage: usageRecorder,
       rooms: roomAccess,
       containerRunner: env.runner.mode === "container",
-      // Codex starts in full access in a runner and natively, with majhi's hook asking before each tool call.
-      codexHook: env.runner.mode !== "local",
     }),
     rules: rulesProvider,
     secrets,
@@ -974,6 +972,11 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     ensure: (task: string) => Promise<boolean>;
     taken: (task: string, name: string) => Promise<boolean>;
   } = { ensure: async () => false, taken: async () => false };
+  // Natively an account's folder is every session's home on it: each workspace keeps its own (`homeRefusal`).
+  const sharedHomes =
+    env.runner.mode === "sandbox"
+      ? async (org: string) => pcAccess(org, (await config.sections()).orgs[org])
+      : undefined;
   const processes = new ProcessManager({
     spawner: sessionOptions.spawner ?? localSpawner,
     network: (task) => taskNetwork.ensure(task),
@@ -989,6 +992,9 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
           config,
           connectionFiles,
           containerRunner: env.runner.mode === "container",
+          sharedHomes,
+          // Bound late: the lanes are built after the processes.
+          accountFor: (t, a) => lanes.accountFor(t, a),
           rooms: roomAccess,
           projectEnv,
         },
@@ -1130,8 +1136,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     connections: { addTool: (...args) => connections.addTool(...args) },
     skills: skillStore,
     containerRunner: env.runner.mode === "container",
-    // Codex starts in full access in a runner and natively, with majhi's hook asking before each tool call.
-    codexHook: env.runner.mode !== "local",
+    sharedHomes,
     ...(env.runner.mode === "container" ? { serena: { command: SERENA_COMMAND } } : {}),
     onTasksChanged: (task, rows) => events.emitTask(task, rows ? true : undefined),
     onCardChange: () => events.emit(["captain"]),
@@ -1273,8 +1278,6 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     guardSignIn: (account) => accounts.guardStart(account),
     rooms: roomAccess,
     containerRunner: env.runner.mode === "container",
-    // Codex starts in full access in a runner and natively, with majhi's hook asking before each tool call.
-    codexHook: env.runner.mode !== "local",
   });
   // The wiki folder: each project's source export, facts and code graph, read in a runner container with no
   // network. In the tasks folder: runners can mount it, and it is never inside majhi's config folder.

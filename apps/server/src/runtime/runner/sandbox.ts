@@ -12,6 +12,7 @@ import {
 import type { PcAccess, ToolId } from "@majhi/shared";
 import { resolvePath } from "../../platform/config/load.ts";
 import type { ConfigService } from "../../platform/config/service.ts";
+import { UserError } from "../../platform/errors.ts";
 
 /**
  * Folders and commands for the native runner (MAJHI_RUNNER=sandbox, docs/briefs/native-runtime.md). A sandboxed
@@ -100,9 +101,11 @@ export interface NativeRunnerInput {
   /** Extra folders to hide and to let back in (MAJHI_SANDBOX_HIDE, MAJHI_SANDBOX_READ). */
   hide: string[];
   read: string[];
-  /** The folder with Codex's launcher and hook (MAJHI_CODEX_GATE), and `codex.js` when given (MAJHI_CODEX_JS). */
-  codexGate: string;
-  codexJs?: string | undefined;
+  /**
+   * The folder with Codex's launcher and hook (MAJHI_CODEX_GATE), and those of a Codex and Node set by hand
+   * (MAJHI_CODEX_JS, MAJHI_CODEX_NODE): every run may read them, none may write them.
+   */
+  codexGate: string[];
   /** Where majhi answers on loopback, once it listens. */
   server: () => { host: string; port: number } | undefined;
   /**
@@ -128,18 +131,26 @@ export async function hiddenFolders(
   return [...new Set(present.filter((p) => p !== undefined))];
 }
 
+/** Where Codex's launcher and hook are, and when given, which Codex and which Node (MAJHI_CODEX_*). */
+export interface CodexPlaces {
+  gate: string;
+  js?: string | undefined;
+  node?: string | undefined;
+}
+
 /**
- * Node and `@openai/codex`'s `bin/codex.js`: the Codex codex-acp would start itself. `given` (MAJHI_CODEX_JS) wins;
- * otherwise it is the one codex-acp's own package resolves, found from the `codex-acp` on PATH.
+ * Node and `@openai/codex`'s `bin/codex.js`: the Codex codex-acp would start itself. The given ones (MAJHI_CODEX_JS,
+ * MAJHI_CODEX_NODE) win; otherwise Codex is the one codex-acp's own package resolves, found from the `codex-acp` on
+ * PATH, and Node the first on PATH.
  */
 export async function codexBinary(
   path: string,
   adapter: string,
-  given?: string,
+  given: Pick<CodexPlaces, "js" | "node"> = {},
 ): Promise<{ node: string; codexJs: string }> {
-  const node = await which("node", path);
+  const node = given.node ?? (await which("node", path)) ?? (await which("node.exe", path));
   if (node === undefined) throw new Error("Node is not on PATH, so Codex cannot start.");
-  if (given !== undefined) return { node, codexJs: given };
+  if (given.js !== undefined) return { node, codexJs: given.js };
   const found = await which(adapter, path);
   const root = found === undefined ? undefined : packageRoot(await realpath(found).catch(() => found));
   if (root === undefined) throw new Error(`Cannot find Codex beside ${adapter}: set MAJHI_CODEX_JS.`);
@@ -147,24 +158,33 @@ export async function codexBinary(
 }
 
 /**
+ * What the gate's check depends on: where Codex and Node really are, and Codex's package as installed (its version
+ * and when it was written). An update of either changes it, and the hook's trust is checked again.
+ */
+async function codexFingerprint(binary: { node: string; codexJs: string }): Promise<string> {
+  const js = await realpath(binary.codexJs).catch(() => binary.codexJs);
+  const node = await realpath(binary.node).catch(() => binary.node);
+  const pkg = join(dirname(dirname(js)), "package.json");
+  const [info, text] = await Promise.all([
+    stat(pkg).catch(() => undefined),
+    readFile(pkg, "utf8").catch(() => ""),
+  ]);
+  const version = /"version"\s*:\s*"([^"]+)"/.exec(text)?.[1] ?? "";
+  return [js, node, version, info?.mtimeMs ?? 0, info?.size ?? 0].join("\u0000");
+}
+
+/**
  * A run of a workspace with full PC access starts as a plain child of majhi, with no sandbox: the owner chose this
  * for their own work and the root agent (DECISIONS 2026-12-11). Its environment is still built from scratch. Every
  * other run, and any run whose workspace cannot be read, is sandboxed.
- *
- * A Codex session, sandboxed or not, starts through majhi's launcher with its PreToolUse hook (`codexGate`, see
- * packages/acp/src/runner/codex-gate.ts): codex-acp starts Codex in full access, so the hook is what asks majhi.
- * When the hook cannot be made to load, the session does not start.
  */
 export function nativeSpawner(
   input: NativeRunnerInput,
   local: Spawner = localSpawner,
   sandboxed: Spawner = sandboxedSpawner(input),
-  codexGate: () => Promise<Record<string, string>> = codexGateOnce(input),
 ): Spawner {
   const access = input.access;
-  return async (asked) => {
-    const session = asked.account?.tool === "codex" && asked.account.accountHome !== undefined;
-    const req = session ? { ...asked, env: { ...asked.env, ...(await codexGate()) } } : asked;
+  return async (req) => {
     const full =
       access !== undefined &&
       req.task !== undefined &&
@@ -174,27 +194,47 @@ export function nativeSpawner(
   };
 }
 
-/** Builds the gate's environment once per server; a failure is tried again by the next session. */
-function codexGateOnce(input: NativeRunnerInput): () => Promise<Record<string, string>> {
-  let gate: Promise<Record<string, string>> | undefined;
-  return () => {
-    gate ??= codexBinary(
-      input.runtime.base.PATH,
-      input.runtime.adapters?.codex?.command ?? tools.codex.adapter.command,
-      input.codexJs,
-    )
-      .then((codex) =>
-        prepareCodexGate({
-          ...codex,
-          launcher: join(input.codexGate, "launcher.sh"),
-          hookScript: join(input.codexGate, "hook.mjs"),
-        }),
-      )
-      .catch((err: unknown) => {
-        gate = undefined;
-        throw err;
+/**
+ * Every Codex session outside a runner container (MAJHI_RUNNER=sandbox or local, full access or sandboxed) starts
+ * through majhi's launcher with its PreToolUse hook (packages/acp/src/runner/codex-gate.ts): codex-acp starts Codex
+ * in full access, so the hook is what asks majhi. Checked again whenever Codex or Node changes (an update while majhi
+ * runs may change how Codex trusts the hook); a failure is tried again by the next session, which does not start
+ * until the hook loads.
+ */
+export function codexGate(
+  runtime: Pick<RuntimeOptions, "base" | "adapters">,
+  codex: CodexPlaces,
+  prepare: typeof prepareCodexGate = prepareCodexGate,
+  platform = process.platform,
+): () => Promise<Record<string, string>> {
+  let cached: { fingerprint: string; gate: Promise<Record<string, string>> } | undefined;
+  return async () => {
+    // The launcher is a shell script: Windows cannot start it, and Codex without it would not ask majhi.
+    if (platform === "win32") {
+      throw new UserError(
+        "Codex runs only in the runner container on Windows, so its tool calls ask majhi. Set MAJHI_RUNNER=container, or give the agent a Claude account.",
+        409,
+      );
+    }
+    const binary = await codexBinary(
+      runtime.base.PATH,
+      runtime.adapters?.codex?.command ?? tools.codex.adapter.command,
+      codex,
+    );
+    const fingerprint = await codexFingerprint(binary);
+    if (cached?.fingerprint !== fingerprint) {
+      const gate = prepare({
+        ...binary,
+        launcher: join(codex.gate, "launcher.sh"),
+        hookScript: join(codex.gate, "hook.mjs"),
       });
-    return gate;
+      const entry = { fingerprint, gate };
+      cached = entry;
+      gate.catch(() => {
+        if (cached === entry) cached = undefined;
+      });
+    }
+    return cached.gate;
   };
 }
 
@@ -206,7 +246,7 @@ function sandboxedSpawner(input: NativeRunnerInput): Spawner {
     readable: async () => [
       ...(await toolFolders(agentCommands(input.runtime.adapters), input.runtime.base.PATH)),
       // Codex's launcher and hook. Readable, never writable: no run may change what asks majhi.
-      input.codexGate,
+      ...input.codexGate,
       ...input.read,
     ],
     server: input.server,

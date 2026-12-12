@@ -2,7 +2,9 @@ import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { FAKE_CODEX_JS } from "@majhi/acp/testing";
 import type { ServerEnv } from "../env.ts";
 
 const run = promisify(execFile);
@@ -86,7 +88,9 @@ export function testEnv(dir: string, overrides: Partial<ServerEnv> = {}): Server
     origin: "http://127.0.0.1:7070",
     runner: {
       mode: "local",
-      sandbox: { hide: [], read: [], codexGate: join(dir, "codex-gate") },
+      sandbox: { hide: [], read: [] },
+      // Fake Codex agents start through the same hook gate as real ones, asking a fake Codex for its trust.
+      codex: { gate: fileURLToPath(new URL("../../../../docker/codex", import.meta.url)), js: FAKE_CODEX_JS },
       image: "majhi-runner:dev",
       browserImage: "majhi-browser:dev",
       testBrowserImage: "majhi-testbrowser:dev",

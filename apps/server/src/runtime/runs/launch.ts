@@ -12,6 +12,7 @@ import {
 import {
   type AccountConfig,
   type AgentFrontmatter,
+  type PcAccess,
   PRIVATE,
   type Task,
   type TeamOverride,
@@ -34,7 +35,7 @@ import { isDirectory } from "../../platform/fs.ts";
 import type { AcpRuntime } from "../../platform/runtime.ts";
 import type { SecretStore } from "../../platform/secrets/store.ts";
 import type { Store } from "../../platform/store/index.ts";
-import { secretName, sessionRuntime, taskHomeOrg } from "../../team/accounts/homes.ts";
+import { homeRefusal, secretName, sessionRuntime, taskHomeOrg } from "../../team/accounts/homes.ts";
 import { ADMIN_SERVER_NAME, type AdminAccess } from "../../team/admin/access.ts";
 import { isBossChat } from "../../team/admin/boss.ts";
 import type { AgentStore } from "../../team/agents/store.ts";
@@ -144,10 +145,10 @@ export interface LaunchDeps {
    */
   containerRunner?: boolean | undefined;
   /**
-   * Codex runs in full access with majhi's PreToolUse hook asking before each tool call: in a runner container
-   * (docker/codex) and in a native run (the launcher, runner/sandbox.ts). The hook then needs the session's token.
+   * Set where every session on an account shares its folder as home (MAJHI_RUNNER=sandbox): a workspace's computer
+   * access, so full-access and sandboxed sessions never share an account (`homeRefusal`).
    */
-  codexHook?: boolean | undefined;
+  sharedHomes?: ((org: string) => Promise<PcAccess>) | undefined;
   /**
    * Makes the task's folder again, with the files a task starts with, when it is gone. True when it had to. It runs
    * before anything mounts or opens the folder: a bind mount of a missing folder fails the whole start.
@@ -254,11 +255,8 @@ export async function launch(
   const dockerShim = on(CONTAINERS_SERVER_NAME) ? deps.rooms?.attachDocker(caller) : undefined;
   // A repo's own `playwright test` in this run gets the workspace's test browser (started when a test first connects).
   const testBrowser = deps.rooms?.attachTestBrowser(caller);
-  // Codex starts in full access in a runner and natively: its hook asks majhi before every tool call.
-  const codexHook =
-    deps.codexHook === true && agent.account.tool === "codex"
-      ? deps.rooms?.attachCodexHook(caller)
-      : undefined;
+  // Every Codex session, in a runner or natively, has majhi's hook asking before each tool call (docker/codex/).
+  const codexHook = agent.account.tool === "codex" ? deps.rooms?.attachCodexHook(caller) : undefined;
   const roomTokens = [
     ...(rooms?.tokens ?? []),
     ...(dockerShim === undefined ? [] : [dockerShim.entry]),
@@ -502,11 +500,23 @@ function hooksMount(hooks: string): RunMount[] {
  * (`taskHomeOrg`), with its API key when it has one.
  */
 async function runtimeAccountOf(
-  deps: Pick<LaunchDeps, "secrets" | "majhiHome" | "containerRunner">,
+  deps: Pick<LaunchDeps, "secrets" | "majhiHome" | "containerRunner" | "sharedHomes">,
   agent: ResolvedAgent,
   task: Pick<Task, "org" | "kind">,
 ) {
   const { fm, account } = agent;
+  if (deps.sharedHomes !== undefined) {
+    const org = task.org ?? PRIVATE;
+    const refusal = homeRefusal({
+      accountId: fm.account,
+      account,
+      org,
+      session: await deps.sharedHomes(org),
+      owner: await deps.sharedHomes(account.org),
+      workspace: org === PRIVATE ? "Private" : org,
+    });
+    if (refusal !== undefined) throw new UserError(refusal, 409);
+  }
   let apiKey: string | undefined;
   if (account.auth === "api-key" && account.key !== undefined) {
     apiKey = await deps.secrets.get(secretName(account.key));
@@ -530,10 +540,14 @@ async function runtimeAccountOf(
 export async function processLaunch(
   deps: Pick<
     LaunchDeps,
-    "store" | "options" | "secrets" | "majhiHome" | "connectionFiles" | "containerRunner"
+    "store" | "options" | "secrets" | "majhiHome" | "connectionFiles" | "containerRunner" | "sharedHomes"
   > & {
     agents: AgentStore;
     config: ConfigService;
+    /** The captain's lane swaps its account, as for its session (runs/manager.ts): a process uses the same one. */
+    accountFor?:
+      | ((task: string, agent: string) => Promise<{ account?: string; refuse?: string } | undefined>)
+      | undefined;
     /** Gives a process its own `docker` token, like a session's: a test it runs may call `docker`. */
     rooms?: Pick<RoomAccess, "attachDocker" | "revoke"> | undefined;
     projectEnv?: Pick<ProjectEnvs, "facts"> | undefined;
@@ -543,7 +557,14 @@ export async function processLaunch(
 ): Promise<ProcessLaunch> {
   const task = deps.store.tasks.get(taskId);
   if (task === undefined) throw new UserError(`Task ${taskId} does not exist.`);
-  const resolved = await resolveAgent(deps, agentId);
+  const swap = await deps.accountFor?.(taskId, agentId);
+  if (swap?.refuse !== undefined) throw new UserError(swap.refuse, 409);
+  const resolved = withAccount(
+    await resolveAgent(deps, agentId),
+    swap?.account,
+    (await deps.config.sections()).accounts,
+    task.org,
+  );
   const account = await runtimeAccountOf(deps, resolved, task);
   const attribution = await gitAttribution(deps, task, agentId);
   const mounts = [

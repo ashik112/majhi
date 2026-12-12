@@ -11,7 +11,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { generateKey, SecretStore } from "../../apps/server/src/platform/secrets/store.ts";
-import { fakeAdapter, fakeUsage } from "../../packages/acp/testing/index.ts";
+import { FAKE_CODEX_JS, fakeAdapter, fakeUsage } from "../../packages/acp/testing/index.ts";
 import { seedHome } from "../home-seed.ts";
 import { E2E_PORT, E2E_ROOT, HOST_HOME, MAJHI_HOME, OFFLINE_FILE, SECRETS_KEY_FILE } from "../paths.ts";
 
@@ -116,6 +116,7 @@ Object.assign(process.env, gitEnv, {
   MAJHI_SECRETS_KEY_FILE: SECRETS_KEY_FILE,
   MAJHI_ADAPTER_CLAUDE: command("claude"),
   MAJHI_ADAPTER_CODEX: command("codex"),
+  MAJHI_CODEX_JS: FAKE_CODEX_JS,
   MAJHI_USAGE_CLAUDE: JSON.stringify([fakeUsage(fakes).command, ...fakeUsage(fakes).args]),
   MAJHI_NET_PROBE: `file:${OFFLINE_FILE}`,
   MAJHI_NET_PROBE_MS: "500",

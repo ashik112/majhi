@@ -163,8 +163,8 @@ export interface RunDeps {
   skills?: LaunchDeps["skills"];
   /** Agents run in runner containers (Claude Code then lists the run's skills itself). */
   containerRunner?: boolean;
-  /** Codex's hook asks majhi (see `LaunchDeps.codexHook`). */
-  codexHook?: boolean;
+  /** Full-access and sandboxed sessions never share an account's folder (see `LaunchDeps.sharedHomes`). */
+  sharedHomes?: LaunchDeps["sharedHomes"];
   /** Makes a missing task folder again before a session opens it (see `LaunchDeps.ensureFolder`). */
   ensureFolder?: LaunchDeps["ensureFolder"];
   /** Records the tokens and cost of every turn, majhi's own prompts included. */

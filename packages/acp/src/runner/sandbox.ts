@@ -254,11 +254,19 @@ export interface SandboxSpawnerConfig extends Omit<SandboxRunnerConfig, "hidden"
 export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntime = SandboxManager): Spawner {
   let ready: Promise<void> | undefined;
   let server: { host: string; port: number } | undefined;
+  // Every run's temp folder sits in this one, which runs may not read: each gets its own back, writable, and
+  // never another's (the machine's temp folder is open to anything the user runs).
+  let runsTemp: Promise<string> | undefined;
   return async (asked): Promise<Spawned> => {
     if (process.platform === "win32") {
       throw new Error("The native runner does not run on Windows yet.");
     }
-    const tmp = await mkdtemp(join(tmpdir(), "majhi-run-"));
+    runsTemp ??= mkdtemp(join(tmpdir(), "majhi-runs-")).catch((err: unknown) => {
+      runsTemp = undefined;
+      throw err;
+    });
+    const parent = await runsTemp;
+    const tmp = await mkdtemp(join(parent, "run-"));
     const removeTmp = () => void rm(tmp, { recursive: true, force: true }).catch(() => undefined);
     const req: SpawnRequest = {
       ...asked,
@@ -271,16 +279,21 @@ export function sandboxSpawner(cfg: SandboxSpawnerConfig, runtime: SandboxRuntim
       mounts: [...(asked.mounts ?? []), { path: tmp }],
     };
     try {
-      return await start(req, tmp, removeTmp);
+      return await start(req, tmp, removeTmp, parent);
     } catch (err) {
       removeTmp();
       throw err;
     }
   };
 
-  async function start(req: SpawnRequest, tmp: string, removeTmp: () => void): Promise<Spawned> {
+  async function start(
+    req: SpawnRequest,
+    tmp: string,
+    removeTmp: () => void,
+    runs: string,
+  ): Promise<Spawned> {
     const [hidden, readable] = await Promise.all([cfg.hidden(), cfg.readable()]);
-    const policy = runPolicy(req, { ...cfg, hidden, readable });
+    const policy = runPolicy(req, { ...cfg, hidden: [...hidden, runs], readable });
     if (ready === undefined) {
       server = cfg.server();
       // A failed setup is tried again by the next run.

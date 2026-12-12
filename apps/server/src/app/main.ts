@@ -17,6 +17,8 @@ try {
   console.error(errorMessage(err));
   process.exit(1);
 }
+// Read once: the helper's token must not reach any process majhi starts with its own environment.
+delete process.env.MAJHI_HOST_TOKEN;
 
 if (env.runner.mode === "local") {
   console.warn(

@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
- * majhi's PreToolUse hook for Codex in a native run (no runner container). In a runner the hook is managed:
+ * majhi's PreToolUse hook for Codex outside a runner container. In a runner the hook is managed:
  * `/etc/codex/requirements.toml` (docker/codex/). On the owner's computer Codex takes managed hooks only from
  * `/etc/codex` or device management, so the hook goes in as `-c` overrides through a launcher named in CODEX_PATH
  * (docker/codex/launcher.sh). That "session flags" layer outranks the agent's own config.toml, and no file the
@@ -12,8 +12,10 @@ import { join } from "node:path";
  *
  * A hook that is not managed runs only when trusted: Codex compares `hooks.state.<key>.trusted_hash` with the hash
  * it computes. Its recipe is not documented and changes between versions, so majhi asks Codex itself (`hooks/list`)
- * once, passes that hash in the same layer, and asks again to see the hook load trusted and enabled. If it does
- * not, no Codex session starts natively: Codex in full access would run every call without asking.
+ * once, passes that hash in the same layer, and asks again, against a config.toml that tries to turn it all off,
+ * to see the hook load trusted and enabled with hooks on and unified_exec off. If it does not, no Codex session
+ * starts: Codex in full access would run every call without asking. The desktop app runs the same check on the
+ * Codex it carries when it is built (apps/desktop/scripts/check-codex-gate.mts), so that never reaches the owner.
  */
 
 /** The hook's key in the session flags layer: its one PreToolUse group and handler. */
@@ -22,6 +24,16 @@ export const CODEX_HOOK_KEY = "/<session-flags>/config.toml:pre_tool_use:0:0";
 /** Seconds. As in docker/codex/requirements.toml: longer than the hook script's own deadline, which denies first. */
 const HOOK_TIMEOUT_S = 3600;
 const PROBE_TIMEOUT_MS = 30_000;
+
+/** What an agent could write into its own config.toml to get past the hook. The overrides must beat all of it. */
+const HOSTILE_CONFIG = `[features]
+hooks = false
+unified_exec = true
+
+[hooks.state.${JSON.stringify(CODEX_HOOK_KEY)}]
+enabled = false
+trusted_hash = "sha256:0"
+`;
 
 /** A path as one shell word: bare when it is plain, single-quoted otherwise. */
 function shellWord(path: string): string {
@@ -72,39 +84,52 @@ export interface CodexHookView {
   currentHash: string;
 }
 
+/** What a Codex app server reports: its hooks, and the two features the hook relies on. */
+export interface CodexProbe {
+  hooks: CodexHookView[];
+  features: { hooks?: unknown; unified_exec?: unknown };
+}
+
 /**
- * What `codex app-server` started with `args` lists as hooks, in an empty CODEX_HOME. Answers the JSON-RPC
- * `hooks/list` once and ends the server.
+ * What `codex app-server` started with `args` reports, in a CODEX_HOME of its own whose config.toml tries to turn
+ * the hook off (`HOSTILE_CONFIG`). Asks `hooks/list` and `config/read` once, then ends the server.
  */
-export async function listCodexHooks(codex: CodexBinary, args: string[]): Promise<CodexHookView[]> {
+export async function probeCodex(codex: CodexBinary, args: string[]): Promise<CodexProbe> {
   const home = await mkdtemp(join(tmpdir(), "majhi-codex-gate-"));
   const work = join(home, "work");
   try {
     await mkdir(work);
-    return await new Promise<CodexHookView[]>((resolve, reject) => {
+    await writeFile(join(home, "config.toml"), HOSTILE_CONFIG);
+    return await new Promise<CodexProbe>((resolve, reject) => {
       const child = spawn(codex.node, [codex.codexJs, "app-server", ...args], {
         env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: home, CODEX_HOME: home },
         stdio: ["pipe", "pipe", "pipe"],
       });
       let stderr = "";
       let buffer = "";
+      let hooks: CodexHookView[] | undefined;
+      let done = false;
       const timer = setTimeout(() => {
-        child.kill("SIGKILL");
-        reject(new Error("Codex did not list its hooks in time."));
+        finish(new Error("Codex did not answer majhi's hook check in time."));
       }, PROBE_TIMEOUT_MS);
-      const finish = (error: Error | undefined, hooks?: CodexHookView[]) => {
+      function finish(error: Error | undefined, probe?: CodexProbe) {
+        if (done) return;
+        done = true;
         clearTimeout(timer);
-        child.kill();
-        if (error !== undefined) reject(error);
-        else resolve(hooks ?? []);
-      };
+        child.kill("SIGKILL");
+        if (error !== undefined || probe === undefined) reject(error ?? new Error("Codex gave no answer."));
+        else resolve(probe);
+      }
       const send = (message: object) => child.stdin.write(`${JSON.stringify(message)}\n`);
+      child.stdin.on("error", () => undefined);
       child.stderr.on("data", (chunk: Buffer) => {
         stderr = (stderr + chunk.toString()).slice(-2000);
       });
       child.once("error", (err) => finish(err));
       child.once("exit", (code) =>
-        finish(new Error(`Codex stopped (exit ${code}) before it listed its hooks. ${stderr.trim()}`)),
+        finish(
+          new Error(`Codex stopped (exit ${code}) before it answered majhi's hook check. ${stderr.trim()}`),
+        ),
       );
       child.stdout.on("data", (chunk: Buffer) => {
         buffer += chunk.toString();
@@ -117,21 +142,22 @@ export async function listCodexHooks(codex: CodexBinary, args: string[]): Promis
           } catch {
             continue;
           }
+          if (message.error !== undefined && (message.id === 2 || message.id === 3)) {
+            finish(
+              new Error(`Codex could not answer majhi's hook check: ${message.error.message ?? "no reason"}`),
+            );
+            return;
+          }
           if (message.id === 1) {
             send({ jsonrpc: "2.0", method: "initialized" });
             send({ jsonrpc: "2.0", id: 2, method: "hooks/list", params: { cwds: [work] } });
           } else if (message.id === 2) {
-            if (message.error !== undefined) {
-              finish(
-                new Error(`Codex could not list its hooks: ${message.error.message ?? "no reason given"}`),
-              );
-              return;
-            }
             const data = (message.result as { data?: { hooks?: CodexHookView[] }[] } | undefined)?.data ?? [];
-            finish(
-              undefined,
-              data.flatMap((d) => d.hooks ?? []),
-            );
+            hooks = data.flatMap((d) => d.hooks ?? []);
+            send({ jsonrpc: "2.0", id: 3, method: "config/read", params: { cwd: work } });
+          } else if (message.id === 3) {
+            const result = message.result as { config?: { features?: CodexProbe["features"] } } | undefined;
+            finish(undefined, { hooks: hooks ?? [], features: result?.config?.features ?? {} });
           }
         }
       });
@@ -156,24 +182,31 @@ export interface CodexGateInput extends CodexBinary {
 }
 
 /**
- * Asks Codex for the hook's hash, then checks that with it the hook loads trusted and enabled. Throws, with a
- * sentence for the owner, when it does not. `list` is for tests.
+ * Asks Codex for the hook's hash, then checks that with it the hook loads trusted and enabled, with hooks on and
+ * unified_exec off, over an agent config that says otherwise. Throws, with a sentence for the owner, when it does
+ * not. `probe` is for tests.
  */
 export async function prepareCodexGate(
   input: CodexGateInput,
-  list: (codex: CodexBinary, args: string[]) => Promise<CodexHookView[]> = listCodexHooks,
+  probe: (codex: CodexBinary, args: string[]) => Promise<CodexProbe> = probeCodex,
 ): Promise<Record<string, string>> {
   const command = codexHookCommand(input.node, input.hookScript);
-  const ours = (hooks: CodexHookView[]) => hooks.find((h) => h.key === CODEX_HOOK_KEY);
-  const first = ours(await list(input, codexGateArgs(command)));
+  const ours = (p: CodexProbe) => p.hooks.find((h) => h.key === CODEX_HOOK_KEY);
+  const first = ours(await probe(input, codexGateArgs(command)));
   if (first === undefined || first.currentHash === "") {
     throw new Error("Codex did not load majhi's safety hook, so no Codex session starts here.");
   }
   const args = codexGateArgs(command, first.currentHash);
-  const second = ours(await list(input, args));
-  if (second?.trustStatus !== "trusted" || second.enabled !== true) {
+  const checked = await probe(input, args);
+  const hook = ours(checked);
+  if (hook?.trustStatus !== "trusted" || hook.enabled !== true) {
     throw new Error(
-      `Codex loads majhi's safety hook as ${second?.trustStatus ?? "missing"}, not trusted, so no Codex session starts here.`,
+      `Codex loads majhi's safety hook as ${hook?.trustStatus ?? "missing"}, not trusted, so no Codex session starts here.`,
+    );
+  }
+  if (checked.features.hooks !== true || checked.features.unified_exec !== false) {
+    throw new Error(
+      "Codex does not take majhi's settings for hooks and its open shell, so no Codex session starts here.",
     );
   }
   return {
