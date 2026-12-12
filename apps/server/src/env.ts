@@ -130,6 +130,11 @@ const EnvSchema = z.object({
    * so a preview or a test server never takes the owner's messages. Default: on when agents run in containers.
    */
   MAJHI_CHATS: z.enum(["on", "off"]).optional(),
+  /**
+   * Windows: `on` offers client protection (a Windows user per client workspace). Off by default until its
+   * end-to-end test passes; client runs then start as the owner.
+   */
+  MAJHI_CLIENT_PROTECTION: z.enum(["on", "off"]).default("off"),
   /** Where Telegram's Bot API is. Only a test or a trial against a fake bot server sets it. */
   MAJHI_TELEGRAM_API: z.url({ protocol: /^https?$/, error: "Use an http:// URL" }).optional(),
   /** Where a Claude sign-in's token is asked who it belongs to. Only for walks with a fake: default Anthropic's own. */
@@ -272,7 +277,8 @@ export function parseEnv(source: NodeJS.ProcessEnv = process.env): ServerEnv {
     runner: {
       mode: env.MAJHI_RUNNER,
       sandbox: { hide: pathList(env.MAJHI_SANDBOX_HIDE), read: pathList(env.MAJHI_SANDBOX_READ) },
-      ...(env.MAJHI_HOST_BIN === undefined
+      // Client protection is not offered yet (docs/DECISIONS.md): it needs MAJHI_CLIENT_PROTECTION=on.
+      ...(env.MAJHI_HOST_BIN === undefined || env.MAJHI_CLIENT_PROTECTION !== "on"
         ? {}
         : {
             protect: {
