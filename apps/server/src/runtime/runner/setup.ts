@@ -53,8 +53,13 @@ export function runnerSetup(
   guard: Pick<RunnerConfig, "taskSubnets" | "server"> = {},
   /** With MAJHI_RUNNER=sandbox: majhi's config, for the folders to hide, and where it answers on loopback. */
   native?: Pick<NativeRunnerInput, "config" | "server" | "access">,
+  platform: NodeJS.Platform = process.platform,
 ): { sessionOptions: RuntimeOptions; runner: Runner | undefined } {
   const r = env.runner;
+  if (r.mode === "sandbox" && platform === "win32") {
+    // A placeholder until the Windows sandbox (a restricted-token launcher in the host helper) is plugged in.
+    throw new Error("majhi cannot sandbox agents on this Windows build yet, so it does not start them.");
+  }
   if (r.mode === "sandbox") {
     if (native === undefined) throw new Error("MAJHI_RUNNER=sandbox needs majhi's config and address.");
     const spawner = nativeSpawner({
