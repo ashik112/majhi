@@ -155,6 +155,7 @@ func (s *service) Execute(_ []string, requests <-chan svc.ChangeRequest, changes
 		log("cannot start: " + err.Error())
 		return true, 1
 	}
+	backend.serve()
 	server := &Server{Backend: backend, Log: log}
 	go func() { _ = server.Serve(l) }()
 	log("started")
@@ -167,6 +168,10 @@ func (s *service) Execute(_ []string, requests <-chan svc.ChangeRequest, changes
 			changes <- svc.Status{State: svc.StopPending}
 			_ = l.Close()
 			server.KillAll()
+			backend.mu.Lock()
+			backend.wfp.Close()
+			backend.wfp = nil
+			backend.mu.Unlock()
 			log("stopped")
 			return false, 0
 		}
@@ -390,7 +395,7 @@ func enableSSHAgent(m *mgr.Mgr) {
 
 func protectionCommand(args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "protection needs status, on, ensure or remove")
+		fmt.Fprintln(os.Stderr, "protection needs status, on, ensure, lock or remove")
 		return 2
 	}
 	opts := flags(args[1:])
@@ -410,9 +415,19 @@ func protectionCommand(args []string) int {
 			return 1
 		}
 		return 0
-	case "ensure", "remove":
+	case "ensure", "remove", "lock":
 		port, _ := strconv.Atoi(opts["--port"])
 		req := Request{Op: args[0], Workspace: opts["--workspace"], Port: port}
+		for i := 1; i+1 < len(args); i++ {
+			if args[i] == "--root" {
+				root, err := ParseRoot(args[i+1])
+				if err != nil {
+					printJSON(map[string]any{"ok": false, "error": err.Error()})
+					return 2
+				}
+				req.Roots = append(req.Roots, root)
+			}
+		}
 		if err := req.Validate(); err != nil {
 			printJSON(map[string]any{"ok": false, "error": err.Error()})
 			return 2
@@ -422,11 +437,16 @@ func protectionCommand(args []string) int {
 			printJSON(map[string]any{"ok": false, "off": true, "error": err.Error()})
 			return ExitOff
 		}
-		if _, err := Ask(conn, req); err != nil {
+		res, err := Ask(conn, req)
+		if err != nil {
 			printJSON(map[string]any{"ok": false, "error": err.Error()})
 			return 1
 		}
-		printJSON(map[string]any{"ok": true})
+		out := map[string]any{"ok": true}
+		if res.Status != nil {
+			out["unlocked"] = res.Status.Unlocked
+		}
+		printJSON(out)
 		return 0
 	}
 	fmt.Fprintf(os.Stderr, "protection does not take %s\n", args[0])
@@ -436,7 +456,7 @@ func protectionCommand(args []string) int {
 // turnOn asks Windows to run the install as an administrator: the owner sees Windows' own prompt once.
 func turnOn(pipe string, verify bool) TurnOnResult {
 	if st := status(pipe, verify); st.Running && !st.needsSSHAgent() {
-		return TurnOnResult{State: "on"}
+		return checkNetwork(st)
 	}
 	owner, err := currentSID()
 	if err != nil {
@@ -471,10 +491,18 @@ func turnOn(pipe string, verify bool) TurnOnResult {
 		return res
 	}
 	for i := 0; i < 40; i++ {
-		if status(pipe, verify).Running {
-			return res
+		if st := status(pipe, verify); st.Running {
+			return checkNetwork(st)
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
 	return TurnOnResult{State: "failed", Detail: "the service started but does not answer"}
+}
+
+// checkNetwork: a running service whose network filters failed is not on. Its client runs would not start.
+func checkNetwork(st Status) TurnOnResult {
+	if st.Network != "" {
+		return TurnOnResult{State: "failed", Detail: st.Network + "."}
+	}
+	return TurnOnResult{State: "on"}
 }

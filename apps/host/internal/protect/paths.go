@@ -96,18 +96,22 @@ func (m Machine) CheckFolder(p string) error {
 	return nil
 }
 
-// TraverseChain is the folders between p and the owner's profile, the profile included, that a user must be
-// able to pass through to reach p: a profile is private to its owner, and Node and git read each folder on
-// the way. Empty when p is not inside the profile, where the folders on the way are not private.
-func TraverseChain(p, profile string) []string {
-	if profile == "" || !Inside(p, profile) {
-		return nil
+// TraverseChain is the folders above p that a user must be able to pass through to reach p: each parent that is
+// inside one of the private tops (the owner's profile, a locked root, the tasks folder), up to the outermost such
+// top. Node and git read each folder on the way. Parents outside every top are not private and get nothing.
+func TraverseChain(p string, tops ...string) []string {
+	inside := func(dir string) bool {
+		for _, t := range tops {
+			if t != "" && Inside(dir, t) {
+				return true
+			}
+		}
+		return false
 	}
-	clean, top := CleanPath(p), CleanPath(profile)
 	var chain []string
-	for dir := parent(clean); len(dir) >= len(top) && Inside(dir, top); dir = parent(dir) {
+	for dir := parent(CleanPath(p)); inside(dir); dir = parent(dir) {
 		chain = append(chain, dir)
-		if isRoot(dir) || strings.EqualFold(dir, top) {
+		if isRoot(dir) {
 			break
 		}
 	}

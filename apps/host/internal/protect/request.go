@@ -60,6 +60,31 @@ type Request struct {
 	Cwd  string            `json:"cwd,omitempty"`
 	// RunID names the run to kill (kill).
 	RunID string `json:"runId,omitempty"`
+	// Roots are majhi's workspace roots and its tasks folder, each locked to the owner and, for a client
+	// workspace's own root, that workspace's user (ensure, run, lock). The whole list each time.
+	Roots []Root `json:"roots,omitempty"`
+}
+
+// Root is a folder majhi keeps its work in, and the client workspace it belongs to ("": the owner's only).
+type Root struct {
+	Path      string `json:"path"`
+	Workspace string `json:"workspace,omitempty"`
+}
+
+// ParseRoot reads a root from the command line: `<workspace>|<path>`, or `|<path>` for the owner's only.
+// No Windows path holds a `|`.
+func ParseRoot(s string) (Root, error) {
+	ws, path, ok := strings.Cut(s, "|")
+	if !ok {
+		return Root{}, fmt.Errorf("%q is not <workspace>|<path>", s)
+	}
+	return Root{Path: path, Workspace: ws}, nil
+}
+
+// Unlocked is a root the service could not lock, and why.
+type Unlocked struct {
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
 }
 
 // Response answers a request. A `run` that starts answers with its RunID, then frames follow.
@@ -84,6 +109,11 @@ type Status struct {
 	SSHAgent string `json:"sshAgent,omitempty"`
 	// SSHKeyLocked: the owner has an SSH key with a passphrase, which needs the agent to stay unlocked.
 	SSHKeyLocked bool `json:"sshKeyLocked,omitempty"`
+	// Unlocked are the roots the service could not lock the last time it tried: other workspaces' users can
+	// still read them.
+	Unlocked []Unlocked `json:"unlocked,omitempty"`
+	// Network is why the network filters could not be set; while it is set, no run starts.
+	Network string `json:"network,omitempty"`
 }
 
 var workspaceID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
@@ -120,9 +150,23 @@ func (r *Request) Validate() error {
 			return errors.New("kill needs a run id")
 		}
 		return nil
-	case "ensure", "run", "remove":
+	case "ensure", "run", "remove", "lock":
 	default:
 		return fmt.Errorf("unknown request %q", r.Op)
+	}
+	if len(r.Roots) > maxFolders {
+		return errors.New("too many roots")
+	}
+	for _, root := range r.Roots {
+		if !IsAbsWindows(root.Path) {
+			return fmt.Errorf("%q is not a full path", root.Path)
+		}
+		if root.Workspace != "" && !ValidWorkspace(root.Workspace) {
+			return fmt.Errorf("%q is not a workspace id", root.Workspace)
+		}
+	}
+	if r.Op == "lock" {
+		return nil
 	}
 	if !ValidWorkspace(r.Workspace) {
 		return fmt.Errorf("%q is not a workspace id", r.Workspace)

@@ -26,6 +26,8 @@ type state struct {
 	Owner      string                `json:"owner"`
 	Port       int                   `json:"port,omitempty"`
 	Workspaces map[string]*workspace `json:"workspaces"`
+	// Roots are majhi's roots as last sent (Request.Roots): locked, and the tops a user gets traverse up to.
+	Roots []Root `json:"roots,omitempty"`
 }
 
 type workspace struct {
@@ -190,11 +192,15 @@ type realBackend struct {
 	dir string
 	log func(string)
 
-	mu       sync.Mutex
-	st       *state
-	machine  Machine
-	group    *windows.SID
-	firewall int // the port the firewall rules were set for; -1 before they are
+	mu      sync.Mutex
+	st      *state
+	machine Machine
+	group   *windows.SID
+	// wfp is the service's session with the filter engine, whose filters last as long as it (wfp_windows.go).
+	wfp      *wfpEngine
+	netPort  int // the port the filters were set for; -1 before they are
+	netErr   error
+	unlocked []Unlocked
 }
 
 func newRealBackend(dir string, log func(string)) (*realBackend, error) {
@@ -205,12 +211,21 @@ func newRealBackend(dir string, log func(string)) (*realBackend, error) {
 	if !ValidSID(st.Owner) {
 		return nil, errors.New("the service's owner is not a SID")
 	}
-	b := &realBackend{dir: dir, log: log, st: st, machine: machineOf(profileOf(st.Owner)), firewall: -1}
+	b := &realBackend{dir: dir, log: log, st: st, machine: machineOf(profileOf(st.Owner)), netPort: -1}
 	if err := b.setUpGroup(); err != nil {
 		return nil, err
 	}
-	b.setFirewall(st.Port)
 	return b, nil
+}
+
+// serve opens the filter session and sets the filters, for the running service (not for uninstall).
+func (b *realBackend) serve() {
+	removeOldFirewallRules()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.setNetwork(b.st.Port); err != nil {
+		b.log("network: " + err.Error())
+	}
 }
 
 // setUpGroup makes the group every workspace user is in, which may start runs (batch logon) but never sign
@@ -233,25 +248,36 @@ func (b *realBackend) setUpGroup() error {
 
 func windowsErrno(code int) error { return windows.Errno(code) }
 
-// setFirewall sets the group's firewall rules for majhi's port. A failure is logged: runs still start, as on
-// macOS where the network rules are the sandbox's own.
-func (b *realBackend) setFirewall(port int) {
-	if port == b.firewall || b.group == nil {
-		return
+// setNetwork sets the group's filters for majhi's port. Until it works no run starts: Ensure answers with its
+// error, and Status shows it.
+func (b *realBackend) setNetwork(port int) error {
+	if b.netErr == nil && port == b.netPort {
+		return nil
 	}
-	script, err := FirewallRules(b.group.String(), port)
+	err := func() error {
+		if b.wfp == nil {
+			e, err := openWFP(true)
+			if err != nil {
+				return err
+			}
+			b.wfp = e
+		}
+		return b.wfp.setFilters(b.group.String(), port)
+	}()
 	if err != nil {
-		b.log("firewall: " + err.Error())
-		return
+		b.netErr = fmt.Errorf("Windows did not take majhi's network rules for client workspaces (%v)", err)
+		return b.netErr
 	}
+	b.netErr, b.netPort = nil, port
+	return nil
+}
+
+// removeOldFirewallRules removes the Windows Firewall rules an earlier version made: the filters replace them.
+func removeOldFirewallRules() {
 	system, _ := windows.GetSystemDirectory()
 	ps := filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe")
-	out, err := exec.Command(ps, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script).CombinedOutput()
-	if err != nil {
-		b.log("firewall: " + err.Error() + ": " + strings.TrimSpace(string(out)))
-		return
-	}
-	b.firewall = port
+	_ = exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command",
+		"Get-NetFirewallRule -Group 'majhi client protection' -ErrorAction SilentlyContinue | Remove-NetFirewallRule").Run()
 }
 
 func (b *realBackend) Status() Status {
@@ -262,7 +288,11 @@ func (b *realBackend) Status() Status {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	return Status{Installed: true, Running: true, Version: Version, Workspaces: ids, Port: b.st.Port}
+	st := Status{Installed: true, Running: true, Version: Version, Workspaces: ids, Port: b.st.Port, Unlocked: b.unlocked}
+	if b.netErr != nil {
+		st.Network = b.netErr.Error()
+	}
+	return st
 }
 
 // user makes the workspace's user when it has none: hidden from the sign-in screen, in the group, with a
@@ -305,6 +335,92 @@ func (b *realBackend) user(id string) (*workspace, error) {
 	return ws, nil
 }
 
+// remember notes a folder a workspace's user was given rights on, so removing the workspace takes them back.
+func (ws *workspace) remember(p string) bool {
+	for _, f := range ws.Folders {
+		if strings.EqualFold(f, p) {
+			return false
+		}
+	}
+	if len(ws.Folders) >= maxFolders1 {
+		return false
+	}
+	ws.Folders = append(ws.Folders, p)
+	return true
+}
+
+// tops are the private folders a user gets traverse rights up to: the owner's profile and majhi's roots.
+func (b *realBackend) tops() []string {
+	tops := []string{b.machine.Profile}
+	for _, r := range b.st.Roots {
+		tops = append(tops, r.Path)
+	}
+	return tops
+}
+
+func (b *realBackend) Lock(c Conn, roots []Root) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.lock(c, roots)
+}
+
+// lock gives each root its protected DACL (RootSDDL): the owner's only, or with its own client workspace's
+// user. Done as the owner, who may change the rights of folders they own. Missing roots are skipped: they
+// are locked the next time.
+func (b *realBackend) lock(c Conn, roots []Root) error {
+	clean := make([]Root, 0, len(roots))
+	users := map[string]*workspace{}
+	for _, r := range roots {
+		r.Path = CleanPath(r.Path)
+		clean = append(clean, r)
+		if r.Workspace != "" && users[r.Workspace] == nil {
+			ws, err := b.user(r.Workspace)
+			if err != nil {
+				return err
+			}
+			users[r.Workspace] = ws
+		}
+	}
+	b.st.Roots = clean
+	sids := map[string]bool{}
+	for _, ws := range b.st.Workspaces {
+		sids[strings.ToUpper(ws.SID)] = true
+	}
+	isWorkspaceUser := func(sid string) bool { return sids[strings.ToUpper(sid)] }
+	var unlocked []Unlocked
+	err := c.AsCaller(func() error {
+		for _, r := range clean {
+			if _, err := os.Stat(r.Path); err != nil {
+				continue
+			}
+			if err := b.machine.CheckFolder(r.Path); err != nil {
+				unlocked = append(unlocked, Unlocked{Path: r.Path, Reason: err.Error()})
+				continue
+			}
+			user := ""
+			if ws := users[r.Workspace]; ws != nil {
+				user = ws.SID
+			}
+			if err := lockRoot(r.Path, b.st.Owner, user, isWorkspaceUser); err != nil {
+				unlocked = append(unlocked, Unlocked{Path: r.Path, Reason: err.Error()})
+				continue
+			}
+			if ws := users[r.Workspace]; ws != nil {
+				ws.remember(r.Path)
+			}
+		}
+		return nil
+	})
+	b.unlocked = unlocked
+	for _, u := range unlocked {
+		b.log("not locked: " + u.Path + ": " + u.Reason)
+	}
+	if werr := writeState(b.dir, b.st); err == nil {
+		err = werr
+	}
+	return err
+}
+
 func (b *realBackend) Ensure(c Conn, r *Request) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -316,7 +432,14 @@ func (b *realBackend) Ensure(c Conn, r *Request) error {
 		b.st.Port = r.Port
 		_ = writeState(b.dir, b.st)
 	}
-	b.setFirewall(b.st.Port)
+	if err := b.setNetwork(b.st.Port); err != nil {
+		return err
+	}
+	if len(r.Roots) > 0 {
+		if err := b.lock(c, r.Roots); err != nil {
+			return err
+		}
+	}
 	userSID, err := windows.StringToSid(ws.SID)
 	if err != nil {
 		return err
@@ -330,16 +453,11 @@ func (b *realBackend) Ensure(c Conn, r *Request) error {
 	}
 	changed := false
 	remember := func(p string) {
-		for _, f := range ws.Folders {
-			if strings.EqualFold(f, p) {
-				return
-			}
-		}
-		if len(ws.Folders) < maxFolders1 {
-			ws.Folders = append(ws.Folders, p)
+		if ws.remember(p) {
 			changed = true
 		}
 	}
+	tops := b.tops()
 	err = c.AsCaller(func() error {
 		for i, list := range [][]string{r.Write, r.Read} {
 			for _, p := range list {
@@ -348,7 +466,7 @@ func (b *realBackend) Ensure(c Conn, r *Request) error {
 					return err
 				}
 				remember(p)
-				for _, dir := range TraverseChain(p, b.machine.Profile) {
+				for _, dir := range TraverseChain(p, tops...) {
 					if err := grant(dir, userSID, MaskTraverse, false); err != nil {
 						return err
 					}
@@ -367,7 +485,7 @@ func (b *realBackend) Ensure(c Conn, r *Request) error {
 				b.log("tools: " + err.Error())
 				continue
 			}
-			for _, dir := range TraverseChain(p, b.machine.Profile) {
+			for _, dir := range TraverseChain(p, tops...) {
 				_ = grant(dir, b.group, MaskTraverse, false)
 			}
 		}
@@ -498,10 +616,14 @@ func (b *realBackend) removeAll() {
 			b.log(err.Error())
 		}
 	}
-	system, _ := windows.GetSystemDirectory()
-	ps := filepath.Join(system, "WindowsPowerShell", "v1.0", "powershell.exe")
-	_ = exec.Command(ps, "-NoProfile", "-NonInteractive", "-Command",
-		"Get-NetFirewallRule -Group 'majhi client protection' -ErrorAction SilentlyContinue | Remove-NetFirewallRule").Run()
+	removeOldFirewallRules()
+	if b.wfp != nil {
+		b.wfp.Close()
+		b.wfp = nil
+	}
+	if err := removeWFP(); err != nil {
+		b.log("cannot remove the network filters: " + err.Error())
+	}
 	if sid, _, _, err := windows.LookupSID("", GroupName); err == nil {
 		if err := removeAllAccountRights(sid); err != nil {
 			b.log("cannot take the logon rights of " + GroupName + ": " + err.Error())

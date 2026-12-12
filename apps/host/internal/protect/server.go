@@ -41,6 +41,9 @@ type Process interface {
 type Backend interface {
 	Status() Status
 	Ensure(c Conn, r *Request) error
+	// Lock locks majhi's roots (Request.Roots) as the caller. A root it cannot lock is not an error: Status
+	// lists it in Unlocked.
+	Lock(c Conn, roots []Root) error
 	Start(c Conn, r *Request) (Process, error)
 	Remove(workspace string) error
 }
@@ -128,6 +131,13 @@ func (s *Server) Handle(c Conn) {
 				err = failed(c, e)
 			} else {
 				err = reply(c, Response{OK: true})
+			}
+		case "lock":
+			if e := s.Backend.Lock(c, req.Roots); e != nil {
+				err = failed(c, e)
+			} else {
+				st := s.Backend.Status()
+				err = reply(c, Response{OK: true, Status: &st})
 			}
 		case "remove":
 			if e := s.Backend.Remove(req.Workspace); e != nil {

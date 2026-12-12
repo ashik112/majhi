@@ -17,6 +17,7 @@ type dryBackend struct {
 	mu         sync.Mutex
 	workspaces map[string]bool
 	port       int
+	unlocked   []Unlocked
 }
 
 func (d *dryBackend) Status() Status {
@@ -27,7 +28,7 @@ func (d *dryBackend) Status() Status {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	return Status{Installed: true, Running: true, Version: Version, Workspaces: ids, Port: d.port, Dry: true}
+	return Status{Installed: true, Running: true, Version: Version, Workspaces: ids, Port: d.port, Dry: true, Unlocked: d.unlocked}
 }
 
 func (d *dryBackend) Ensure(c Conn, r *Request) error {
@@ -44,6 +45,11 @@ func (d *dryBackend) Ensure(c Conn, r *Request) error {
 		d.workspaces = map[string]bool{}
 	}
 	d.workspaces[r.Workspace] = true
+	if len(r.Roots) > 0 {
+		d.mu.Unlock()
+		_ = d.Lock(c, r.Roots)
+		d.mu.Lock()
+	}
 	if r.Port != 0 {
 		d.port = r.Port
 	}
@@ -53,6 +59,20 @@ func (d *dryBackend) Ensure(c Conn, r *Request) error {
 
 func (d *dryBackend) Start(c Conn, r *Request) (Process, error) {
 	return startProcess(0, r.Argv, r.Env, r.Cwd, "")
+}
+
+// Lock only checks the roots as the real one does: a root it would refuse is listed as unlocked.
+func (d *dryBackend) Lock(c Conn, roots []Root) error {
+	var unlocked []Unlocked
+	for _, root := range roots {
+		if err := d.machine.CheckFolder(root.Path); err != nil {
+			unlocked = append(unlocked, Unlocked{Path: root.Path, Reason: err.Error()})
+		}
+	}
+	d.mu.Lock()
+	d.unlocked = unlocked
+	d.mu.Unlock()
+	return nil
 }
 
 func (d *dryBackend) Remove(workspace string) error {

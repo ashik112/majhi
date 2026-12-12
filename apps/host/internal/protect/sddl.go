@@ -62,54 +62,69 @@ func PipeSDDL(owner string) (string, error) {
 // Administrators only.
 const StateDirSDDL = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)"
 
-// FirewallRules is the PowerShell that sets the service's firewall rules for the group: no private network
-// and no LAN, no loopback but majhi's own port, the public internet open (the same rules as a runner
-// container's netguard). It removes the rules it set before, so it can run again when the port changes.
-func FirewallRules(groupSID string, port int) (string, error) {
-	if !ValidSID(groupSID) {
+// ACE is one explicit entry of a folder's DACL, as far as locking needs to know it.
+type ACE struct {
+	SID   string
+	Mask  uint32
+	Allow bool
+	// Inherit: the entry passes to everything inside (OICI); false: this folder only.
+	Inherit bool
+}
+
+// RootACEs are the entries of a locked root: SYSTEM, the Administrators and the owner with full control, and
+// the root's own client workspace user with Modify (none for a root that is the owner's only).
+func RootACEs(owner, user string) []ACE {
+	aces := []ACE{
+		{SID: sidSystem, Mask: 0x1F01FF, Allow: true, Inherit: true},
+		{SID: sidAdmins, Mask: 0x1F01FF, Allow: true, Inherit: true},
+		{SID: owner, Mask: 0x1F01FF, Allow: true, Inherit: true},
+	}
+	if user != "" {
+		aces = append(aces, ACE{SID: user, Mask: MaskModify, Allow: true, Inherit: true})
+	}
+	return aces
+}
+
+// RootSDDL is a locked root's protected DACL.
+func RootSDDL(owner, user string) (string, error) {
+	if !ValidSID(owner) || (user != "" && !ValidSID(user)) {
 		return "", fmt.Errorf("bad SID")
 	}
-	user := "D:(A;;CC;;;" + groupSID + ")"
-	group := "majhi client protection"
-	rule := func(name, extra string) string {
-		return "New-NetFirewallRule -DisplayName '" + name + "' -Group '" + group +
-			"' -Direction Outbound -Action Block -LocalUser '" + user + "' " + extra + " | Out-Null"
+	text := "D:PAI"
+	for _, a := range RootACEs(owner, user) {
+		text += ace(a.SID, a.Mask, a.Inherit)
 	}
-	lines := []string{
-		"$ErrorActionPreference = 'Stop'",
-		"Get-NetFirewallRule -Group '" + group + "' -ErrorAction SilentlyContinue | Remove-NetFirewallRule",
-		rule("majhi: client workspaces reach no private network",
-			"-RemoteAddress LocalSubnet,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,169.254.0.0/16,fc00::/7,fe80::/10"),
-		rule("majhi: client workspaces reach no local UDP", "-Protocol UDP -RemoteAddress 127.0.0.0/8,::1"),
-	}
-	if ranges := PortsBut(port); ranges != "" {
-		lines = append(lines, rule("majhi: client workspaces reach only majhi locally",
-			"-Protocol TCP -RemoteAddress 127.0.0.0/8,::1 -RemotePort "+ranges))
-	}
-	if port <= 0 || port > 65535 {
-		lines = append(lines, rule("majhi: client workspaces reach nothing locally", "-RemoteAddress 127.0.0.0/8,::1"))
-	}
-	return strings.Join(lines, "\n"), nil
+	return text, nil
 }
 
-// PortsBut is every TCP port but port, as firewall ranges like 1-7069,7071-65535. Empty for no valid port.
-func PortsBut(port int) string {
-	if port <= 0 || port > 65535 {
-		return ""
+// LockedAsWanted reports whether a folder is locked as wanted: its DACL protected, every wanted entry in it,
+// and nothing else but this-folder-only traverse entries of workspace users, which runs add on the way to
+// their own folders. Anything more (an entry of another workspace's user, "Authenticated Users", a deny) means
+// the folder is locked again.
+func LockedAsWanted(protected bool, current, want []ACE, isWorkspaceUser func(sid string) bool) bool {
+	if !protected {
+		return false
 	}
-	var parts []string
-	if port > 1 {
-		parts = append(parts, rangeText(1, port-1))
+	found := make([]bool, len(want))
+	for _, c := range current {
+		matched := false
+		for i, w := range want {
+			if strings.EqualFold(c.SID, w.SID) && c.Mask == w.Mask && c.Allow == w.Allow && c.Inherit == w.Inherit {
+				found[i], matched = true, true
+			}
+		}
+		if matched {
+			continue
+		}
+		if c.Allow && !c.Inherit && c.Mask == MaskTraverse && isWorkspaceUser(c.SID) {
+			continue
+		}
+		return false
 	}
-	if port < 65535 {
-		parts = append(parts, rangeText(port+1, 65535))
+	for _, f := range found {
+		if !f {
+			return false
+		}
 	}
-	return strings.Join(parts, ",")
-}
-
-func rangeText(from, to int) string {
-	if from == to {
-		return fmt.Sprint(from)
-	}
-	return fmt.Sprintf("%d-%d", from, to)
+	return true
 }

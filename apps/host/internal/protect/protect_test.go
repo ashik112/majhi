@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -120,24 +121,117 @@ func TestSDDL(t *testing.T) {
 	}
 }
 
-func TestFirewall(t *testing.T) {
-	if got := PortsBut(7070); got != "1-7069,7071-65535" {
-		t.Fatal(got)
-	}
-	if PortsBut(1) != "2-65535" || PortsBut(65535) != "1-65534" || PortsBut(0) != "" {
-		t.Fatal(PortsBut(1), PortsBut(65535))
-	}
-	script, err := FirewallRules("S-1-5-21-1-2-3-1100", 7070)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, part := range []string{"-RemotePort 1-7069,7071-65535", "192.168.0.0/16", "LocalSubnet", "D:(A;;CC;;;S-1-5-21-1-2-3-1100)"} {
-		if !strings.Contains(script, part) {
-			t.Errorf("missing %s", part)
+// allowed plays the filter engine's choice inside majhi's sublayer: the heaviest matching filter decides, and
+// a connection no filter matches goes on (to Windows Firewall, which lets it out).
+func allowed(filters []NetFilter, tcp bool, addr string, port uint16) bool {
+	a := netip.MustParseAddr(addr)
+	best := -1
+	permit := true
+	for _, f := range filters {
+		if f.V6 != a.Is6() {
+			continue
+		}
+		hit := false
+		for _, n := range f.Nets {
+			if n.Contains(a) {
+				hit = true
+			}
+		}
+		if !hit || (f.TCPPort != 0 && (!tcp || f.TCPPort != port)) {
+			continue
+		}
+		if int(f.Weight) > best {
+			best, permit = int(f.Weight), f.Permit
 		}
 	}
-	if noPort, _ := FirewallRules("S-1-5-21-1-2-3-1100", 0); !strings.Contains(noPort, "reach nothing locally") {
-		t.Fatal(noPort)
+	return permit
+}
+
+func TestNetFilters(t *testing.T) {
+	filters := NetFilters(7070)
+	cases := []struct {
+		tcp  bool
+		addr string
+		port uint16
+		want bool
+	}{
+		{true, "127.0.0.1", 7070, true},
+		{true, "::1", 7070, true},
+		{true, "127.0.0.1", 9999, false},
+		{true, "127.0.0.2", 7070, true},
+		{false, "127.0.0.1", 7070, false},
+		{false, "127.0.0.1", 53, false},
+		{true, "::1", 9999, false},
+		{true, "192.168.1.10", 7070, false},
+		{true, "10.1.2.3", 443, false},
+		{true, "169.254.169.254", 80, false},
+		{true, "fe80::1", 443, false},
+		{true, "93.184.216.34", 443, true},
+		{false, "1.1.1.1", 53, true},
+		{true, "2606:4700::1111", 443, true},
+	}
+	for _, c := range cases {
+		if got := allowed(filters, c.tcp, c.addr, c.port); got != c.want {
+			t.Errorf("tcp=%v %s:%d: got %v", c.tcp, c.addr, c.port, got)
+		}
+	}
+	// No port known yet: loopback is closed entirely.
+	if allowed(NetFilters(0), true, "127.0.0.1", 7070) || len(NetFilters(0)) != 2 {
+		t.Fatal("port 0 opens loopback")
+	}
+	if sd, _ := GroupMatchSDDL("S-1-5-21-1-2-3-1100"); sd != "O:SYG:SYD:(A;;CC;;;S-1-5-21-1-2-3-1100)" {
+		t.Fatal(sd)
+	}
+	if _, err := GroupMatchSDDL("S-1-5-21-1)(A;;CC;;;WD"); err == nil {
+		t.Fatal("want a refusal")
+	}
+}
+
+func TestRootLock(t *testing.T) {
+	owner, acme, globex := "S-1-5-21-1-2-3-1001", "S-1-5-21-1-2-3-1101", "S-1-5-21-1-2-3-1102"
+	got, _ := RootSDDL(owner, acme)
+	if got != "D:PAI(A;OICI;0x1f01ff;;;S-1-5-18)(A;OICI;0x1f01ff;;;S-1-5-32-544)(A;OICI;0x1f01ff;;;"+owner+")(A;OICI;0x1301bf;;;"+acme+")" {
+		t.Fatal(got)
+	}
+	if only, _ := RootSDDL(owner, ""); strings.Contains(only, "0x1301bf") {
+		t.Fatal(only)
+	}
+	if _, err := RootSDDL(owner, "S-1-5-21-1)(A;;FA;;;WD"); err == nil {
+		t.Fatal("want a refusal")
+	}
+	ws := func(sid string) bool { return sid == acme || sid == globex }
+	want := RootACEs(owner, acme)
+	traverse := ACE{SID: globex, Mask: MaskTraverse, Allow: true}
+	if !LockedAsWanted(true, append(append([]ACE{}, want...), traverse), want, ws) {
+		t.Fatal("a traverse entry of a workspace user relocks the root")
+	}
+	// A drive's default entries, another workspace's Modify, a missing entry or an unprotected DACL: lock again.
+	authUsers := ACE{SID: "S-1-5-11", Mask: MaskModify, Allow: true, Inherit: true}
+	globexModify := ACE{SID: globex, Mask: MaskModify, Allow: true, Inherit: true}
+	for name, current := range map[string][]ACE{
+		"authenticated users": append(append([]ACE{}, want...), authUsers),
+		"another workspace":   append(append([]ACE{}, want...), globexModify),
+		"missing entry":       want[:3],
+		"traverse of a stranger": append(append([]ACE{}, want...),
+			ACE{SID: "S-1-5-11", Mask: MaskTraverse, Allow: true}),
+	} {
+		if LockedAsWanted(true, current, want, ws) {
+			t.Errorf("%s: counted as locked", name)
+		}
+	}
+	if LockedAsWanted(false, want, want, ws) {
+		t.Fatal("unprotected counted as locked")
+	}
+	// A run on a locked root gets traverse on each folder above its own, up to the outermost private top.
+	chain := TraverseChain(`D:\Work\acme\api`, `C:\Users\owner`, `D:\Work`, `D:\Work\acme`)
+	if strings.Join(chain, "|") != `D:\Work\acme|D:\Work` {
+		t.Fatal(chain)
+	}
+	if r, err := ParseRoot(`acme|D:\Work\acme`); err != nil || r.Workspace != "acme" || r.Path != `D:\Work\acme` {
+		t.Fatal(r, err)
+	}
+	if bad := (&Request{Op: "lock", Roots: []Root{{Path: `D:\Work`, Workspace: "Acme Corp"}}}).Validate(); bad == nil {
+		t.Fatal("want a refusal")
 	}
 }
 
@@ -310,7 +404,8 @@ func (b *fakeBackend) Start(c Conn, r *Request) (Process, error) {
 	b.mu.Unlock()
 	return p, nil
 }
-func (b *fakeBackend) Remove(string) error { return nil }
+func (b *fakeBackend) Remove(string) error     { return nil }
+func (b *fakeBackend) Lock(Conn, []Root) error { return nil }
 
 type testConn struct{ net.Conn }
 
