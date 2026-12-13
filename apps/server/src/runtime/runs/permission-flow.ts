@@ -596,7 +596,9 @@ export class PermissionFlow {
     }
     const pending = run?.pending.get(itemId);
     const item = room.get(task, itemId);
-    if (run === undefined || pending === undefined || item === undefined || item.type !== "permission") {
+    // Not in this room at all: nothing is closed, so say that instead of "the card is closed".
+    if (item === undefined) throw new UserError(`There is no card ${itemId} in ${task}.`, 404);
+    if (run === undefined || pending === undefined || item.type !== "permission") {
       // A card left from a run that ended or was replaced: close it, so it does not stay to be clicked again.
       if (item?.type === "permission" && item.state === "pending") {
         room.post(item.task, item.id, permissionPayload(item, { state: "cancelled" }));

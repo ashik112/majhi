@@ -102,13 +102,17 @@ export function RoomPane({
     },
   });
 
-  const answer = useMutation<{ item: RoomItem }, ApiRequestError, { item: string; option: string }>({
-    mutationFn: (input) => cmd("room.permission", { task: task.id, ...input }),
+  const answer = useMutation<
+    { item: RoomItem },
+    ApiRequestError,
+    { item: string; option: string; task: string }
+  >({
+    mutationFn: (input) => cmd("room.permission", input),
     onSuccess: ({ item }) => dispatch({ type: "local", item }),
     onError: (error) => toast("Could not answer", { detail: error.message, tone: "error" }),
   });
   const onPermission = useCallback(
-    (item: string, option: string) => answer.mutate({ item, option }),
+    (item: string, option: string, card: string) => answer.mutate({ item, option, task: card }),
     [answer.mutate],
   );
 

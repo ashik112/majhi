@@ -67,7 +67,8 @@ type Of<T extends RoomItem["type"]> = Extract<RoomItem, { type: T }>;
 export interface ItemContext {
   /** Ids of plan items shown pinned at the top, which the timeline skips. */
   pinned: ReadonlySet<string>;
-  onPermission: (item: string, option: string) => void;
+  /** `task` is the card's own room: a captain's thread shows cards of other rooms too. */
+  onPermission: (item: string, option: string, task: string) => void;
   answering: string | undefined;
   /** The task, so agent text can link to its files. */
   task: TaskFiles;
@@ -725,7 +726,7 @@ function Permission({
   busy,
 }: {
   item: Of<"permission">;
-  onAnswer: (item: string, option: string) => void;
+  onAnswer: (item: string, option: string, task: string) => void;
   busy: boolean;
 }) {
   const summary = permissionSummary(item);
@@ -776,7 +777,7 @@ function Permission({
           size="sm"
           variant={option.kind === "allow_once" ? "primary" : "secondary"}
           disabled={busy}
-          onClick={() => onAnswer(item.id, option.id)}
+          onClick={() => onAnswer(item.id, option.id, item.task)}
         >
           {permissionOptionLabel(option)}
         </Button>

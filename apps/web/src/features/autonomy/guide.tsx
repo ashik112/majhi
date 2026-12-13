@@ -56,13 +56,18 @@ export function ChatLog({ chat }: { chat: string }) {
   const room = useRoom(chat);
   const task = useTask(chat).data;
   const toast = useToast();
-  const answer = useMutation<{ item: RoomItem }, ApiRequestError, { item: string; option: string }>({
-    mutationFn: (input) => cmd("room.permission", { task: chat, ...input }),
+  // A card is answered in its own room: this thread shows cards of the workspace captains' rooms too.
+  const answer = useMutation<
+    { item: RoomItem },
+    ApiRequestError,
+    { item: string; option: string; task: string }
+  >({
+    mutationFn: (input) => cmd("room.permission", input),
     onSuccess: ({ item }) => room.dispatch({ type: "local", item }),
     onError: (error) => toast("Could not answer", { detail: error.message, tone: "error" }),
   });
   const onPermission = useCallback(
-    (item: string, option: string) => answer.mutate({ item, option }),
+    (item: string, option: string, task: string) => answer.mutate({ item, option, task }),
     [answer.mutate],
   );
   // Cards that put text in a composer have none here: the chat box below is the captain's guidance.

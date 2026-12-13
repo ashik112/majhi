@@ -49,7 +49,7 @@ export function Timeline({
   onJumpToLatest?: (() => void) | undefined;
   /** Changes when the room asked to go to the newest messages, so the view follows once they are in. */
   jumpSignal?: number | undefined;
-  onPermission: (item: string, option: string) => void;
+  onPermission: (item: string, option: string, task: string) => void;
   answering: string | undefined;
   task: { id: string; folder: string };
   owner?: OwnerContext | undefined;
