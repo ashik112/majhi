@@ -289,14 +289,25 @@ function classifyCommand(cmd: SimpleCommand, scope: RiskScope, depth: number): R
   return heaviest(kinds);
 }
 
-function classifyLine(line: string, scope: RiskScope, depth: number): RiskKind {
-  let parsed: ReturnType<typeof parseLine>;
-  try {
-    parsed = parseLine(line);
-  } catch (err) {
-    if (err instanceof ShellParseError) return "other";
-    throw err;
+/**
+ * The line as the shell parser reads it. A line it cannot read that has backticks is read once more with them as
+ * spaces: in PowerShell a backtick escapes (`` "`t" ``) or continues a line, it never runs a command. Only a line that
+ * already failed is read this way, so a POSIX `` `cmd` `` that parses is still judged by what it runs.
+ */
+function parseEither(line: string): ReturnType<typeof parseLine> | undefined {
+  for (const text of line.includes("`") ? [line, line.replaceAll("`", " ")] : [line]) {
+    try {
+      return parseLine(text);
+    } catch (err) {
+      if (!(err instanceof ShellParseError)) throw err;
+    }
   }
+  return undefined;
+}
+
+function classifyLine(line: string, scope: RiskScope, depth: number): RiskKind {
+  const parsed = parseEither(line);
+  if (parsed === undefined) return "other";
   const kinds = parsed.commands.map((c) => classifyCommand(c, scope, depth));
   if (depth < MAX_DEPTH)
     for (const inner of parsed.substitutions) kinds.push(classifyLine(inner, scope, depth + 1));

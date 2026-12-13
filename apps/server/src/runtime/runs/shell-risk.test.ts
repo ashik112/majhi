@@ -56,6 +56,35 @@ describe("a Windows path in the tasks folder", () => {
 });
 
 /**
+ * The captain reads another task's folder from its own chat folder, in PowerShell. A read never asks the owner:
+ * on Windows this asked for a plain listing and `git log` of a task.
+ */
+describe("the captain reading a task from its chat on Windows", () => {
+  const chat = riskScopeOfTask({ folder: "D:\\Work\\.majhi\\HQ-1", repos: [] });
+  it.each([
+    'Get-ChildItem "D:\\Work\\.majhi\\acme\\speed-up" -Force | Select Name,LastWriteTime,Length; cd "D:\\Work\\.majhi\\acme\\speed-up\\acme"; git log --oneline -8; git status --short | Select -First 30',
+    'Get-Content "D:\\Work\\.majhi\\acme\\speed-up\\REPORT.md" -Tail 40',
+    "Get-ChildItem D:/Work/.majhi/acme/speed-up/bench | Select-Object Name,Length",
+    'git -C "D:\\Work\\.majhi\\acme\\speed-up\\acme" diff --stat main...HEAD',
+    "docker ps -a --filter name=acme-bench --format '{{.Names}} {{.Status}}'",
+    'Get-Process | Where-Object { $_.Name -like "node*" } | Select-Object Id,CPU',
+    'Get-ChildItem . | ForEach-Object { "$($_.Name)`t$($_.Length)" }',
+    "Get-ChildItem `\n  -Force D:\\Work\\.majhi\\acme",
+  ])("is a plain read: %s", (line) => {
+    expect(shellRisk(line, chat)).toBe("sandbox");
+  });
+
+  // A PowerShell backtick is no command, but what the line runs is still read.
+  it.each([
+    'Write-Output "done`n"; git push origin main',
+    'Remove-Item `\n  -Recurse "C:\\Users\\owner\\.ssh"',
+    "cat `echo ~/.ssh/id_rsa`",
+  ])("still judges what it runs: %s", (line) => {
+    expect(shellRisk(line, chat)).not.toBe("sandbox");
+  });
+});
+
+/**
  * Reading the workspace's own code never asks: a clone or a fetch into a temp folder, a log or a diff, a GET through
  * the host's API, and the listing verbs. A write to the host, a push outside the task's branch and a delete still
  * land in their own kind. The first line is the one the captain ran in a live lane, which waited 11 hours on a card.
