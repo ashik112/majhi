@@ -720,6 +720,12 @@ export function PinnedPlan({ plan }: { plan: Of<"plan"> }) {
   );
 }
 
+/** A command as one line of at most 80 characters, for a card's line. */
+function oneLineOf(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > 80 ? `${flat.slice(0, 79)}…` : flat;
+}
+
 function Permission({
   item,
   onAnswer,
@@ -752,6 +758,14 @@ function Permission({
     );
   }
   const destructive = item.connection?.destructive === true;
+  // Why it asks, in the owner's words: the gate's reason, and the word that looked destructive.
+  const destroys = item.connection?.destroys;
+  const reason =
+    item.connection === undefined
+      ? undefined
+      : destructive
+        ? `${destroys === undefined ? "It may delete or destroy something" : `It says "${destroys}"`}${item.connection.id === undefined ? `, and ${item.connection.why}` : ` in ${item.connection.name}`}. Only you can approve it.`
+        : `This is a write: ${item.connection.why}.`;
   return (
     <DockBar
       id={permissionDomId(item.id)}
@@ -764,13 +778,7 @@ function Permission({
             ? `${item.agent} wants to run a command majhi could not check`
             : `${item.agent} wants to change ${item.connection.name}`
       }
-      line={
-        item.connection === undefined
-          ? toolLabel(item.title)
-          : destructive
-            ? "This deletes or destroys something. Only you can approve it."
-            : `This is a write: ${item.connection.why}.`
-      }
+      line={reason === undefined ? toolLabel(item.title) : `${reason} ${oneLineOf(item.title)}`}
       actions={item.options.map((option) => (
         <Button
           key={option.id}
@@ -800,9 +808,7 @@ function Permission({
           ) : (
             <code className="font-mono break-words text-fg-soft">{item.connection.action}</code>
           )}
-          {destructive && (
-            <p className="text-red">This deletes or destroys something. Only you can approve it.</p>
-          )}
+          {reason !== undefined && <p className={destructive ? "text-red" : undefined}>{reason}</p>}
         </>
       }
     />

@@ -983,6 +983,8 @@ export const RoomItemSchema = z.discriminatedUnion("type", [
         action: z.string(),
         why: z.string(),
         destructive: z.boolean().optional(),
+        /** The word that made it destructive (`delete`, `kill`), so the owner sees what to check. */
+        destroys: z.string().optional(),
       })
       .optional(),
   }),

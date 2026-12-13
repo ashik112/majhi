@@ -41,6 +41,8 @@ export interface GateWrite {
   why: string;
   /** It deletes or destroys data or infrastructure: only the owner's own click approves it. */
   destructive: boolean;
+  /** The word that made it destructive (`delete`, `kill`, `push --force`), for the owner's card. */
+  destroys?: string;
   /** Runs without asking: the connection's `allow` holds this exact action and it is not destructive. */
   allowed: boolean;
   /** Set for a call of an MCP tool: the tool's name, which `allow` and `readTools` hold. */
@@ -80,9 +82,15 @@ const DESTROY_WORDS = new Set([
  * `s3://acme/remove-later.csv` does not count. A forced push and `reset --hard` count too. Errs toward true.
  */
 export function destructive(action: string): boolean {
+  return destroyWord(action) !== undefined;
+}
+
+/** The word that makes an action destructive, as the owner reads it (`delete`, `push --force`), or undefined. */
+export function destroyWord(action: string): string | undefined {
   const tokens = action.split(/[\s"'`;|&()]+/).filter((t) => t !== "");
   const words = tokens.filter((t) => !/[/=]/.test(t)).flatMap(toolWords);
-  if (words.some((w) => DESTROY_WORDS.has(w))) return true;
+  const word = words.find((w) => DESTROY_WORDS.has(w));
+  if (word !== undefined) return word;
   const has = (t: string) => tokens.includes(t);
   const forced =
     has("push") &&
@@ -90,7 +98,8 @@ export function destructive(action: string): boolean {
       (t) =>
         /^(?:-f|--force|--force-with-lease(?:=.*)?|--force-if-includes|--mirror)$/.test(t) || /^\+\S/.test(t),
     );
-  return forced || (has("reset") && has("--hard"));
+  if (forced) return "push --force";
+  return has("reset") && has("--hard") ? "reset --hard" : undefined;
 }
 
 /** One write, with `allowed` and `destructive` worked out the one way every caller needs. */
@@ -102,12 +111,14 @@ function gateWrite(
   /** The server flagged the tool as destructive (`destructiveHint`), whatever its name says. */
   flagged = false,
 ): GateWrite {
-  const destroys = flagged || destructive(action);
+  const word = flagged ? undefined : destroyWord(action);
+  const destroys = flagged || word !== undefined;
   return {
     connection,
     action,
-    why: destroys ? "it deletes or destroys something" : why,
+    why: destroys && connection !== undefined ? "it deletes or destroys something" : why,
     destructive: destroys,
+    ...(word === undefined ? {} : { destroys: word }),
     allowed: !destroys && allow.includes(action),
   };
 }

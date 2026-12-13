@@ -524,12 +524,14 @@ export class PermissionFlow {
     const once = ask.options.find((o) => o.kind === "allow_once");
     const first = writes[0];
     const name = run.connections?.uses.find((u) => u.id === first?.connection)?.name;
+    const destroys = writes.find((w) => w.destroys !== undefined)?.destroys;
     const connection = {
       ...(first?.connection === undefined ? {} : { id: first.connection }),
       name: name ?? first?.connection ?? "a connection",
       action: writes.map((w) => w.action).join("; "),
       why: first?.why ?? "it may change something",
       ...(writes.some((w) => w.destructive) ? { destructive: true } : {}),
+      ...(destroys === undefined ? {} : { destroys }),
     };
     const base = {
       type: "permission" as const,
