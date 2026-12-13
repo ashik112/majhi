@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import type { RunMount } from "@majhi/acp";
 import { isId, PRIVATE, type Task } from "@majhi/shared";
@@ -372,7 +372,12 @@ export class ProjectEnvs {
   }
 
   private async record(p: Planned, python: string): Promise<Ready> {
-    const bin = ["venv/bin"];
+    // `Scripts` holds a venv's programs when it was made on Windows.
+    const windowsVenv = await stat(join(p.dir, "venv", "Scripts")).then(
+      (s) => s.isDirectory(),
+      () => false,
+    );
+    const bin = [windowsVenv ? "venv/Scripts" : "venv/bin"];
     const libs: string[] = [];
     if (p.plan.system.length > 0) {
       bin.push("sysroot/usr/bin");

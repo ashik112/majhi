@@ -69,6 +69,8 @@ export function buildScript(plan: PythonPlan, dir: string, source: string): stri
   }
   lines.push(
     'export UV_PYTHON_INSTALL_DIR="$ENV/python" UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 UV_NO_PROGRESS=1',
+    // A venv's Python is `bin/python`, or `Scripts/python.exe` when the run is on Windows.
+    'venvpy() { if [ -e "$ENV/venv/bin/python" ]; then echo "$ENV/venv/bin/python"; else echo "$ENV/venv/Scripts/python.exe"; fi; }',
     `step ${q("Making the Python environment")}`,
   );
   const python = plan.python !== undefined && isWord(plan.python) ? ` --python ${plan.python}` : "";
@@ -79,13 +81,13 @@ export function buildScript(plan: PythonPlan, dir: string, source: string): stri
     if (install.kind === "pip") {
       lines.push(
         `step ${q("Installing the packages of the requirements")}`,
-        `uv pip install --python "$ENV/venv/bin/python" -r "$ENV/inputs/requirements.txt"${install.constraints === "" ? "" : ' -c "$ENV/inputs/constraints.txt"'}`,
+        `uv pip install --python "$(venvpy)" -r "$ENV/inputs/requirements.txt"${install.constraints === "" ? "" : ' -c "$ENV/inputs/constraints.txt"'}`,
       );
     } else if (install.kind === "pyproject") {
       const extras = install.extras.filter(isWord).map((e) => ` --extra ${e}`);
       lines.push(
         `step ${q("Installing the packages of pyproject.toml")}`,
-        `uv pip install --python "$ENV/venv/bin/python" -r "$SRC/pyproject.toml"${extras.join("")}`,
+        `uv pip install --python "$(venvpy)" -r "$SRC/pyproject.toml"${extras.join("")}`,
       );
     } else {
       lines.push(
@@ -96,7 +98,7 @@ export function buildScript(plan: PythonPlan, dir: string, source: string): stri
   }
   lines.push(
     `step ${q("Checking the environment")}`,
-    `"$ENV/venv/bin/python" -c 'import sys; print("${PYTHON_LINE}" + sys.version.split()[0])'`,
+    `"$(venvpy)" -c 'import sys; print("${PYTHON_LINE}" + sys.version.split()[0])'`,
   );
   return `${lines.join("\n")}\n`;
 }
