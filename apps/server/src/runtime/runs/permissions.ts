@@ -34,6 +34,25 @@ export function isMajhiTool(title: string): boolean {
   return server !== undefined && MAJHI_SERVERS.has(server);
 }
 
+/**
+ * Claude Code's own background shell (`run_in_background`) or its Monitor: work majhi cannot see, and since
+ * majhi starts every turn, nothing wakes the agent when it ends. The step then looks finished or stalled.
+ */
+export function isCliBackgroundWork(ask: PermissionAsk): boolean {
+  if (ask.title.trim() === "Monitor") return true;
+  const input = ask.input;
+  return (
+    typeof input === "object" &&
+    input !== null &&
+    "run_in_background" in input &&
+    input.run_in_background === true
+  );
+}
+
+/** What an agent is told when its own background shell or Monitor was refused. */
+export const CLI_BACKGROUND_REFUSED =
+  "majhi refused your own background shell or Monitor: majhi cannot see that work and nothing wakes you when it ends. Run long work with majhi-processes start (wait defaults to true), then end your turn: majhi wakes you with the exit code and the last output.";
+
 /** The key an "Allow for this task" on a kind of action is kept under, for one task. */
 export function riskAllowKey(kind: string): string {
   return `risk:${kind}`;

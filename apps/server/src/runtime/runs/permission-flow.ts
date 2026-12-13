@@ -30,7 +30,14 @@ import type { RoomPayload, Store } from "../../platform/store/index.ts";
 import type { RoomService } from "../../work/rooms/feed/service.ts";
 import { permissionPayload } from "./items.ts";
 import type { RunLive } from "./live.ts";
-import { connectionToolKey, connectionVerdict, riskAllowKey, withoutUnaskedModes } from "./permissions.ts";
+import {
+  CLI_BACKGROUND_REFUSED,
+  connectionToolKey,
+  connectionVerdict,
+  isCliBackgroundWork,
+  riskAllowKey,
+  withoutUnaskedModes,
+} from "./permissions.ts";
 import { requestRisk } from "./request-risk.ts";
 import type { AgentRun } from "./run.ts";
 import { SandboxLog } from "./sandbox-log.ts";
@@ -128,6 +135,7 @@ export class PermissionFlow {
   /** The session's permission handler. Resolves with the option id, or undefined when cancelled. */
   async ask(run: AgentRun, request: PermissionAsk, signal: AbortSignal): Promise<string | undefined> {
     const { store, room } = this.deps;
+    if (isCliBackgroundWork(request)) return this.refuseCliBackground(run, request);
     const held = run.connections?.gate ?? [];
     // A run that holds connections never lets the CLI stop asking.
     const ask = held.length === 0 ? request : { ...request, options: withoutUnaskedModes(request.options) };
@@ -198,6 +206,19 @@ export class PermissionFlow {
       run.pending.set(id, { ask: { ...ask, options }, resolve, risk: kind });
       signal.addEventListener("abort", () => this.cancelOne(run, id), { once: true });
     });
+  }
+
+  /**
+   * The CLI's own background shell or Monitor is refused without a card: the agent is told to use majhi-processes,
+   * on its next majhi call or in a message after its turn, whichever comes first.
+   */
+  private refuseCliBackground(run: AgentRun, ask: PermissionAsk): Promise<string | undefined> {
+    this.log(run, ask, "deny", "rule", "The CLI's own background work: use majhi-processes");
+    const told = this.deps.deferred?.add(run.task, run.agent, CLI_BACKGROUND_REFUSED);
+    this.deps.notify?.(run.task, run.agent, CLI_BACKGROUND_REFUSED, told?.claim);
+    const no =
+      ask.options.find((o) => o.kind === "reject_once") ?? ask.options.find((o) => o.kind === "reject_always");
+    return Promise.resolve(no?.id);
   }
 
   /**
