@@ -57,6 +57,11 @@ describe("freeing the worktree of a task that waits on its merge request", () =>
     expect(await exists(keptDir(folder, "acme-api"))).toBe(false);
   });
 
+  it("takes the short head hash Bitbucket gives as the same commit", async () => {
+    const out = await free(run(worktree, "rev-parse", "HEAD").slice(0, 12));
+    expect(out).toEqual({ freed: true, kept: 0 });
+  });
+
   it("keeps a worktree with a change that is not committed, untracked files too", async () => {
     await writeFile(join(worktree, "notes.md"), "draft\n");
     const out = await free(run(worktree, "rev-parse", "HEAD"));

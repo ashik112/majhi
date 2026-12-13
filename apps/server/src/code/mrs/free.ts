@@ -31,6 +31,8 @@ const REBUILD = new Set<string>([
   ".mypy_cache",
   ".ruff_cache",
   ".tox",
+  "venv",
+  "vendor",
 ]);
 
 export type FreeOutcome =
@@ -79,7 +81,10 @@ export async function freeWaitingWorktree(input: {
     () => undefined,
   );
   if (head === undefined) return quiet("the worktree could not be read");
-  if (head !== input.hostHead) {
+  // Bitbucket names the head by a short hash (12 characters); GitLab and GitHub give the full one.
+  const hostHead = input.hostHead.toLowerCase();
+  const same = head === hostHead || (hostHead.length >= 7 && head.startsWith(hostHead));
+  if (!same) {
     const hostHasMore = await git(worktree, ["merge-base", "--is-ancestor", head, input.hostHead]).then(
       () => true,
       () => false,
