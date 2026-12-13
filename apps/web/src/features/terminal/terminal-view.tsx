@@ -5,6 +5,11 @@ import { useEffect, useRef } from "react";
 import { closeSocket, wsUrl } from "@/lib/events-model";
 import { inputMessage, parseTerminalMessage, resizeMessage, type TerminalEvent } from "./terminal-model";
 
+/** Opens a web link from the terminal in the browser (the desktop app opens it outside). Other schemes are not opened. */
+function openLink(uri: string): void {
+  if (/^https?:\/\//i.test(uri)) window.open(uri, "_blank", "noopener,noreferrer");
+}
+
 /**
  * A terminal: xterm.js connected to `/api/term/<terminalId>`. Output is written as it
  * arrives, key presses are sent as input, and the size follows the container. `onEvent` gets
@@ -38,6 +43,23 @@ export function TerminalView({
       cursorBlink: true,
       convertEol: false,
       theme: { background: "#0e0f11", foreground: "#ecedef", cursor: "#f0b455" },
+      // A link the tool prints (a sign-in page) opens in the browser at once: xterm's own handler asks first,
+      // in a dialog that calls it dangerous.
+      linkHandler: { activate: (_event, uri) => openLink(uri) },
+    });
+    // Ctrl+C with text selected copies it, as in any terminal app; without a selection it stops the tool.
+    // Ctrl+V pastes (the code a sign-in asks for). Both on Windows and Linux; Cmd does this on a Mac already.
+    term.attachCustomKeyEventHandler((event) => {
+      if (event.type !== "keydown" || !event.ctrlKey || event.altKey || event.metaKey) return true;
+      const key = event.key.toLowerCase();
+      if (key === "c" && term.hasSelection()) {
+        void navigator.clipboard.writeText(term.getSelection()).catch(() => undefined);
+        term.clearSelection();
+        return false;
+      }
+      // The browser's own paste event writes the text to the tool.
+      if (key === "v") return false;
+      return true;
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
