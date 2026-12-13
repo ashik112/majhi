@@ -18,6 +18,7 @@ import {
   type ShipOption,
   type ShipOptions,
   type SyncBaseResult,
+  type MrComment,
   type Task,
   type TaskRepo,
   waitsForOwner,
@@ -59,6 +60,8 @@ import type { HostGit } from "./hostGit.ts";
 import type { MrHostClient, MrTarget } from "./hosts/index.ts";
 import { MergeOrderCycle, mergeOrder, orderViolations, type ProjectGraph } from "./order.ts";
 import { nextMerge, type RepoMrState } from "./policy.ts";
+import { freeWaitingWorktree } from "./free.ts";
+import { latestCommentAt, mergeComments, watchLines, watchNext } from "./watch.ts";
 import { commitsAhead, PUSH_TIMEOUT_MS, PushProblem, pushBranch, remoteHasTip, remoteUrl } from "./push.ts";
 import { hostNameOf, mrHostOf, mrRemoteName, realHostOf, repoSlug, rewriteRemoteUrl } from "./remote.ts";
 import {
@@ -98,6 +101,7 @@ export interface MrDeps {
     | "shipPlan"
     | "deleteAfterShip"
     | "cleanForShip"
+    | "ensureWorktrees"
   >;
   /** True while an agent of the task works. */
   working: (task: string) => boolean;
@@ -394,6 +398,9 @@ export class MrService {
     return this.exclusive(id, async () => {
       const steps = new StepClock();
       try {
+        // A worktree removed while the merge request waited (5.5a) is made again from the branch first.
+        if (task.repos.some((r) => r.worktree === undefined))
+          await steps.time("making the worktree again", this.deps.tasks.ensureWorktrees(task));
         const cleaned = await steps.time("tidying the commits", this.deps.tasks.cleanForShip(id));
         const { repos } = await this.ordered(cleaned);
         const plans = await steps.time("checking the repos", this.preflight(repos, pick, task.repos));
@@ -749,6 +756,7 @@ export class MrService {
   async push(id: string, deleteAfter = false, by = "owner"): Promise<{ results: ShipResult[]; task: Task }> {
     const task = this.deps.tasks.get(id);
     return this.exclusive(id, async () => {
+      if (task.repos.some((r) => r.worktree === undefined)) await this.deps.tasks.ensureWorktrees(task);
       const plan = await this.deps.tasks.shipPlan(await this.deps.tasks.cleanForShip(id), {});
       const ready = await this.pushReady(
         task,
@@ -1488,40 +1496,42 @@ export class MrService {
       await this.readStates(task);
       await this.finishIfMerged(id);
       if (waited) await this.mergedLate(id);
+      await this.freeWhileWaiting(id);
       return { task: this.deps.tasks.get(id) };
     });
   }
 
-  /** Stores what each host says about the task's open MRs. Problems are said once in the room. */
+  /**
+   * Stores what each host says about the task's merge requests (5.5a): open ones, and a closed one while the task
+   * still waits, so a reopen is seen. Each change is said once in the room; what needs the owner is a card.
+   */
   private async readStates(task: Task): Promise<void> {
     for (const repo of task.repos) {
-      if (repo.mr === undefined || repo.mr.state !== "open") continue;
+      const was = repo.mr;
+      if (was === undefined || was.state === "merged") continue;
+      if (was.state === "closed" && task.status !== "mr") continue;
       try {
         const ctx = await this.context(repo);
-        const status = await ctx.client.status(await this.targetOf(ctx), repo.mr.number);
-        const next: RepoMr = {
-          url: status.url || repo.mr.url,
-          number: repo.mr.number,
-          state: status.state,
-          ci: status.ci,
-          ...(status.review === undefined ? {} : { review: status.review }),
-        };
-        if (
-          next.state !== repo.mr.state ||
-          next.ci !== repo.mr.ci ||
-          next.url !== repo.mr.url ||
-          JSON.stringify(next.review) !== JSON.stringify(repo.mr.review)
-        ) {
-          this.deps.store.tasks.setMr(task.id, repo.project, next);
-          if (next.state === "merged") this.note(task.id, `${repo.project}: the merge request was merged.`);
-          if (next.state === "open" && next.ci === "failing" && repo.mr.ci !== "failing")
+        const target = await this.targetOf(ctx);
+        const status = await ctx.client.status(target, was.number);
+        const now = this.now().toISOString();
+        const next: RepoMr = watchNext(was, status, now);
+        // Comments cost requests: read them when the host shows activity since the last read, or never read yet.
+        if (next.state === "open" && (was.activityAt === undefined || next.activityAt !== was.activityAt)) {
+          const since = latestCommentAt(was);
+          const fresh = await ctx.client.comments(target, was.number, since).catch(() => undefined);
+          if (fresh !== undefined && fresh.length > 0) {
+            next.comments = mergeComments(was.comments ?? [], fresh);
+            const who = [...new Set(fresh.map((c) => c.author))].slice(0, 3).join(", ");
             this.note(
               task.id,
-              `${repo.project}: the checks of the merge request failed. Fix with agent is waiting in Needs you.`,
-              "error",
+              `${repo.project}: ${fresh.length === 1 ? "a new comment" : `${fresh.length} new comments`} on !${was.number} by ${who}.`,
             );
-          if (next.state === "closed")
-            this.note(task.id, `${repo.project}: the merge request was closed without merging.`, "error");
+          }
+        }
+        if (JSON.stringify(next) !== JSON.stringify(was)) {
+          this.deps.store.tasks.setMr(task.id, repo.project, next);
+          for (const line of watchLines(repo.project, was, next)) this.note(task.id, line.text, line.level);
           this.publish(task.id);
         }
         this.resolved(task.id, `read:${repo.project}`);
@@ -1533,6 +1543,74 @@ export class MrService {
         );
       }
     }
+  }
+
+  /**
+   * The comments waiting on the task's merge requests, by repo, and then forgets them as seen (5.5a): the owner
+   * handed them to an agent or marked them read. The next read starts after the newest.
+   */
+  takeComments(id: string): { project: string; number: number; comments: MrComment[] }[] {
+    const task = this.deps.tasks.get(id);
+    const out: { project: string; number: number; comments: MrComment[] }[] = [];
+    for (const repo of task.repos) {
+      const mr = repo.mr;
+      if (mr === undefined) continue;
+      const comments = mr.comments ?? [];
+      if (comments.length > 0) out.push({ project: repo.project, number: mr.number, comments });
+      const seenAt = latestCommentAt(mr) ?? this.now().toISOString();
+      const { comments: _taken, ...rest } = mr;
+      this.deps.store.tasks.setMr(id, repo.project, { ...rest, commentsSeenAt: seenAt });
+    }
+    this.publish(id);
+    return out;
+  }
+
+  /**
+   * Waiting costs no worktree (5.5a): a day after the push, the worktree of a task waiting on its merge requests
+   * goes when nothing in it would be lost. Kept ones say why once.
+   */
+  private async freeWhileWaiting(id: string): Promise<void> {
+    const task = this.deps.tasks.get(id);
+    if (task.status !== "mr" || this.deps.working(id)) return;
+    for (const repo of task.repos) {
+      if (repo.worktree === undefined || repo.mr === undefined || repo.mr.state === "merged") continue;
+      try {
+        const out = await freeWaitingWorktree({
+          source: repo.source,
+          worktree: repo.worktree,
+          branch: repo.branch,
+          taskFolder: task.folder,
+          project: repo.project,
+          hostHead: repo.mr.head,
+          pushedAt: repo.pushedAt,
+          now: this.now(),
+        });
+        if (out.freed) {
+          this.deps.store.tasks.clearWorktree(id, repo.project);
+          this.note(
+            id,
+            `${repo.project}: removed the worktree while the merge request waits. The branch is on the host; majhi makes the worktree again when work starts.`,
+          );
+          this.resolved(id, `keep:${repo.project}`);
+        } else if (!out.quiet) {
+          this.problem(id, `keep:${repo.project}`, `${repo.project}: kept the worktree while the merge request waits: ${out.why}.`);
+        }
+      } catch (err) {
+        this.problem(id, `keep:${repo.project}`, `${repo.project}: could not remove the worktree (${errorMessage(err)}).`);
+      }
+    }
+  }
+
+  /** The owner keeps waiting on a quiet merge request: no quiet card for `days` more days. */
+  keepWaiting(id: string, days: number): void {
+    const until = new Date(this.now().getTime() + days * 86_400_000).toISOString();
+    const task = this.deps.tasks.get(id);
+    for (const repo of task.repos) {
+      if (repo.mr?.state !== "open") continue;
+      this.deps.store.tasks.setMr(id, repo.project, { ...repo.mr, quietUntil: until });
+    }
+    this.note(id, `Waiting on the merge request ${days} more days before asking again.`);
+    this.publish(id);
   }
 
   private async finishIfMerged(id: string): Promise<boolean> {

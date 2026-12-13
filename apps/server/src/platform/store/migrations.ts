@@ -2168,6 +2168,11 @@ ALTER TABLE deploys ADD COLUMN replaces TEXT;
       PRIMARY KEY (task, agent, fingerprint)
     );`,
   },
+  {
+    id: 202,
+    name: "what an open merge request shows: mergeable, head, activity, comments (5.5a)",
+    sql: `ALTER TABLE task_repos ADD COLUMN mr_watch TEXT;`,
+  },
 ];
 
 /** Applies every migration not yet recorded, each in its own transaction. Returns the ids it applied. */

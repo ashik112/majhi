@@ -1,6 +1,14 @@
-import type { CiState, MrReview, MrState } from "@majhi/shared";
+import type { CiState, MrComment, MrMergeable, MrReview, MrState } from "@majhi/shared";
 import { EtagCache } from "./exec.ts";
-import { type MrHostClient, MrHostError, type MrStatus, type MrTarget, scrub } from "./types.ts";
+import {
+  type MrHostClient,
+  MrHostError,
+  type MrStatus,
+  type MrTarget,
+  newest,
+  quote,
+  scrub,
+} from "./types.ts";
 
 export const BITBUCKET_API = "https://api.bitbucket.org/2.0";
 const REQUEST_TIMEOUT_MS = 30_000;
@@ -52,11 +60,44 @@ export class BitbucketHost implements MrHostClient {
     const pr = await this.call(t, "GET", path);
     const state = stateOf(String(pr.state ?? ""));
     const url = (pr.links as { html?: { href?: string } } | undefined)?.html?.href ?? "";
+    const head = (pr.source as { commit?: { hash?: string } } | undefined)?.commit?.hash;
+    const activity = typeof pr.updated_on === "string" ? pr.updated_on : undefined;
+    const extra = {
+      ...(typeof head === "string" ? { head } : {}),
+      ...(activity === undefined ? {} : { activityAt: activity }),
+    };
     // Checks only matter while the MR is open, so a merged one costs one request.
-    if (state !== "open") return { state, ci: "none", url };
-    const statuses = await this.call(t, "GET", `${path}/statuses`);
+    if (state !== "open") return { state, ci: "none", url, ...extra };
+    const [statuses, diffstat] = await Promise.all([
+      this.call(t, "GET", `${path}/statuses`),
+      this.call(t, "GET", `${path}/diffstat?pagelen=500`).catch(() => undefined),
+    ]);
     // The reviews ride on the pull request already read: no extra request.
-    return { state, ci: ciOf(statuses.values), url, review: bitbucketReview(pr) };
+    return {
+      state,
+      ci: ciOf(statuses.values),
+      url,
+      review: bitbucketReview(pr),
+      mergeable: bitbucketMergeable(diffstat),
+      ...extra,
+    };
+  }
+
+  async comments(t: MrTarget, number: number, since: string | undefined): Promise<MrComment[]> {
+    const path = `/repositories/${t.slug}/pullrequests/${number}/comments?pagelen=100&sort=-created_on`;
+    const [page, me] = await Promise.all([this.call(t, "GET", path), this.me(t)]);
+    return newest(bitbucketComments(page.values, me), since);
+  }
+
+  private readonly accounts = new Map<string, string | undefined>();
+  private async me(t: MrTarget): Promise<string | undefined> {
+    const key = t.token ?? "";
+    if (this.accounts.has(key)) return this.accounts.get(key);
+    // A repository or workspace access token has no user: nothing to leave out then.
+    const user = await this.call(t, "GET", "/user").catch(() => undefined);
+    const id = typeof user?.account_id === "string" ? user.account_id : undefined;
+    this.accounts.set(key, id);
+    return id;
   }
 
   async merge(t: MrTarget, number: number) {
@@ -133,6 +174,41 @@ export function bitbucketReview(pr: Record<string, unknown>): MrReview {
     .filter((p) => p.role === "REVIEWER" && p.approved !== true && p.state !== "changes_requested")
     .map(name);
   return { approved: approvals > 0 && !changesRequested, approvals, changesRequested, pending };
+}
+
+/** Bitbucket marks a file that conflicts with the destination in the pull request's diffstat. */
+export function bitbucketMergeable(diffstat: Record<string, unknown> | undefined): MrMergeable {
+  if (diffstat === undefined || !Array.isArray(diffstat.values)) return "unknown";
+  const conflicts = (diffstat.values as { status?: string }[]).some((v) => /conflict/i.test(v.status ?? ""));
+  return conflicts ? "conflicts" : "yes";
+}
+
+/** Bitbucket's comments: not deleted ones, not majhi's account. */
+export function bitbucketComments(values: unknown, me: string | undefined): MrComment[] {
+  if (!Array.isArray(values)) return [];
+  return (
+    values as {
+      deleted?: boolean;
+      created_on?: string;
+      content?: { raw?: string };
+      user?: { display_name?: string; account_id?: string };
+      inline?: { path?: string } | null;
+      links?: { html?: { href?: string } };
+    }[]
+  ).flatMap((c) => {
+    const body = c.content?.raw;
+    if (c.deleted === true || typeof body !== "string" || body.trim() === "" || typeof c.created_on !== "string") return [];
+    if (me !== undefined && c.user?.account_id === me) return [];
+    return [
+      {
+        author: c.user?.display_name ?? "someone",
+        body: quote(body),
+        at: c.created_on,
+        ...(typeof c.links?.html?.href === "string" ? { url: c.links.html.href } : {}),
+        ...(typeof c.inline?.path === "string" ? { path: c.inline.path } : {}),
+      },
+    ];
+  });
 }
 
 function errorText(text: string): string {

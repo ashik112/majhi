@@ -86,8 +86,10 @@ import {
 } from "../../code/git/merge.ts";
 import { cleanOutgoing, trackingRefOf } from "../../code/git/outgoing.ts";
 import { commitsSinceStart } from "../../code/git/since-start.ts";
+import { restoreKept } from "../../code/mrs/free.ts";
 import {
   baseExists,
+  catchUpFromRemote,
   createWorktree,
   dirtyWorktrees,
   removeWorktree,
@@ -1726,7 +1728,10 @@ export class TaskService {
     const id = task.id;
     let made = false;
     for (const repo of task.repos) {
-      if (repo.worktree !== undefined) continue;
+      if (repo.worktree !== undefined) {
+        await this.catchUp(id, repo, repo.worktree);
+        continue;
+      }
       // Agents only ever commit on a task branch, never on a branch the owner works on.
       if (!repo.createdBranch && !repo.branch.startsWith("task/")) {
         throw new UserError(
@@ -1747,14 +1752,20 @@ export class TaskService {
           ...(stack === undefined ? {} : { localBase: true }),
           ...(this.deps.reloadKeys ? { reloadKeys: this.deps.reloadKeys } : {}),
         });
+        // A worktree made again for a branch majhi made earlier (removed while the task waited, or after it was done)
+        // finds the branch there: it is still the task's own branch.
         store.tasks.setWorktree(
           id,
           repo.project,
           path,
-          result.createdBranch,
+          repo.createdBranch || result.createdBranch,
           result.startCommit,
           result.startRef,
         );
+        // Files git ignores that were set aside when the worktree was removed come back.
+        const restored = await restoreKept(task.folder, repo.project, path).catch(() => 0);
+        if (restored > 0) this.note(id, `${repo.project}: put back ${restored === 1 ? "1 file" : `${restored} files`} git ignores, set aside when the worktree was removed.`);
+        if (!result.createdBranch) await this.catchUp(id, repo, path);
         if (stack !== undefined && result.createdBranch) {
           store.tasks.setBase(id, repo.project, stack.branch);
           store.tasks.setStack(id, repo.project, {
@@ -1772,6 +1783,23 @@ export class TaskService {
     }
     // TASK.md was written before the branch had a start commit.
     if (made) await this.refreshBriefs([id]);
+  }
+
+  /**
+   * Work after the merge request opened starts from what the host has (5.5a): commits someone else pushed to the
+   * branch come in, fast-forward only. Not while an agent works there, and never for a branch without a merge request.
+   */
+  private async catchUp(id: string, repo: TaskRepo, worktree: string): Promise<void> {
+    if (repo.mr === undefined || repo.mr.state === "merged") return;
+    if (this.deps.runs.working(id).length > 0) return;
+    const caught = await catchUpFromRemote(repo.source, worktree, repo.branch).catch(() => "unknown" as const);
+    if (caught === "forwarded")
+      this.note(id, `${repo.project}: brought in the commits pushed to ${repo.branch} on the host.`);
+    if (caught === "diverged")
+      this.warn(
+        id,
+        `${repo.project}: ${repo.branch} has commits here and different ones on the host. Nothing was changed: the agent works on the local branch, and the next push needs the two brought together first.`,
+      );
   }
 
   /**
@@ -3566,7 +3594,13 @@ export class TaskService {
     if (shipped !== undefined) return { ok: false, why: shipped };
     if (task.repos.length === 0) return { ok: false, why: "The task has no repo to merge." };
     const trees = task.repos.filter((r) => r.worktree !== undefined);
-    if (trees.length === 0) return { ok: false, why: "The task has no worktree yet." };
+    if (trees.length === 0)
+      return {
+        ok: false,
+        why: task.repos.some((r) => r.mr?.state === "open")
+          ? "Its merge request is open: merge that on the host, or push the task branch to update it."
+          : "The task has no worktree yet.",
+      };
     if (this.deps.runs.working(task.id).length > 0)
       return {
         ok: false,

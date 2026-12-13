@@ -306,6 +306,15 @@ export function incidentAskDecisionId(what: IncidentAsk, ref: string): string {
 export function mrCiDecisionId(task: string): string {
   return `mrci:${task}`;
 }
+/**
+ * What else a task waiting on its merge requests asks of the owner (5.5a): new comments, conflicts with the base,
+ * ready to merge, closed without merging, quiet for days.
+ */
+export const MR_WATCH_ASKS = ["comments", "update", "merge", "closed", "quiet"] as const;
+export type MrWatchAsk = (typeof MR_WATCH_ASKS)[number];
+export function mrWatchDecisionId(what: MrWatchAsk, task: string): string {
+  return `mrw:${what}:${task}`;
+}
 /** A deploy step that waits for the owner. */
 export function deployWaitDecisionId(task: string, project: string, env: string): string {
   return `deploy:${task}:${project}:${env}`;
@@ -344,6 +353,7 @@ export type ParsedDecisionId =
   | { kind: "iask"; what: IncidentAsk; ref: string }
   | { kind: "notify" }
   | { kind: "mrci"; task: string }
+  | { kind: "mrw"; what: MrWatchAsk; task: string }
   | { kind: "dwait"; task: string; project: string; env: string }
   | { kind: "dblock"; task: string }
   | { kind: "cwait"; room: string; ref: string }
@@ -377,6 +387,8 @@ export function parseDecisionId(id: string): ParsedDecisionId | undefined {
   if (id === NOTIFY_ACCESS_DECISION_ID) return { kind: "notify" };
   if (head === "mrci" && rest.length === 1 && rest[0] !== "")
     return { kind: "mrci", task: rest[0] as string };
+  if (head === "mrw" && rest.length === 2 && rest[1] !== "" && (MR_WATCH_ASKS as readonly string[]).includes(rest[0] ?? ""))
+    return { kind: "mrw", what: rest[0] as MrWatchAsk, task: rest[1] as string };
   if (head === "deploy" && rest.length === 3 && rest.every((p) => p !== "")) {
     return { kind: "dwait", task: rest[0] as string, project: rest[1] as string, env: rest[2] as string };
   }

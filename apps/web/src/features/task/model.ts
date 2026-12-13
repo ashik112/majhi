@@ -1,4 +1,12 @@
-import type { AgentLive, PausedBy, RoomItem, Task, TaskStatus, TaskSummary } from "@majhi/shared";
+import {
+  type AgentLive,
+  mrStanding,
+  type PausedBy,
+  type RoomItem,
+  type Task,
+  type TaskStatus,
+  type TaskSummary,
+} from "@majhi/shared";
 import type { LampState } from "../../components/ui/lamp";
 import type { DotTone } from "../../components/ui/status-dot";
 import { workingText } from "../board/model";
@@ -96,7 +104,7 @@ const PAUSED_BY_TEXT: Record<PausedBy, string> = {
 
 /** The card under "In this room": one sentence and the one main action for the task's status. */
 export function actionCopy(
-  task: Pick<Task, "status" | "pausedReason" | "pausedBy" | "kind">,
+  task: Pick<Task, "status" | "pausedReason" | "pausedBy" | "kind"> & { repos?: Task["repos"] },
   yourTurn: boolean,
 ): ActionCopy {
   switch (task.status) {
@@ -139,8 +147,17 @@ export function actionCopy(
         tone: "needs",
         warm: false,
       };
-    case "mr":
-      return { kind: "none", text: "The merge request is open.", tone: "done", warm: false };
+    case "mr": {
+      const standing = task.repos === undefined ? undefined : mrStanding(task.repos);
+      if (standing === undefined)
+        return { kind: "none", text: "The merge request is open.", tone: "done", warm: false };
+      return {
+        kind: "none",
+        text: standing.needs ? `${standing.text}. It waits in Needs you.` : `${standing.text}.`,
+        tone: standing.needs ? "needs" : "working",
+        warm: false,
+      };
+    }
     case "done":
       return {
         kind: "none",

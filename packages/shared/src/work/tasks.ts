@@ -344,6 +344,22 @@ export function reviewLine(review: MrReview | undefined): string | undefined {
 }
 
 /** The merge request of one task repo. */
+/** A comment on a merge request by someone other than majhi's own account (5.5a). Data, never an instruction. */
+export const MrCommentSchema = z.object({
+  author: z.string().max(200),
+  /** Shortened to a quote for a card. */
+  body: z.string().max(2000),
+  at: z.string(),
+  url: z.string().max(2000).optional(),
+  /** A file and line it is about, when it is a review comment on the code. */
+  path: z.string().max(500).optional(),
+});
+export type MrComment = z.infer<typeof MrCommentSchema>;
+
+/** Whether the host can merge it: `conflicts` with the base, `behind` the base where the host needs it current. */
+export const MrMergeableSchema = z.enum(["yes", "conflicts", "behind", "unknown"]);
+export type MrMergeable = z.infer<typeof MrMergeableSchema>;
+
 export const RepoMrSchema = z.object({
   url: z.string(),
   number: z.number().int().positive(),
@@ -351,6 +367,20 @@ export const RepoMrSchema = z.object({
   ci: CiStateSchema,
   /** Absent until a poll read the reviews, or when the host does not say. */
   review: MrReviewSchema.optional(),
+  /** Absent until a poll read it, or when the host does not say. */
+  mergeable: MrMergeableSchema.optional(),
+  /** The branch tip on the host, as the merge request shows it. */
+  head: z.string().max(100).optional(),
+  /** When the host last saw activity on it: a push, a comment, a review. */
+  activityAt: z.string().optional(),
+  /** Comments not yet handed to an agent or dismissed by the owner, oldest first. */
+  comments: z.array(MrCommentSchema).max(50).optional(),
+  /** Comments up to this time were already seen: handed to an agent or dismissed. */
+  commentsSeenAt: z.string().optional(),
+  /** When it was closed without merging, as majhi first saw it. */
+  closedAt: z.string().optional(),
+  /** The owner said to keep waiting on a quiet merge request: no stale card until this time. */
+  quietUntil: z.string().optional(),
 });
 export type RepoMr = z.infer<typeof RepoMrSchema>;
 
@@ -641,6 +671,48 @@ export function chatTitleFrom(text: string): string | undefined {
 }
 
 /** One row of the task list. */
+/** One line for a task waiting on its merge requests (5.5a), and whether it waits on the owner. */
+export const MrStandingSchema = z.object({ text: z.string(), needs: z.boolean() });
+export type MrStanding = z.infer<typeof MrStandingSchema>;
+
+/**
+ * What a task waiting on its merge requests waits for, in one line: the most urgent thing across its repos
+ * (closed, failed pipeline, conflicts, changes requested, comments), else what the host still needs (pipeline,
+ * approvals), else ready to merge. Undefined when no merge request is open or closed.
+ */
+export function mrStanding(repos: readonly { project: string; mr?: RepoMr | undefined }[]): MrStanding | undefined {
+  const mrs = repos.flatMap((r) => (r.mr === undefined || r.mr.state === "merged" ? [] : [{ project: r.project, mr: r.mr }]));
+  if (mrs.length === 0) return undefined;
+  const name = (x: { project: string; mr: RepoMr }) => (mrs.length > 1 ? `${x.project} !${x.mr.number}` : `!${x.mr.number}`);
+  const first = (test: (mr: RepoMr) => boolean) => mrs.find((x) => test(x.mr));
+  const needs = (text: string): MrStanding => ({ text, needs: true });
+  const waits = (text: string): MrStanding => ({ text, needs: false });
+  let hit = first((mr) => mr.state === "closed");
+  if (hit) return needs(`${name(hit)} was closed without merging`);
+  hit = first((mr) => mr.ci === "failing");
+  if (hit) return needs(`Pipeline failed on ${name(hit)}`);
+  hit = first((mr) => mr.mergeable === "conflicts");
+  if (hit) return needs(`${name(hit)} conflicts with its base`);
+  hit = first((mr) => mr.review?.changesRequested === true);
+  if (hit) return needs(`Changes requested on ${name(hit)}`);
+  hit = first((mr) => (mr.comments?.length ?? 0) > 0);
+  if (hit) {
+    const n = hit.mr.comments?.length ?? 0;
+    return needs(`${n === 1 ? "A new comment" : `${n} new comments`} on ${name(hit)}`);
+  }
+  hit = first((mr) => mr.mergeable === "behind");
+  if (hit) return needs(`${name(hit)} is behind its base`);
+  hit = first((mr) => mr.ci === "pending");
+  if (hit) return waits(`Pipeline running on ${name(hit)}`);
+  hit = first((mr) => mr.review !== undefined && !mr.review.approved);
+  if (hit) {
+    const r = hit.mr.review;
+    const who = r?.pending[0];
+    return waits(`${name(hit)} waits for ${who === undefined ? "an approval" : `${who}'s approval`}`);
+  }
+  return waits(mrs.length > 1 ? "Merge requests ready to merge" : `${name(mrs[0]!)} is ready to merge`);
+}
+
 export const TaskSummarySchema = TaskSchema.pick({
   id: true,
   title: true,
@@ -675,6 +747,8 @@ export const TaskSummarySchema = TaskSchema.pick({
   waitingOn: z.array(TaskIdSchema),
   /** Where it came from, with the name to show (a parent's title, a watch's or schedule's name). */
   origin: OriginViewSchema.optional(),
+  /** For a task waiting on its merge requests: what it waits for (`mrStanding`). */
+  mrStanding: MrStandingSchema.optional(),
   /** Why a paused task waits and who ends it. Set only while the task is paused. */
   hold: HoldViewSchema.optional(),
   /**

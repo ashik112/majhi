@@ -164,7 +164,7 @@ const ROWS: Row[] = [
     event: { type: "sendBack", by: "owner" },
     status: "running",
     hold: undefined,
-    effects: ["runs.start", "publishTask"],
+    effects: ["runs.start", "ensureWorktrees", "publishTask"],
   },
   {
     name: "ownerStop running",

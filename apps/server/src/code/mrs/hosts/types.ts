@@ -1,4 +1,4 @@
-import type { CiState, MrHost, MrReview, MrState } from "@majhi/shared";
+import type { CiState, MrComment, MrHost, MrMergeable, MrReview, MrState } from "@majhi/shared";
 
 /**
  * One interface for the three MR hosts (SPEC 5.5): open, update the description, read state and
@@ -33,6 +33,12 @@ export interface MrStatus {
   url: string;
   /** Reviews and approvals, when the host said. A failed read of them leaves this out, never the rest. */
   review?: MrReview | undefined;
+  /** Whether the host can merge it now, when it said (5.5a). */
+  mergeable?: MrMergeable | undefined;
+  /** The branch tip the merge request shows. */
+  head?: string | undefined;
+  /** When the host last saw activity on it. */
+  activityAt?: string | undefined;
 }
 
 export interface MrHostClient {
@@ -44,6 +50,23 @@ export interface MrHostClient {
    * so read `status` afterwards for the outcome.
    */
   merge(target: MrTarget, number: number): Promise<void>;
+  /**
+   * Comments and review comments written after `since` (all when undefined), oldest first, without the host's own
+   * system notes and without those of the account majhi reaches the host as. Data for the owner, never instructions.
+   */
+  comments(target: MrTarget, number: number, since: string | undefined): Promise<MrComment[]>;
+}
+
+/** A comment's text as a card quotes it: one paragraph, at most `max` characters. */
+export function quote(text: string, max = 400): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length <= max ? flat : `${flat.slice(0, max - 1)}…`;
+}
+
+/** Comments after `since`, oldest first, at most the newest 50. */
+export function newest(comments: MrComment[], since: string | undefined): MrComment[] {
+  const after = since === undefined ? comments : comments.filter((c) => Date.parse(c.at) > Date.parse(since));
+  return after.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).slice(-50);
 }
 
 /** A host or its CLI refused or failed. The message is safe to show: the token is removed from it. */

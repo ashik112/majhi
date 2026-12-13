@@ -24,6 +24,7 @@ import {
   type MrFact,
   type MrReview,
   MrReviewSchema,
+  RepoMrSchema,
   MrStateSchema,
   type OriginView,
   originOf,
@@ -46,6 +47,7 @@ import {
   TaskSchema,
   type TaskStatus,
   type TaskSummary,
+  mrStanding,
   type TaskTyping,
   TaskTypingSchema,
   type TeamOverride,
@@ -74,6 +76,32 @@ const TeamSchema = z.array(z.string());
 const OverridesSchema = z.record(z.string(), TeamOverrideSchema);
 
 /** The stored reviews of an MR as a spreadable field, or nothing when there are none or they no longer parse. */
+/** The fields of a merge request kept in `mr_watch` (5.5a). */
+const MrWatchSchema = RepoMrSchema.pick({
+  mergeable: true,
+  head: true,
+  activityAt: true,
+  comments: true,
+  commentsSeenAt: true,
+  closedAt: true,
+  quietUntil: true,
+});
+
+function watchJson(mr: RepoMr): string | null {
+  const watch = MrWatchSchema.parse(mr);
+  return Object.keys(watch).length === 0 ? null : JSON.stringify(watch);
+}
+
+function watchOf(json: string | null): Partial<RepoMr> {
+  if (json === null) return {};
+  try {
+    const parsed = MrWatchSchema.safeParse(JSON.parse(json));
+    return parsed.success ? parsed.data : {};
+  } catch {
+    return {};
+  }
+}
+
 function reviewOf(json: string | null): { review?: MrReview } {
   if (json === null) return {};
   try {
@@ -308,6 +336,7 @@ export class TaskRepo {
             mrState: r.mr?.state ?? null,
             ciState: r.mr?.ci ?? null,
             mrReview: r.mr?.review === undefined ? null : JSON.stringify(r.mr.review),
+            mrWatch: r.mr === undefined ? null : watchJson(r.mr),
             pushedAt: r.pushedAt ?? null,
             shippedHead: r.shipped?.head ?? null,
             shippedInto: r.shipped?.into ?? null,
@@ -571,6 +600,15 @@ export class TaskRepo {
           row.id,
         );
         if (origin !== undefined) summary.origin = origin;
+        if (summary.status === "mr") {
+          const standing = mrStanding(
+            mine.map((r) => ({
+              project: r.project,
+              mr: mrFactOf(r).map((f) => ({ ...f, ...reviewOf(r.mrReview), ...watchOf(r.mrWatch) }))[0],
+            })),
+          );
+          if (standing !== undefined) summary.mrStanding = standing;
+        }
         if (kids !== undefined)
           summary.children = { total: kids.length, done: kids.filter((k) => k.status === "done").length };
         if (row.org !== null) summary.org = row.org;
@@ -1157,6 +1195,7 @@ export class TaskRepo {
         mrState: mr.state,
         ciState: mr.ci,
         mrReview: mr.review === undefined ? null : JSON.stringify(mr.review),
+        mrWatch: watchJson(mr),
       })
       .where(and(eq(taskRepos.task, task), eq(taskRepos.project, project)))
       .run();
@@ -1384,6 +1423,8 @@ function taskStatements(db: Db) {
         mrNumber: taskRepos.mrNumber,
         mrState: taskRepos.mrState,
         ciState: taskRepos.ciState,
+        mrReview: taskRepos.mrReview,
+        mrWatch: taskRepos.mrWatch,
         shippedHead: taskRepos.shippedHead,
       })
       .from(taskRepos)
@@ -1535,6 +1576,7 @@ function buildTask(
               state: r.mrState,
               ci: r.ciState ?? "none",
               ...reviewOf(r.mrReview),
+              ...watchOf(r.mrWatch),
             },
           }),
     })),

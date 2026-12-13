@@ -1,6 +1,14 @@
-import type { CiState, MrReview, MrState } from "@majhi/shared";
+import type { CiState, MrComment, MrMergeable, MrReview, MrState } from "@majhi/shared";
 import { EtagCache, type Exec, runCli, splitHttp } from "./exec.ts";
-import { type MrHostClient, MrHostError, type MrStatus, type MrTarget, scrub } from "./types.ts";
+import {
+  type MrHostClient,
+  MrHostError,
+  type MrStatus,
+  type MrTarget,
+  newest,
+  quote,
+  scrub,
+} from "./types.ts";
 
 /** GitHub through the `gh` CLI, logged in with `GH_TOKEN` for the call. */
 export class GitHubHost implements MrHostClient {
@@ -54,9 +62,17 @@ export class GitHubHost implements MrHostClient {
       "--repo",
       t.slug,
       "--json",
-      "state,url,statusCheckRollup",
+      "state,url,statusCheckRollup,mergeable,mergeStateStatus,headRefOid,updatedAt",
     ]);
-    let data: { state?: string; url?: string; statusCheckRollup?: unknown };
+    let data: {
+      state?: string;
+      url?: string;
+      statusCheckRollup?: unknown;
+      mergeable?: string;
+      mergeStateStatus?: string;
+      headRefOid?: string;
+      updatedAt?: string;
+    };
     try {
       data = JSON.parse(out) as typeof data;
     } catch {
@@ -64,7 +80,34 @@ export class GitHubHost implements MrHostClient {
     }
     const state = stateOf(data.state);
     const review = state === "open" ? await this.review(t, number).catch(() => undefined) : undefined;
-    return { state, ci: ciOf(data.statusCheckRollup), url: data.url ?? "", ...(review ? { review } : {}) };
+    return {
+      state,
+      ci: ciOf(data.statusCheckRollup),
+      url: data.url ?? "",
+      ...(review ? { review } : {}),
+      mergeable: githubMergeable(data.mergeable, data.mergeStateStatus),
+      ...(typeof data.headRefOid === "string" ? { head: data.headRefOid } : {}),
+      ...(typeof data.updatedAt === "string" ? { activityAt: data.updatedAt } : {}),
+    };
+  }
+
+  /** Conversation comments, review comments on the code, and the words of reviews. */
+  async comments(t: MrTarget, number: number, since: string | undefined): Promise<MrComment[]> {
+    const issue = `repos/${t.slug}/issues/${number}/comments?per_page=100`;
+    const code = `repos/${t.slug}/pulls/${number}/comments?per_page=100`;
+    const reviews = `repos/${t.slug}/pulls/${number}/reviews?per_page=100`;
+    const [a, b, c, me] = await Promise.all([this.get(t, issue), this.get(t, code), this.get(t, reviews), this.me(t)]);
+    return newest(githubComments(a, b, c, me), since);
+  }
+
+  private readonly accounts = new Map<string, string | undefined>();
+  private async me(t: MrTarget): Promise<string | undefined> {
+    const key = `${t.hostName ?? ""}|${t.token ?? ""}`;
+    if (this.accounts.has(key)) return this.accounts.get(key);
+    const user = (await this.get(t, "user").catch(() => undefined)) as { login?: unknown } | undefined;
+    const name = typeof user?.login === "string" ? user.login : undefined;
+    this.accounts.set(key, name);
+    return name;
   }
 
   /** The reviews and the asked reviewers: two GETs that answer 304 while nothing changed. */
@@ -139,6 +182,45 @@ export function githubReview(reviews: unknown, pr: unknown): MrReview {
     ...(asked.requested_teams ?? []).map((x) => x.slug),
   ].filter((n): n is string => typeof n === "string");
   return { approved: approvals > 0 && !changesRequested, approvals, changesRequested, pending };
+}
+
+/** Whether GitHub can merge it: `CONFLICTING` or a dirty merge state is a conflict, `BEHIND` needs the base first. */
+export function githubMergeable(mergeable: string | undefined, mergeState: string | undefined): MrMergeable {
+  if (mergeable === "CONFLICTING" || mergeState === "DIRTY") return "conflicts";
+  if (mergeState === "BEHIND") return "behind";
+  if (mergeable === "MERGEABLE") return "yes";
+  return "unknown";
+}
+
+type GithubNote = {
+  user?: { login?: string; type?: string } | null;
+  body?: string | null;
+  created_at?: string;
+  submitted_at?: string;
+  html_url?: string;
+  path?: string;
+};
+
+/** GitHub's three kinds of comments as one list: not bots, not majhi's account, not an empty review. */
+export function githubComments(issue: unknown, code: unknown, reviews: unknown, me: string | undefined): MrComment[] {
+  const out: MrComment[] = [];
+  for (const list of [issue, code, reviews]) {
+    if (!Array.isArray(list)) continue;
+    for (const n of list as GithubNote[]) {
+      const who = n.user?.login;
+      const at = n.created_at ?? n.submitted_at;
+      if (typeof n.body !== "string" || n.body.trim() === "" || at === undefined) continue;
+      if (who === undefined || who === me || n.user?.type === "Bot") continue;
+      out.push({
+        author: who,
+        body: quote(n.body),
+        at,
+        ...(typeof n.html_url === "string" ? { url: n.html_url } : {}),
+        ...(typeof n.path === "string" ? { path: n.path } : {}),
+      });
+    }
+  }
+  return out;
 }
 
 function stateOf(state: string | undefined): MrState {

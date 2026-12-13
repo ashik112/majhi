@@ -180,6 +180,33 @@ async function fetchWithKeys(
   return tryFetch(source, remote, ref);
 }
 
+/**
+ * Brings commits someone else pushed to the task branch into its worktree before an agent works there (5.5a):
+ * fast-forward only. `ahead` and `current` change nothing; `diverged` changes nothing either and the caller says
+ * so: a branch that moved both ways is the owner's to sort out, never a force push or a rewrite.
+ */
+export async function catchUpFromRemote(
+  source: string,
+  worktree: string,
+  branch: string,
+): Promise<"forwarded" | "current" | "ahead" | "diverged" | "unknown"> {
+  const remote = await remoteOf(source).catch(() => undefined);
+  if (remote === undefined) return "unknown";
+  if ((await tryFetch(source, remote, branch)) !== undefined) return "unknown";
+  const theirs = `refs/remotes/${remote}/${branch}`;
+  const ours = await git(worktree, ["rev-parse", "HEAD"]).then((s) => s.trim(), () => undefined);
+  const tip = await git(worktree, ["rev-parse", "--verify", "--quiet", theirs]).then((s) => s.trim(), () => undefined);
+  if (ours === undefined || tip === undefined) return "unknown";
+  if (ours === tip) return "current";
+  const isAncestor = (a: string, b: string) =>
+    git(worktree, ["merge-base", "--is-ancestor", a, b]).then(() => true, () => false);
+  if (await isAncestor(tip, ours)) return "ahead";
+  if (!(await isAncestor(ours, tip))) return "diverged";
+  // A fast-forward never touches uncommitted work: git refuses when a change would be overwritten.
+  await git(worktree, ["merge", "--ff-only", "--quiet", tip]);
+  return "forwarded";
+}
+
 async function tryFetch(source: string, remote: string, ref: string): Promise<string | undefined> {
   try {
     await git(source, ["fetch", "--quiet", remote, ref], {

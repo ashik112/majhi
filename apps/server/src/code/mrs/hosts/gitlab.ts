@@ -1,7 +1,15 @@
-import type { CiState, MrReview, MrState } from "@majhi/shared";
+import type { CiState, MrComment, MrMergeable, MrReview, MrState } from "@majhi/shared";
 import { EtagCache, type Exec, runCli, splitHttp } from "./exec.ts";
 import { firstLines } from "./github.ts";
-import { type MrHostClient, MrHostError, type MrStatus, type MrTarget, scrub } from "./types.ts";
+import {
+  type MrHostClient,
+  MrHostError,
+  type MrStatus,
+  type MrTarget,
+  newest,
+  quote,
+  scrub,
+} from "./types.ts";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
@@ -113,7 +121,40 @@ export class GitLabHost implements MrHostClient {
             .then((a) => gitlabReview(a, data))
             .catch(() => undefined)
         : undefined;
-    return { state, ci: ciOf(pipeline?.status), url: data.web_url ?? "", ...(review ? { review } : {}) };
+    return {
+      state,
+      ci: ciOf(pipeline?.status),
+      url: data.web_url ?? "",
+      ...(review ? { review } : {}),
+      mergeable: gitlabMergeable(data),
+      ...(typeof data.sha === "string" ? { head: data.sha } : {}),
+      ...(typeof data.updated_at === "string" ? { activityAt: data.updated_at } : {}),
+    };
+  }
+
+  async comments(t: MrTarget, number: number, since: string | undefined): Promise<MrComment[]> {
+    const [notes, me] = await Promise.all([
+      this.get(t, `projects/${encodeURIComponent(t.slug)}/merge_requests/${number}/notes?sort=asc&order_by=created_at&per_page=100`),
+      this.me(t),
+    ]);
+    return newest(gitlabComments(notes, me), since);
+  }
+
+  /** The account majhi reaches GitLab as, once per token. Its own comments are not news to the owner. */
+  private readonly accounts = new Map<string, string | undefined>();
+  private async me(t: MrTarget): Promise<string | undefined> {
+    const key = `${t.hostName ?? ""}|${t.token ?? ""}`;
+    if (this.accounts.has(key)) return this.accounts.get(key);
+    const user = (await this.get(t, "user").catch(() => undefined)) as { username?: unknown } | undefined;
+    const name = typeof user?.username === "string" ? user.username : undefined;
+    this.accounts.set(key, name);
+    return name;
+  }
+
+  /** One GET on GitLab's API (`path` from `/api/v4/`): directly with a signed-in token, else through glab. */
+  private async get(t: MrTarget, path: string): Promise<unknown> {
+    if (t.oauth === true) return this.api.root(t, "GET", path);
+    return JSON.parse(await this.glab(t, ["api", path])) as unknown;
   }
 
   /** The approvals of the merge request: a GET that answers 304 while nothing changed. */
@@ -177,6 +218,48 @@ interface MrData {
   pipeline?: { status?: string } | null;
   reviewers?: { username?: string }[];
   blocking_discussions_resolved?: boolean | null;
+  detailed_merge_status?: string;
+  has_conflicts?: boolean;
+  sha?: string;
+  updated_at?: string;
+}
+
+/** Whether GitLab can merge it: its detailed status, else the conflict flag. */
+export function gitlabMergeable(data: Pick<MrData, "detailed_merge_status" | "has_conflicts">): MrMergeable {
+  const s = data.detailed_merge_status;
+  if (s === "conflict" || data.has_conflicts === true) return "conflicts";
+  if (s === "need_rebase") return "behind";
+  if (s === "checking" || s === "unchecked" || s === "preparing" || s === undefined) return "unknown";
+  // Waiting on approvals, the pipeline or a thread is not a merge problem: those have their own lines.
+  return "yes";
+}
+
+/** GitLab's notes as comments: people's words only, not GitLab's own lines ("added 1 commit") or majhi's account. */
+export function gitlabComments(notes: unknown, me: string | undefined): MrComment[] {
+  if (!Array.isArray(notes)) return [];
+  return (
+    notes as {
+      id?: number;
+      body?: string;
+      system?: boolean;
+      created_at?: string;
+      author?: { username?: string; name?: string };
+      position?: { new_path?: string } | null;
+      noteable_iid?: number;
+    }[]
+  ).flatMap((n) => {
+    if (n.system === true || typeof n.body !== "string" || typeof n.created_at !== "string") return [];
+    const who = n.author?.username;
+    if (who !== undefined && who === me) return [];
+    return [
+      {
+        author: n.author?.name ?? who ?? "someone",
+        body: quote(n.body),
+        at: n.created_at,
+        ...(n.position?.new_path ? { path: n.position.new_path } : {}),
+      },
+    ];
+  });
 }
 
 /** GitLab's REST API with a bearer token: a signed-in (OAuth) token and a personal access token both work. */
@@ -201,9 +284,14 @@ export class GitLabApi {
   }
 
   /** One call on the project's API (`projects/<slug>/<path>`). GitLab's own message when it refuses. */
-  async call(t: MrTarget, method: string, path: string, body?: unknown): Promise<unknown> {
+  call(t: MrTarget, method: string, path: string, body?: unknown): Promise<unknown> {
+    return this.root(t, method, `projects/${encodeURIComponent(t.slug)}/${path}`, body);
+  }
+
+  /** One call on GitLab's API, `path` from `/api/v4/`. */
+  async root(t: MrTarget, method: string, path: string, body?: unknown): Promise<unknown> {
     const host = t.hostName ?? "gitlab.com";
-    const url = `https://${host}/api/v4/projects/${encodeURIComponent(t.slug)}/${path}`;
+    const url = `https://${host}/api/v4/${path}`;
     let res: Response;
     try {
       res = await this.fetcher(url, {

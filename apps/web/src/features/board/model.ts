@@ -140,6 +140,8 @@ export function cardLine(task: TaskSummary): CardLine | null {
     case "review":
       return { text: "Finished: reply or mark done", lamp: "needs" };
     case "mr":
+      if (task.mrStanding !== undefined)
+        return { text: task.mrStanding.text, lamp: task.mrStanding.needs ? "needs" : "idle" };
       return { text: "MR open, waiting for the merge", lamp: "done" };
     case "done":
       return null;

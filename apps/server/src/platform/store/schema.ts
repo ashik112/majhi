@@ -82,6 +82,8 @@ export const taskRepos = sqliteTable(
     ciState: text("ci_state"),
     /** The reviews of the MR as the host last said (JSON, `MrReview`). */
     mrReview: text("mr_review"),
+    /** What else the host said of the MR (JSON, `MrWatch`): mergeable, head, activity, comments (5.5a). */
+    mrWatch: text("mr_watch"),
     pushedAt: text("pushed_at"),
     /** The branch tip majhi merged, and the branch it merged into. */
     shippedHead: text("shipped_head"),

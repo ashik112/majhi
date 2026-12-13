@@ -243,7 +243,9 @@ function step(task: TaskState | undefined, event: LifecycleEvent): Transition | 
       if (task.hold !== undefined) return heldRefusal(task.hold);
       return {
         next: { ...task, status: "running" },
-        effects: [{ kind: "runs.start" }, { kind: "publishTask" }],
+        // A task that waited on its merge request may have no worktree any more (5.5a): it is made again, and
+        // brought up to date with the host, before the agent starts.
+        effects: [{ kind: "runs.start" }, { kind: "ensureWorktrees" }, { kind: "publishTask" }],
       };
 
     case "ownerStop":

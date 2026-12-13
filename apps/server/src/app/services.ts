@@ -95,7 +95,13 @@ import {
   type GitConnect,
   pushAuthFor,
 } from "../code/git-hosts/connect/wire.ts";
-import { FIX_MR_CHECKS_TEXT, failingMrDecisions } from "../code/mrs/decisions.ts";
+import {
+  answerText,
+  FIX_MR_CHECKS_TEXT,
+  MR_STALE_DAYS,
+  mrWatchDecisions,
+  updateText,
+} from "../code/mrs/decisions.ts";
 import { createHostGit } from "../code/mrs/hostGit.ts";
 import { createMrHosts, type MrHostOptions } from "../code/mrs/hosts/index.ts";
 import { MrPoller } from "../code/mrs/poller.ts";
@@ -2164,14 +2170,51 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       answerTrust: (id, option) => outcomesService?.answerNotice(id, option) ?? Promise.resolve(),
       answerCeiling: (month, option) => outcomesService?.answerCeiling(month, option) ?? Promise.resolve(),
       answerNotifyAccess: (option) => macNotify?.answer(option) ?? Promise.resolve(),
+      // The owner's click on the card: only the owner sends a task with a merge request open back to work.
       fixMrChecks: (task) =>
         tasks.send({
           task,
           text: FIX_MR_CHECKS_TEXT,
           attachments: [],
           mode: "queue",
-          by: "majhi",
+          by: "owner",
         }),
+      // The cards of a task waiting on its merge requests (5.5a). Every answer is the owner's click.
+      answerMrWatch: async (what, task, option) => {
+        const toLead = (text: string) => tasks.send({ task, text, attachments: [], mode: "queue", by: "owner" });
+        const done = () => tasks.close(task, { by: "owner", whenUnshipped: "keep" });
+        if (what === "comments") {
+          const comments = mrs.takeComments(task);
+          if (option === "answer" && comments.length > 0) await toLead(answerText(comments));
+          return;
+        }
+        if (what === "update" && option === "update") {
+          const found = tasks.get(task);
+          await toLead(
+            updateText(
+              found.repos.filter((r) => r.mr?.state === "open" && (r.mr.mergeable === "conflicts" || r.mr.mergeable === "behind")),
+            ),
+          );
+          return;
+        }
+        if (what === "merge" && option === "merge") {
+          await mrs.merge(task, "owner");
+          return;
+        }
+        if (what === "closed" && option === "back") {
+          await tasks.apply(task, { type: "mrClosedUnmerged" }, { ctx: { by: "owner", settle: "Back to work" } });
+          return;
+        }
+        if (what === "quiet" && option === "wait") {
+          mrs.keepWaiting(task, MR_STALE_DAYS);
+          return;
+        }
+        if ((what === "closed" || what === "quiet") && option === "done") {
+          await done();
+          return;
+        }
+        throw new UserError("That answer does not fit this card.", 400);
+      },
       // One click, the whole plan: every target of the task in order, not the one step the card names. A plan
       // that names its own runs (no recipe) goes one step at a time, as before.
       runDeployStep: async (task, project, env) => {
@@ -2211,12 +2254,25 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       ...(await cannotRunDecisions.decisions()),
       ...failingConnectionDecisions(await connections.list().catch(() => [])),
       ...waitingDeployDecisions(await deployWorld.board(), (id) => store.tasks.get(id)),
-      ...failingMrDecisions(
-        [...store.tasks.unmergedMrs()].flatMap((id) => {
+      ...(await (async () => {
+        const waiting = [...store.tasks.unmergedMrs()].flatMap((id) => {
           const found = store.tasks.get(id);
-          return found === undefined ? [] : [found];
-        }),
-      ),
+          return found === undefined || found.status !== "mr" ? [] : [found];
+        });
+        // Ready to merge is the owner's card only where the captain does not merge the task itself.
+        const captainOnes = new Set(
+          (
+            await Promise.all(
+              waiting.map(async (t) => ((await captainMerges(t.id).catch(() => ({ yes: false }))).yes ? t.id : undefined)),
+            )
+          ).filter((id): id is string => id !== undefined),
+        );
+        return mrWatchDecisions(waiting, {
+          now: new Date(),
+          staleDays: MR_STALE_DAYS,
+          ownerMerges: (t) => !captainOnes.has(t.id),
+        });
+      })()),
     ],
     answered: (decision, option) => outcomesService?.answered(decision, option),
     answering: (decision, option) => {

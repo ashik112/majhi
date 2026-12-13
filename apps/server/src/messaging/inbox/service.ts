@@ -1,6 +1,7 @@
 import {
   type BoardCounts,
   batchPick,
+  type MrWatchAsk,
   boardCounts,
   type CardAction,
   captainCannotRunId,
@@ -64,6 +65,8 @@ export interface DecisionActions {
   runDeployStep?(task: string, project: string, env: string): Promise<unknown>;
   /** The owner's words to the lead of a task whose merge request fails its checks. */
   fixMrChecks?(task: string): Promise<unknown>;
+  /** The owner's answer to a card of a task waiting on its merge requests (5.5a). */
+  answerMrWatch?(what: MrWatchAsk, task: string, option: string): Promise<unknown>;
   /** The Mac has notifications off for majhi: `settings` opens the pane, `check` sends a test. */
   answerNotifyAccess?(option: string): Promise<unknown>;
 }
@@ -574,7 +577,10 @@ export class InboxService {
     else if (parsed.kind === "ceiling") await actions.answerCeiling?.(parsed.month, input.option);
     else if (parsed.kind === "notify") await actions.answerNotifyAccess?.(input.option);
     else if (parsed.kind === "mrci") await actions.fixMrChecks?.(parsed.task);
-    else if (parsed.kind === "dwait") await actions.runDeployStep?.(parsed.task, parsed.project, parsed.env);
+    else if (parsed.kind === "mrw") {
+      if (actions.answerMrWatch === undefined) throw new UserError("Merge requests are not ready yet.", 409);
+      await actions.answerMrWatch(parsed.what, parsed.task, input.option);
+    } else if (parsed.kind === "dwait") await actions.runDeployStep?.(parsed.task, parsed.project, parsed.env);
     else if (parsed.kind === "dblock") throw new UserError("This has no button: open the task.", 400);
     else if (parsed.kind === "iask") await actions.answerIncidentAsk?.(parsed.what, parsed.ref, input.option);
     else if (parsed.kind === "publish") await actions.approvePost?.(parsed.task);
