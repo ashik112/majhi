@@ -327,6 +327,11 @@ describe("explicit completion", () => {
     await services.runs.idle();
     expect(planOf().steps.map((s) => s.status ?? "todo")).toEqual(["stopped", "todo"]);
     expect(planOf().steps[0]?.completionRetries).toBe(1);
+
+    // The owner's resume is the answer the stopped step waited for: it is in progress again, retries afresh.
+    expect(await services.tasks.crew.resumeAgent("ACM-1")).toBe("acme-lead");
+    expect(planOf().steps.map((s) => s.status ?? "todo")).toEqual(["doing", "todo"]);
+    expect(planOf().steps[0]?.completionRetries).toBe(0);
   });
 
   it("refuses a plan that silently recruits an agent outside the owner's team", async () => {

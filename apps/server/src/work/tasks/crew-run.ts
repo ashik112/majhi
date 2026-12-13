@@ -424,8 +424,19 @@ export class Crew {
   resumeAgent(taskId: string): Promise<string | undefined> {
     return this.serial(taskId, async () => {
       const task = this.deps.store.tasks.get(taskId);
-      const plan = this.deps.plans.latest(taskId)?.plan;
       const lead = task?.team[0];
+      // A stopped step waited for the owner; the task starting again is that answer: it is in progress again,
+      // with its retries counted afresh, so its step_done finishes it and the plan goes on.
+      const was = this.deps.plans.latest(taskId)?.plan;
+      const stopped = was === undefined ? undefined : stoppedStep(was);
+      if (stopped !== undefined)
+        this.deps.plans.update(taskId, (p) => ({
+          ...p,
+          steps: p.steps.map((s, n) =>
+            n === stopped ? { ...s, status: "doing", completionRetries: 0, reason: undefined } : s,
+          ),
+        }));
+      const plan = this.deps.plans.latest(taskId)?.plan;
       if (task === undefined || plan === undefined || lead === undefined) return undefined;
       const index = doing(plan);
       const step = index === undefined ? undefined : plan.steps[index];
