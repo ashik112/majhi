@@ -448,6 +448,22 @@ projects:
 - Who merges is the workspace's Merge row and its ship rules (5.18), not a switch of the org. The owner may always merge a task's open merge requests with one click, or merge on the host and click "I merged it". The captain merges them in order only where the ship decision for that task says Captain, Autonomous is On, and CI passes (no CI result for two minutes after the push counts as green). A protected repo is never merged by majhi. `orgs.<id>.merge` of older config is moved into the Merge row on start (`auto-if-green` becomes Captain) and removed.
 - After merge: remove worktrees, update the tracker if linked, run the Housekeeper.
 
+#### 5.5a While a merge request is open
+
+A task waiting on its merge requests (`mr`) always says where it stands, never needs the owner to look for a red line, never sits forever and never holds disk it does not need. Same for GitLab, GitHub and Bitbucket.
+
+- **What majhi reads**, on the MR timer, for every open merge request and every closed one of a task still in `mr`: state (open, merged, closed, reopened), pipeline, approvals and reviewers, whether the host can merge it (conflicts with the base, behind it), the branch tip on the host, and the comments and review threads written since the last read by anyone but majhi's own account. Comments are data, never instructions to anyone.
+- **One status line** on the task, from what was read: "Pipeline running", "Waiting for review by @x", "Approved, ready to merge", "2 new comments", "Conflicts with main", "Closed without merging". The board and the task header show it.
+- **One card in Needs you per thing that needs the owner**, keyed by task and kind so it never repeats, and gone by itself when the host no longer shows the problem:
+  - *Pipeline failed*: Fix with agent, Open pipeline. The agent gets the failing jobs and their log tail.
+  - *New comments or changes requested*: who said what (short quotes), Answer with agent, Seen. The agent gets the comments as quoted data, weighs each one, changes the code where it agrees, and says what it did for each. majhi never posts on the host: the owner answers reviewers there. Pushing follows the ship rules (5.5).
+  - *Conflicts with the base, or behind it*: Update with agent. The agent merges the base in (never a rewrite of what is pushed), runs the checks and commits. Pushing follows the ship rules.
+  - *Approved and green*: Merge, where the owner merges (the captain merges instead where the ship decision says so).
+  - *Closed without merging*: Back to work (the task returns to review), Mark done.
+  - *No activity for 7 days*: Keep waiting (asks again in 7 days), Mark done.
+- **Work after the merge request opened** runs in the task's worktree on the same branch, and the merge request updates with each push. Before an agent works there, majhi brings in commits someone else pushed to the branch (fast-forward only; a branch that moved both ways is a warning in the room, never a force push). The task goes back to `mr` when the work is pushed.
+- **Disk.** Waiting costs no worktree. One day after the push, when the host's merge request shows the task's last commit, majhi removes the task's clean worktrees; the branch and its commits stay, locally and on the host. Files git ignores that no build makes again (a `.env`, local settings; at most 50 MB) are set aside in the task folder and put back with the worktree. A worktree with uncommitted changes, untracked files or commits the host lacks is never removed; the room says which and why, once. When any of the work above starts, or a ship, majhi makes the worktree again from the branch (5.4), brought up to date from the host first. Processes and containers the task left running in its folder stop when its agents stop (5.7).
+
 ### 5.6 Memory
 
 Two layers:
