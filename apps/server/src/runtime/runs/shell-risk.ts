@@ -305,10 +305,29 @@ function parseEither(line: string): ReturnType<typeof parseLine> | undefined {
   return undefined;
 }
 
-function classifyLine(line: string, scope: RiskScope, depth: number): RiskKind {
+/** A PowerShell literal here-string (`@'` ... `'@`): text, never run, unless it is fed to a shell. */
+const LITERAL_HERE_STRING = /@'\r?\n?([\s\S]*?)\r?\n?'@/g;
+const PIPED_TO_SHELL = /^\s*\|\s*(?:iex|invoke-expression|powershell|pwsh|cmd|bash|sh|zsh)\b/i;
+
+/**
+ * The line without the text of its literal here-strings, which a report or a script written to a file holds (its
+ * quotes and backticks are no shell's), and the texts piped to a shell, which are judged as lines of their own.
+ */
+function withoutHereStrings(line: string): { line: string; run: string[] } {
+  const run: string[] = [];
+  const rest = line.replace(LITERAL_HERE_STRING, (whole: string, body: string, at: number) => {
+    if (PIPED_TO_SHELL.test(line.slice(at + whole.length))) run.push(body);
+    return "@''@";
+  });
+  return { line: rest, run };
+}
+
+function classifyLine(raw: string, scope: RiskScope, depth: number): RiskKind {
+  const { line, run } = withoutHereStrings(raw);
   const parsed = parseEither(line);
   if (parsed === undefined) return "other";
   const kinds = parsed.commands.map((c) => classifyCommand(c, scope, depth));
+  for (const text of run) kinds.push(depth < MAX_DEPTH ? classifyLine(text, scope, depth + 1) : "other");
   if (depth < MAX_DEPTH)
     for (const inner of parsed.substitutions) kinds.push(classifyLine(inner, scope, depth + 1));
   return heaviest(kinds);

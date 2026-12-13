@@ -16,12 +16,13 @@ import {
   type RoomItem,
   riskVerdict,
   ruleCovers,
+  type Task,
   withRule,
 } from "@majhi/shared";
 import { incidentShipsOf, levelOf } from "../../autopilot/captain/levels.ts";
 import { isRootChat } from "../../autopilot/captain/tell.ts";
 import type { DeferredResult, DeferredResults } from "../../integrations/connections/deferred.ts";
-import type { GateWrite } from "../../integrations/connections/gate.ts";
+import { classifyCommand, type GateConnection, type GateWrite } from "../../integrations/connections/gate.ts";
 import { redactSecrets } from "../../integrations/connections/redact.ts";
 import { isIncidentTask } from "../../operations/cases/incident/engine.ts";
 import type { ConfigService } from "../../platform/config/service.ts";
@@ -41,7 +42,7 @@ import {
 import { requestRisk } from "./request-risk.ts";
 import type { AgentRun } from "./run.ts";
 import { SandboxLog } from "./sandbox-log.ts";
-import { riskScopeOfTask } from "./shell-risk.ts";
+import { riskScopeOfTask, shellRisk } from "./shell-risk.ts";
 
 /** A permission card in the room. */
 type PermissionItem = Extract<RoomItem, { type: "permission" }>;
@@ -364,13 +365,94 @@ export class PermissionFlow {
   }
 
   /** Only a hash and non-secret tool identity survive a restart. Pending cards expire after one day. */
-  private resumeOf(ask: PermissionAsk, writes?: readonly GateWrite[]): NonNullable<PermissionItem["resume"]> {
+  private resumeOf(
+    ask: PermissionAsk,
+    writes?: readonly GateWrite[],
+    held?: readonly GateConnection[],
+  ): NonNullable<PermissionItem["resume"]> {
     const tool = toolWriteOf(writes ?? []);
     return {
       fingerprint: requestFingerprint(ask, writes),
       expiresAt: this.now().getTime() + 24 * GRANT_MS,
       ...(tool === undefined ? {} : { tool }),
+      ...(ask.kind === "execute" && (ask.command === undefined || ask.command === ask.title) ? { exec: true } : {}),
+      ...(held === undefined || held.length === 0
+        ? {}
+        : {
+            held: held.slice(0, 100).map((c) => ({
+              id: c.id,
+              type: c.type,
+              ...(c.context === undefined ? {} : { context: c.context }),
+              ...(c.clis === undefined ? {} : { clis: c.clis.slice(0, 50) }),
+              ...(c.server === undefined ? {} : { server: c.server }),
+            })),
+          }),
     };
+  }
+
+  /**
+   * At start, after `recover`: each restored card is judged again by majhi's current rules, which an update may have
+   * changed. A card they no longer ask for is closed as allowed by majhi, the call is let through once, and its agent
+   * is told to make it again. Only a command line is judged again; a tool call or a file write keeps its card.
+   */
+  async recheck(): Promise<void> {
+    const { store, room } = this.deps;
+    for (const [id, held] of [...this.captainCards]) {
+      const item = room.get(held.task, id);
+      if (item?.type !== "permission" || item.state !== "pending") continue;
+      const task = store.tasks.get(held.task);
+      if (task === undefined) continue;
+      const asks = await this.stillAsks(item, task).catch(() => true);
+      if (!asks) this.closeAsAllowed(held, id, item, task.status !== "paused" && task.status !== "done");
+    }
+  }
+
+  private async stillAsks(item: PermissionItem, task: Task): Promise<boolean> {
+    const command = item.title;
+    // A connection write is judged again only when the card kept what the gate reads, or when the gate could not
+    // name a connection at all: then only what the line is (a hidden run, a line it cannot read) made it a write.
+    if (item.connection !== undefined) {
+      const held: GateConnection[] | undefined =
+        item.resume?.held?.map((c) => ({ ...c, allow: [] })) ??
+        (item.connection.id === undefined ? [{ id: "unknown", type: "env", clis: [], allow: [] }] : undefined);
+      if (held === undefined || item.resume?.tool !== undefined) return true;
+      if (classifyCommand(command, held).kind === "write") return true;
+    } else if (item.resume?.exec !== true && !/[;|$\n]/.test(command)) {
+      // Cards from before `exec` was kept: a title with a shell's `;`, `|`, `$` or lines is a command line.
+      return true;
+    }
+    const kind = shellRisk(command, riskScopeOfTask(task));
+    const org = task.org ?? PRIVATE;
+    const { level, rules, incident } = await this.policyOf(org);
+    return !riskVerdict(level, rules, org, kind, { incident, incidentFix: isIncidentTask(task) }).go;
+  }
+
+  private closeAsAllowed(held: CaptainCard, id: string, item: PermissionItem, wake: boolean): void {
+    const { store, room } = this.deps;
+    const once = item.options.find((o) => o.kind === "allow_once");
+    this.captainCards.delete(id);
+    store.transaction(() => {
+      store.permissions.grantOnce(
+        held.task,
+        held.agent,
+        held.fingerprint,
+        this.now().getTime() + GRANT_MS,
+        this.now().getTime(),
+      );
+      room.post(
+        item.task,
+        id,
+        permissionPayload(item, { state: "auto", ...(once === undefined ? {} : { chosen: once.id }) }),
+      );
+    });
+    const text = `majhi no longer needs the owner for \`${held.command}\`. Make the call again now: it goes ahead without asking.`;
+    // A paused task hears it with its next majhi call after it resumes, not now.
+    if (wake) this.tellCaptain(held, text);
+    else {
+      if (held.told !== undefined) this.deps.deferred?.discard(held.task, held.agent, held.told);
+      this.deps.deferred?.add(held.task, held.agent, text);
+    }
+    this.deps.onCardChange?.();
   }
 
   /** Repeated requests share the original card instead of producing a second approval. */
@@ -539,7 +621,7 @@ export class PermissionFlow {
       title: ask.title,
       ...(ask.toolCallId === undefined ? {} : { toolCallId: ask.toolCallId }),
       risk: "client-server-write" as const,
-      resume: this.resumeOf(ask, writes),
+      resume: this.resumeOf(ask, writes, run.connections?.gate),
       connection,
     };
     const tool = toolWriteOf(writes);
@@ -743,6 +825,7 @@ export class PermissionFlow {
   /** Wakes the agents whose request the restart ended, once each. */
   wakeAfterRestart(): void {
     this.wake(this.restarted.splice(0), "majhi restarted");
+    void this.recheck().catch(() => undefined);
   }
 
   /**

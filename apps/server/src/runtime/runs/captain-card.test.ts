@@ -132,6 +132,63 @@ describe("the captain in a workspace lane never waits on a card", () => {
     expect(services.store.room.pendingOfType(lane, "permission")).toEqual([]);
   });
 
+  it("closes an open card at start when majhi's rules no longer ask for it, and tells the captain", async () => {
+    w = await bossWorld({ real: false });
+    const { h } = w;
+    const { services } = h.majhi;
+    expect((await h.cmd("authority.set", { org: "acme", level: "routine" })).status).toBe(200);
+    expect((await h.cmd("autonomy.start", { until: null })).status).toBe(200);
+    const lane = await services.autonomy.laneChat("acme");
+    if (lane === undefined) throw new Error("no lane for Acme");
+    // Above Routine (it merges to main), within Full.
+    const merge = "git fetch && git push origin HEAD:main";
+    let asked = false;
+    h.runtime.onSession = (session) => {
+      session.script = async (turn) => {
+        if (!asked && JSON.stringify(turn.blocks).includes("merge it")) {
+          asked = true;
+          await turn.ask({
+            title: merge,
+            kind: "execute",
+            command: merge,
+            toolCallId: "t1",
+            options: [
+              { id: "allow", name: "Allow", kind: "allow_once" },
+              { id: "reject", name: "Deny", kind: "reject_once" },
+            ],
+          });
+        }
+        return "end_turn";
+      };
+    };
+    services.runs.notify(lane, "boss", "merge it");
+    await w.until(
+      async () => (await w?.items(lane))?.some((i) => i.type === "permission") === true,
+      "the captain's card",
+    );
+    const card = (await w.items(lane)).find((i) => i.type === "permission");
+    expect(card).toMatchObject({ state: "pending", resume: { exec: true } });
+
+    // The owner raises the level, and majhi starts again: the card is no longer the owner's to answer.
+    expect((await h.cmd("authority.set", { org: "acme", level: "full" })).status).toBe(200);
+    extra = h.restart();
+    const restarted = extra;
+    const itemsAfter = async (): Promise<RoomItem[]> =>
+      (await restarted.cmd("room.items", { task: lane, limit: 500 })).body.items as RoomItem[];
+    await w.until(
+      async () => {
+        const now = (await itemsAfter()).find((i) => i.id === card?.id);
+        return now?.type === "permission" && now.state === "auto";
+      },
+      "the card to close by the new rules",
+    );
+    expect(restarted.majhi.services.store.room.pendingOfType(lane, "permission")).toEqual([]);
+    await w.until(
+      () => JSON.stringify(h.runtime.sessions.map((s) => s.prompts)).includes("no longer needs the owner"),
+      "the captain to hear it",
+    );
+  });
+
   it("preserves the approval through a server restart and executes the authorized retry once", async () => {
     w = await bossWorld({ real: false });
     const { h } = w;

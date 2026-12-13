@@ -134,3 +134,18 @@ describe("a command that reads the workspace's own code", () => {
     expect(shellRisk(line, taskScope)).toBe(kind);
   });
 });
+
+/** A report written through a PowerShell literal here-string is text: its quotes and backticks are no shell's. */
+describe("PowerShell text blocks", () => {
+  const scope = riskScopeOfTask({ folder: "D:\\Work\\.majhi\\acme\\speed-up", repos: [] });
+  it.each([
+    "Add-Content -Encoding utf8 ..\\REPORT.md @'\n\n## After fixes, 13 Dec\n\n- **`scene.ts`:** the engine's pick cache; it doesn't wait.\n- **Cost:** 190–254 ms.\n'@",
+    "$b=\"D:\\Work\\.majhi\\acme\\speed-up\\bench\"; @'\nconst h = JSON.parse(s); delete h.preview_id; console.log(`${h.n}`);\n'@ | Set-Content \"$b\\wp.mjs\"; node \"$b\\wp.mjs\"",
+  ])("is sandbox: %s", (line) => {
+    expect(shellRisk(line, scope)).toBe("sandbox");
+  });
+
+  it("judges a text block fed to a shell as the command it is", () => {
+    expect(shellRisk("@'\ngit push origin main\n'@ | iex", scope)).not.toBe("sandbox");
+  });
+});

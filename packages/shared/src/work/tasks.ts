@@ -12,6 +12,7 @@ import {
 import { DeployEnvironmentsSchema, EnvNameSchema } from "../operations/deploy.ts";
 import { IncidentEventSchema, ReportSentSchema, ReportTextSchema } from "../operations/incident.ts";
 import { ProcessInfoSchema } from "../runtime/processes.ts";
+import { ConnectionTypeSchema } from "../integrations/connections.ts";
 import { DaySchema } from "../spend/usage.ts";
 import { CommitsPatchSchema } from "../system/settings.ts";
 import { BranchPatternSchema, IdSchema, OrgIdSchema, SecretRefSchema } from "../team/accounts.ts";
@@ -961,6 +962,24 @@ export const RoomItemSchema = z.discriminatedUnion("type", [
         fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
         expiresAt: z.number().int().positive(),
         tool: z.object({ connection: z.string(), name: z.string() }).optional(),
+        /** The card asks for a shell command line, its title: majhi can judge it again by its rules. */
+        exec: z.boolean().optional(),
+        /**
+         * The connections the run held, by what the gate reads of a command line (no secret): after a restart the
+         * card is judged again by majhi's current rules, and closed when they no longer ask.
+         */
+        held: z
+          .array(
+            z.object({
+              id: z.string(),
+              type: ConnectionTypeSchema,
+              context: z.string().optional(),
+              clis: z.array(z.string()).max(50).optional(),
+              server: z.string().optional(),
+            }),
+          )
+          .max(100)
+          .optional(),
       })
       .optional(),
     /** The option picked, by the owner (`answered`) or by the workspace's level (`auto`). */
@@ -983,7 +1002,7 @@ export const RoomItemSchema = z.discriminatedUnion("type", [
         action: z.string(),
         why: z.string(),
         destructive: z.boolean().optional(),
-        /** The word that made it destructive (`delete`, `kill`), so the owner sees what to check. */
+        /** The words around what made it look destructive (`delete header.id`), so the owner sees what to check. */
         destroys: z.string().optional(),
       })
       .optional(),

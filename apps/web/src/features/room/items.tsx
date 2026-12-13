@@ -720,10 +720,19 @@ export function PinnedPlan({ plan }: { plan: Of<"plan"> }) {
   );
 }
 
-/** A command as one line of at most 80 characters, for a card's line. */
-function oneLineOf(text: string): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length > 80 ? `${flat.slice(0, 79)}…` : flat;
+/**
+ * Why a connection card asks, in one sentence the owner can act on: the exact words that worried majhi, and what
+ * they could reach. Never the same thing twice.
+ */
+function reasonOf(c: NonNullable<Of<"permission">["connection"]>): string {
+  const where = c.id === undefined ? "majhi could not tell what it reaches" : `it runs against ${c.name}`;
+  if (c.destructive === true) {
+    if (c.destroys !== undefined) return `It contains ${c.destroys}, which can delete or stop something, and ${where}.`;
+    if (c.id !== undefined) return `${c.name} marks this as a destructive action.`;
+    return "majhi thought it might delete something but could not say what. Check the command before you allow it.";
+  }
+  if (c.id === undefined) return `majhi could not tell whether it reaches one of the task's connections: ${c.why}.`;
+  return `It changes ${c.name}: ${c.why}.`;
 }
 
 function Permission({
@@ -759,13 +768,7 @@ function Permission({
   }
   const destructive = item.connection?.destructive === true;
   // Why it asks, in the owner's words: the gate's reason, and the word that looked destructive.
-  const destroys = item.connection?.destroys;
-  const reason =
-    item.connection === undefined
-      ? undefined
-      : destructive
-        ? `${destroys === undefined ? "It may delete or destroy something" : `It says "${destroys}"`}${item.connection.id === undefined ? `, and ${item.connection.why}` : ` in ${item.connection.name}`}. Only you can approve it.`
-        : `This is a write: ${item.connection.why}.`;
+  const reason = item.connection === undefined ? undefined : reasonOf(item.connection);
   return (
     <DockBar
       id={permissionDomId(item.id)}
@@ -778,7 +781,7 @@ function Permission({
             ? `${item.agent} wants to run a command majhi could not check`
             : `${item.agent} wants to change ${item.connection.name}`
       }
-      line={reason === undefined ? toolLabel(item.title) : `${reason} ${oneLineOf(item.title)}`}
+      line={reason ?? toolLabel(item.title)}
       actions={item.options.map((option) => (
         <Button
           key={option.id}
@@ -795,20 +798,13 @@ function Permission({
           {item.hint !== undefined && <p>{item.hint}</p>}
           {item.connection === undefined ? (
             <code className="font-mono break-words text-fg-soft">{toolLabel(item.title)}</code>
-          ) : item.connection.id === undefined ? (
-            // No connection was named: the whole command is what is asked about, with the part majhi could not read.
-            <>
-              <pre className="max-h-72 overflow-auto rounded-md border border-line bg-sunken p-2.5 font-mono text-xs whitespace-pre-wrap text-fg-soft">
-                {item.title}
-              </pre>
-              <p>
-                majhi could not read <code className="font-mono">{item.connection.action}</code>
-              </p>
-            </>
           ) : (
-            <code className="font-mono break-words text-fg-soft">{item.connection.action}</code>
+            // The whole command, once: what the owner allows or denies.
+            <pre className="max-h-72 overflow-auto rounded-md border border-line bg-sunken p-2.5 font-mono text-xs whitespace-pre-wrap text-fg-soft">
+              {item.title}
+            </pre>
           )}
-          {reason !== undefined && <p className={destructive ? "text-red" : undefined}>{reason}</p>}
+          {destructive && <p className="text-red">Only you can approve it.</p>}
         </>
       }
     />

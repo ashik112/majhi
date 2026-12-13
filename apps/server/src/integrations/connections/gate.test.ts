@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyCommand, type GateConnection } from "./gate.ts";
+import { classifyCommand, type GateConnection, wordsAround } from "./gate.ts";
 
 const prod: GateConnection = {
   id: "acme-prod",
@@ -240,5 +240,16 @@ describe("PowerShell text and named starts", () => {
     "$t = \"kubectl\"; Start-Process $t -ArgumentList \"delete\"",
   ])("still asks when it could reach a connection: %s", (line) => {
     expect(kind(line)).toBe("write");
+  });
+});
+
+describe("what a destructive card quotes", () => {
+  it.each([
+    ["if (-not $p.WaitForExit(120000)) { $p.Kill(); \"TIMED OUT\" }", "kill", "$p.Kill()"],
+    ["const h = JSON.parse(s); if (id) h.preview_id = id; else delete h.preview_id;\nmore", "delete", "else delete h.preview_id"],
+    ["kubectl delete pod api -n acme", "delete", "kubectl delete pod api -n acme"],
+    ["deleteCluster", "delete", "deleteCluster"],
+  ])("%s", (action, word, quoted) => {
+    expect(wordsAround(action, word)).toBe(quoted);
   });
 });

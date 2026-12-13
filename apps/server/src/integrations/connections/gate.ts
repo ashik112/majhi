@@ -102,6 +102,25 @@ export function destroyWord(action: string): string | undefined {
   return has("reset") && has("--hard") ? "reset --hard" : undefined;
 }
 
+/**
+ * The few words of the action around the first place it says `word`, on one line: what the owner reads to judge it
+ * (`$p.Kill()`, `delete header.preview_id`, `kubectl delete pod api`). The word itself when it is not found as written.
+ */
+export function wordsAround(action: string, word: string): string {
+  const first = word.split(" ")[0] ?? word;
+  const at = action.search(new RegExp(`(?<![A-Za-z0-9])${first}`, "i"));
+  if (at === -1) return word;
+  // From the start of its statement (`kubectl delete`), or of its own word when the statement starts far before,
+  // to the end of the statement or line: at most 60 characters.
+  const statement = Math.max(...[";", "\n", "{", "|", "&"].map((c) => action.lastIndexOf(c, at - 1) + 1));
+  const start =
+    at - statement <= 24 ? statement : Math.max(...[" ", "\t", "("].map((c) => action.lastIndexOf(c, at - 1) + 1));
+  const rest = action.slice(start, start + 60);
+  const end = rest.search(/[;\n}]|$/);
+  const text = rest.slice(0, end).trim();
+  return text === "" ? word : text;
+}
+
 /** One write, with `allowed` and `destructive` worked out the one way every caller needs. */
 function gateWrite(
   connection: string | undefined,
@@ -111,7 +130,8 @@ function gateWrite(
   /** The server flagged the tool as destructive (`destructiveHint`), whatever its name says. */
   flagged = false,
 ): GateWrite {
-  const word = flagged ? undefined : destroyWord(action);
+  const found = flagged ? undefined : destroyWord(action);
+  const word = found === undefined ? undefined : wordsAround(action, found);
   const destroys = flagged || word !== undefined;
   return {
     connection,
