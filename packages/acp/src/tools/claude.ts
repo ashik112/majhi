@@ -247,6 +247,7 @@ export const claude: ToolDef = {
   versionArgs: ["--cli", "--version"],
   authStatusArgs: ["--cli", "auth", "status", "--json"],
   loginArgs: ["--cli", "auth", "login", "--claudeai"],
+  cliLogin: { executableVar: "CLAUDE_CODE_EXECUTABLE", args: ["auth", "login", "--claudeai"] },
   readUsage: readClaudeUsage,
   readIdentity: readClaudeIdentity,
   signInExpiresAt: claudeSignInExpiresAt,

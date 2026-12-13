@@ -56,6 +56,12 @@ export interface ToolDef extends ToolSpec {
   authStatusArgs: string[];
   /** Login for `login` accounts, run in the embedded terminal. */
   loginArgs: string[];
+  /**
+   * The same login run by the installed CLI itself, named by the variable that holds its path. On Windows the
+   * adapter, started by majhi's GUI executable, would give the CLI a console window of its own, and the embedded
+   * terminal would stay empty.
+   */
+  cliLogin?: { executableVar: string; args: string[] };
   /** Reads the auth status command's exit code and stdout. Never throws. */
   parseAuthStatus(exitCode: number, stdout: string): AuthStatus;
   /**

@@ -1,4 +1,4 @@
-import type { RuntimeOptions, SpawnRequest, TtyLaunch } from "@majhi/acp";
+import { getTool, type RuntimeOptions, type SpawnRequest, type TtyLaunch } from "@majhi/acp";
 import type { HealthCheck } from "@majhi/shared";
 import { UserError } from "../../platform/errors.ts";
 import type { AcpRuntime } from "../../platform/runtime.ts";
@@ -24,6 +24,23 @@ export interface LoginDeps {
   tty?: ((req: SpawnRequest) => Promise<TtyLaunch>) | undefined;
 }
 
+/**
+ * On this computer, the installed CLI's own login, started straight in the terminal: through the adapter, which
+ * majhi's own executable runs, Windows opens the CLI in a console window of its own and the terminal stays empty.
+ * Not in a runner container, where the adapter starts the CLI of the image. Not for a script (`.js`), which needs
+ * the adapter's Node.
+ */
+function direct(
+  tool: Parameters<typeof getTool>[0],
+  cli: Record<string, string> | undefined,
+  local: boolean,
+): { command: string; args: string[] } | Record<string, never> {
+  const login = getTool(tool).cliLogin;
+  const path = login === undefined ? undefined : cli?.[login.executableVar];
+  if (!local || login === undefined || path === undefined || /\.[cm]?js$/i.test(path)) return {};
+  return { command: path, args: login.args };
+}
+
 /** Starts the tool's own login for a login account in a terminal. */
 export async function startLogin(
   deps: LoginDeps,
@@ -36,7 +53,7 @@ export async function startLogin(
   const account = accountRuntime(deps.majhiHome, id, config);
   await deps.runtime.prepareHome(account);
   const login = deps.runtime.loginCommand(account, deps.options);
-  const spec = { ...login, env: { ...login.env, ...cli } };
+  const spec = { ...login, env: { ...login.env, ...cli }, ...direct(config.tool, cli, deps.tty === undefined) };
   const launch =
     deps.tty === undefined
       ? undefined
