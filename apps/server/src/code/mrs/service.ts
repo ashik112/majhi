@@ -392,8 +392,27 @@ export class MrService {
       );
     }
     return this.exclusive(id, async () => {
-      const { repos } = await this.ordered(await this.deps.tasks.cleanForShip(id));
-      const plans = await this.preflight(repos, pick, task.repos);
+      const steps = new StepClock();
+      try {
+        const cleaned = await steps.time("tidying the commits", this.deps.tasks.cleanForShip(id));
+        const { repos } = await this.ordered(cleaned);
+        const plans = await steps.time("checking the repos", this.preflight(repos, pick, task.repos));
+        return await this.openPlanned(id, task, plans, steps, by);
+      } finally {
+        const slow = steps.summary(10_000);
+        if (slow !== undefined) this.note(id, `Opening the merge requests took ${slow}.`);
+      }
+    });
+  }
+
+  private async openPlanned(
+    id: string,
+    task: Task,
+    plans: Plan[],
+    steps: StepClock,
+    by: string | undefined,
+  ): Promise<OpenMrsResult> {
+    {
       const results: OpenMrsResult["repos"] = [];
       const opened: { ctx: RepoContext; target: MrTarget; number: number }[] = [];
       let failed = false;
@@ -414,7 +433,7 @@ export class MrService {
           continue;
         }
         try {
-          const target = await this.targetOf(ctx);
+          const target = await steps.time("reading the host's sign-in", this.targetOf(ctx));
           const worktree = ctx.repo.worktree as string;
           const push = {
             worktree,
@@ -425,8 +444,8 @@ export class MrService {
             reloadKeys: this.deps.reloadKeys,
           };
           // A branch the remote already has at this tip is not pushed again.
-          const current = await remoteHasTip(push);
-          if (!current) await pushBranch(push);
+          const current = await steps.time("asking the remote for the branch", remoteHasTip(push));
+          if (!current) await steps.time("pushing", pushBranch(push));
           this.deps.store.tasks.setPushed(id, project, this.now().toISOString());
           const existing = this.deps.store.tasks.get(id)?.repos.find((r) => r.project === project)?.mr;
           if (existing !== undefined && existing.state === "open") {
@@ -442,12 +461,11 @@ export class MrService {
             continue;
           }
           const body = this.body(task, project, this.siblings(id, plans));
-          const mr = await ctx.client.open(target, {
-            head: ctx.repo.branch,
-            base: plan.into ?? ctx.repo.base,
-            title: await this.titleOf(task, ctx.repo),
-            body,
-          });
+          const title = await this.titleOf(task, ctx.repo);
+          const mr = await steps.time(
+            "opening the merge request",
+            ctx.client.open(target, { head: ctx.repo.branch, base: plan.into ?? ctx.repo.base, title, body }),
+          );
           this.deps.store.tasks.setMr(id, project, {
             url: mr.url,
             number: mr.number,
@@ -519,7 +537,7 @@ export class MrService {
         this.publish(id);
       }
       return { task: this.deps.tasks.get(id), repos: results };
-    });
+    }
   }
 
   /** The sibling list for one description: repos with an MR, in merge order, from the store. */
@@ -1916,4 +1934,31 @@ function pushFailure(err: unknown, remote: string, branch: string): string {
 /** A task not done with at least one merge request still open on its host. */
 function hasOpenMr(task: Task): boolean {
   return task.status !== "done" && task.repos.some((r) => r.mr?.state === "open");
+}
+
+/** How long each step of a ship took, for one line in the room when the whole of it was slow. */
+export class StepClock {
+  private readonly start = Date.now();
+  private readonly spent = new Map<string, number>();
+
+  async time<T>(step: string, work: Promise<T>): Promise<T> {
+    const at = Date.now();
+    try {
+      return await work;
+    } finally {
+      this.spent.set(step, (this.spent.get(step) ?? 0) + Date.now() - at);
+    }
+  }
+
+  /** "48 s: pushing 40 s, opening the merge request 6 s", or undefined when the whole took less than `slowMs`. */
+  summary(slowMs: number, now = Date.now()): string | undefined {
+    const total = now - this.start;
+    if (total < slowMs) return undefined;
+    const secs = (ms: number) => `${Math.round(ms / 1000)} s`;
+    const parts = [...this.spent]
+      .filter(([, ms]) => ms >= 1000)
+      .sort((a, b) => b[1] - a[1])
+      .map(([step, ms]) => `${step} ${secs(ms)}`);
+    return parts.length === 0 ? secs(total) : `${secs(total)}: ${parts.join(", ")}`;
+  }
 }

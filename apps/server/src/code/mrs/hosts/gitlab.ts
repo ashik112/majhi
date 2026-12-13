@@ -3,16 +3,27 @@ import { EtagCache, type Exec, runCli, splitHttp } from "./exec.ts";
 import { firstLines } from "./github.ts";
 import { type MrHostClient, MrHostError, type MrStatus, type MrTarget, scrub } from "./types.ts";
 
-/** GitLab through the `glab` CLI, logged in with `GITLAB_TOKEN` for the call. */
+const REQUEST_TIMEOUT_MS = 30_000;
+
+/**
+ * GitLab through the `glab` CLI, logged in with `GITLAB_TOKEN` for the call. A token from signing in (OAuth)
+ * goes to GitLab's API directly instead: glab takes one only with an expiry date from its own config, and
+ * otherwise fails before it reaches GitLab ("could not parse "" as an expiry date").
+ */
 export class GitLabHost implements MrHostClient {
   private readonly etags = new EtagCache();
+  private readonly api: GitLabApi;
 
   constructor(
     private readonly exec: Exec = runCli,
     private readonly bin = "glab",
-  ) {}
+    fetcher: typeof fetch = fetch,
+  ) {
+    this.api = new GitLabApi(fetcher);
+  }
 
   async open(t: MrTarget, mr: { head: string; base: string; title: string; body: string }) {
+    if (t.oauth === true) return this.api.open(t, mr);
     // The description goes in on stdin: `--description -` would open an editor, and a long one
     // does not belong on the command line.
     const out = await this.glab(
@@ -47,6 +58,7 @@ export class GitLabHost implements MrHostClient {
   }
 
   async updateDescription(t: MrTarget, number: number, mr: { title: string; body: string }) {
+    if (t.oauth === true) return this.api.updateDescription(t, number, mr.body);
     await this.glab(
       t,
       ["mr", "update", String(number), "--repo", t.slug, "--description-file", "-"],
@@ -55,19 +67,16 @@ export class GitLabHost implements MrHostClient {
   }
 
   async status(t: MrTarget, number: number): Promise<MrStatus> {
-    const out = await this.glab(t, ["mr", "view", String(number), "--repo", t.slug, "--output", "json"]);
-    let data: {
-      state?: string;
-      web_url?: string;
-      head_pipeline?: { status?: string } | null;
-      pipeline?: { status?: string } | null;
-      reviewers?: { username?: string }[];
-      blocking_discussions_resolved?: boolean | null;
-    };
-    try {
-      data = JSON.parse(out) as typeof data;
-    } catch {
-      throw new MrHostError("glab answered with something that is not JSON.");
+    let data: MrData;
+    if (t.oauth === true) {
+      data = (await this.api.call(t, "GET", `merge_requests/${number}`)) as MrData;
+    } else {
+      const out = await this.glab(t, ["mr", "view", String(number), "--repo", t.slug, "--output", "json"]);
+      try {
+        data = JSON.parse(out) as MrData;
+      } catch {
+        throw new MrHostError("glab answered with something that is not JSON.");
+      }
     }
     const pipeline = data.head_pipeline ?? data.pipeline;
     const state = stateOf(data.state);
@@ -82,6 +91,7 @@ export class GitLabHost implements MrHostClient {
 
   /** The approvals of the merge request: a GET that answers 304 while nothing changed. */
   private async approvals(t: MrTarget, number: number): Promise<unknown> {
+    if (t.oauth === true) return this.api.call(t, "GET", `merge_requests/${number}/approvals`);
     const path = `projects/${encodeURIComponent(t.slug)}/merge_requests/${number}/approvals`;
     const key = `${t.hostName ?? ""}|${path}`;
     const known = this.etags.get(key);
@@ -102,6 +112,11 @@ export class GitLabHost implements MrHostClient {
   }
 
   async merge(t: MrTarget, number: number) {
+    // The API merges now unless asked to wait for the pipeline: majhi decides when to merge.
+    if (t.oauth === true) {
+      await this.api.call(t, "PUT", `merge_requests/${number}/merge`, {});
+      return;
+    }
     // glab turns on auto-merge by default while a pipeline runs. majhi decides when to merge, so it
     // asks for the merge now.
     await this.glab(t, ["mr", "merge", String(number), "--repo", t.slug, "--yes", "--auto-merge=false"]);
@@ -125,6 +140,86 @@ export class GitLabHost implements MrHostClient {
     }
     return res.stdout;
   }
+}
+
+/** The fields of a merge request majhi reads, as GitLab's API and `glab mr view --output json` give them. */
+interface MrData {
+  state?: string;
+  web_url?: string;
+  head_pipeline?: { status?: string } | null;
+  pipeline?: { status?: string } | null;
+  reviewers?: { username?: string }[];
+  blocking_discussions_resolved?: boolean | null;
+}
+
+/** GitLab's REST API with a bearer token: a signed-in (OAuth) token and a personal access token both work. */
+export class GitLabApi {
+  constructor(private readonly fetcher: typeof fetch) {}
+
+  async open(t: MrTarget, mr: { head: string; base: string; title: string; body: string }) {
+    const made = (await this.call(t, "POST", "merge_requests", {
+      source_branch: mr.head,
+      target_branch: mr.base,
+      title: mr.title,
+      description: mr.body,
+    })) as { web_url?: string; iid?: number };
+    if (typeof made.web_url !== "string" || typeof made.iid !== "number") {
+      throw new MrHostError("GitLab created a merge request but did not say its address.");
+    }
+    return { url: made.web_url, number: made.iid };
+  }
+
+  async updateDescription(t: MrTarget, number: number, body: string) {
+    await this.call(t, "PUT", `merge_requests/${number}`, { description: body });
+  }
+
+  /** One call on the project's API (`projects/<slug>/<path>`). GitLab's own message when it refuses. */
+  async call(t: MrTarget, method: string, path: string, body?: unknown): Promise<unknown> {
+    const host = t.hostName ?? "gitlab.com";
+    const url = `https://${host}/api/v4/projects/${encodeURIComponent(t.slug)}/${path}`;
+    let res: Response;
+    try {
+      res = await this.fetcher(url, {
+        method,
+        headers: {
+          ...(t.token === undefined ? {} : { authorization: `Bearer ${t.token}` }),
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+          accept: "application/json",
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (err) {
+      throw new MrHostError(`Could not reach ${host}: ${scrub(errorText(err), t.token)}`);
+    }
+    const text = await res.text();
+    let json: unknown;
+    try {
+      json = text === "" ? {} : JSON.parse(text);
+    } catch {
+      json = undefined;
+    }
+    if (!res.ok) {
+      const said = (json as { message?: unknown; error?: unknown } | undefined) ?? {};
+      const message = said.message ?? said.error ?? text.slice(0, 300);
+      throw new MrHostError(
+        `GitLab answered ${res.status}: ${scrub(
+          typeof message === "string"
+            ? message
+            : Array.isArray(message)
+              ? message.map(String).join(" ")
+              : JSON.stringify(message),
+          t.token,
+        )}`,
+      );
+    }
+    if (json === undefined) throw new MrHostError("GitLab answered with something that is not JSON.");
+    return json;
+  }
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 /**
