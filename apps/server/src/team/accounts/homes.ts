@@ -65,12 +65,19 @@ export function homeRefusal(input: {
   owner: PcAccess;
   /** The session's workspace's name, for the sentence. */
   workspace: string;
+  /** The session is the captain's, which has full access in every workspace. */
+  captain?: boolean;
 }): string | undefined {
   const tool = input.account.tool === "codex" ? "Codex" : "Claude";
   if (input.session === "sandboxed" && input.account.org !== input.org) {
     return `${input.workspace}'s agents are sandboxed, so they sign in with ${input.workspace}'s own ${tool} account, never one other workspaces share. In Accounts, add a ${tool} account for ${input.workspace} and sign in, then give ${input.workspace}'s agents that account.`;
   }
   if (input.session === "full" && input.owner === "sandboxed") {
+    // The captain works with full access in every workspace: another account of the same sandboxed workspace
+    // would be refused too, so the sentence names what does work.
+    if (input.captain === true) {
+      return `${input.accountId} belongs to ${input.account.org}, a sandboxed workspace, and the captain works with full access, so it cannot use it. In Agents, give the captain an account of a full-access workspace (Private's), or set ${input.account.org} to full access in its settings.`;
+    }
     return `${input.accountId} belongs to a sandboxed workspace, so ${input.workspace}'s agents, which may use this whole computer, cannot share it. Give ${input.workspace} its own account in Accounts.`;
   }
   return undefined;

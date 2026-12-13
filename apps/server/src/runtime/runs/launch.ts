@@ -521,6 +521,7 @@ async function runtimeAccountOf(
       session: captain ? "full" : await deps.sharedHomes(org),
       owner: await deps.sharedHomes(account.org),
       workspace: org === PRIVATE ? PRIVATE_NAME : org,
+      captain,
     });
     if (refusal !== undefined) throw new UserError(refusal, 409);
   }
