@@ -120,11 +120,26 @@ export class GitLabHost implements MrHostClient {
     const res = await this.run(t, args, input);
     if (res.code !== 0) {
       throw new MrHostError(
-        `glab ${args.slice(0, 2).join(" ")} failed: ${scrub(firstLines([res.stderr, res.stdout].filter((s) => s.trim() !== "").join("\n")), t.token)}`,
+        `glab ${args.slice(0, 2).join(" ")} failed: ${scrub(glabReason([res.stderr, res.stdout].join("\n")), t.token)}`,
       );
     }
     return res.stdout;
   }
+}
+
+/**
+ * What GitLab said, from glab's output: without glab's own note about a recovery file and `--recover` (majhi
+ * retries for the owner), its `ERROR` label and blank lines, which came first and hid the reason.
+ */
+export function glabReason(output: string): string {
+  const lines = output
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l !== "" && !/^ERROR$/i.test(l) && !/^glab\s*:?$/i.test(l))
+    .map((l) => l.replace(/\s*Created recovery file:.*$/i, "").replace(/\s*Run the command again with.*$/i, ""))
+    .filter((l) => l !== "" && !/^Failed to create merge request\.?$/i.test(l));
+  const text = lines.join(" ").slice(0, 600);
+  return text === "" ? firstLines(output) : text;
 }
 
 /**
