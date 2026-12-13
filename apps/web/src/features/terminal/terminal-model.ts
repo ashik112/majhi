@@ -46,6 +46,16 @@ export function resizeMessage(cols: number, rows: number): string {
   return JSON.stringify(message);
 }
 
+/** Terminal control sequences: OSC (titles, hyperlinks) and CSI (colors, cursor). */
+const ESCAPES = /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b\[[0-9;?]*[ -/]*[@-~]|\u001b[@-_]/g;
+
+/** The last web link in a tool's output (a sign-in page), as plain text, or undefined when it printed none. */
+export function lastLink(output: string): string | undefined {
+  const text = output.replace(ESCAPES, "");
+  const links = text.match(/https?:\/\/[^\s"'<>`]+/g);
+  return links?.at(-1)?.replace(/[.,;:)\]]+$/, "");
+}
+
 export type LoginState =
   | { phase: "running" }
   | { phase: "signed-in"; health: HealthCheck }

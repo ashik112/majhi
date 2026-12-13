@@ -6,7 +6,12 @@ import { ChoiceGroup } from "@/components/ui/choice-group";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
-import { type LoginState, nextLoginState, type TerminalEvent } from "@/features/terminal/terminal-model";
+import {
+  type LoginState,
+  lastLink,
+  nextLoginState,
+  type TerminalEvent,
+} from "@/features/terminal/terminal-model";
 import { ApiRequestError } from "@/lib/api";
 import { describeError } from "@/lib/errors";
 import {
@@ -297,6 +302,9 @@ export function AccountProgress({
 }) {
   const login = useStartLogin();
   const health = useAccountHealth();
+  // The sign-in page the tool printed, for the buttons above the terminal: kept per terminal.
+  const output = useRef({ terminal: "", text: "" });
+  const [link, setLink] = useState<{ terminal: string; url: string }>();
 
   async function checkAgain(accountId: string, loginHint: string) {
     setStage({ kind: "checking", accountId });
@@ -378,12 +386,42 @@ export function AccountProgress({
     );
   }
 
-  const onEvent = (event: TerminalEvent) => setStage({ ...stage, state: nextLoginState(stage.state, event) });
+  const terminal = stage.terminalId;
+  const onEvent = (event: TerminalEvent) => {
+    if (event.kind === "output") {
+      const seen = output.current.terminal === terminal ? output.current.text : "";
+      // The tail is enough to hold a link split across chunks.
+      const text = (seen + event.data).slice(-8192);
+      output.current = { terminal, text };
+      const url = lastLink(text);
+      if (url !== undefined && (link?.terminal !== terminal || link.url !== url)) setLink({ terminal, url });
+      return;
+    }
+    setStage({ ...stage, state: nextLoginState(stage.state, event) });
+  };
   const failed = stage.state.phase === "failed" ? stage.state : undefined;
+  const page = link?.terminal === terminal ? link.url : undefined;
 
   return (
     <div className="flex flex-col gap-3">
       <p className="text-base text-fg-soft text-pretty">{stage.loginHint}</p>
+      {stage.state.phase === "running" && (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="primary"
+            disabled={page === undefined}
+            onClick={() => page !== undefined && window.open(page, "_blank", "noopener,noreferrer")}
+          >
+            {page === undefined ? "Waiting for the sign-in link" : "Open sign-in page"}
+          </Button>
+          {page !== undefined && (
+            <Button variant="ghost" onClick={() => void navigator.clipboard.writeText(page).catch(() => undefined)}>
+              Copy link
+            </Button>
+          )}
+          <span className="text-sm text-fg-faint">Then paste the code into the terminal below and press Enter.</span>
+        </div>
+      )}
       <Suspense fallback={<p className="text-sm text-fg-faint">Opening the terminal</p>}>
         <TerminalView
           key={stage.terminalId}
@@ -401,7 +439,9 @@ export function AccountProgress({
           <p className="text-base text-red">
             {failed.health
               ? "Signed in, but the health check failed."
-              : `The sign-in ended with exit code ${failed.code}.`}
+              : failed.code === 130
+                ? "The sign-in was stopped (Ctrl+C reached it). Start it again with Retry sign-in."
+                : `The sign-in ended with exit code ${failed.code}.`}
           </p>
           {failed.health && <HealthSteps health={failed.health} />}
           <div className="flex gap-2">
