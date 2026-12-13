@@ -1003,6 +1003,20 @@
   max-height: 320px;
   overflow-y: auto;
 }
+/* A command to approve: a few lines, its own scroll when longer. */
+.cs-det .cs-cmd {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--c-fg-soft);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 104px;
+  overflow-y: auto;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--c-selected);
+}
 .cs-det .cs-q .cs-lbl {
   color: var(--c-fg-muted);
   margin-right: 8px;

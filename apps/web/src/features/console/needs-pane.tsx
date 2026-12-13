@@ -102,11 +102,7 @@ function Detail({ row, detail }: { row: NeedsRow; detail: DecisionDetail | undef
           {body}
         </div>
       )}
-      {detail?.command !== undefined && (
-        <div className="cs-q" style={{ fontFamily: "var(--font-mono)", fontSize: 12 }}>
-          {detail.command}
-        </div>
-      )}
+      {detail?.command !== undefined && <div className="cs-cmd">{detail.command}</div>}
       {diff !== undefined && diff.error === undefined && (
         <div className="cs-list">
           {diff.files} {diff.files === 1 ? "file" : "files"}, +{diff.additions} −{diff.deletions}
