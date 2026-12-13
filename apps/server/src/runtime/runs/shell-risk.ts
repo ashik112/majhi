@@ -20,9 +20,15 @@ export interface RiskScope extends Pick<ReadScope, "roots" | "cwd"> {
   tasksRoot?: string | undefined;
 }
 
-/** The tasks folder a task folder sits in: the path up to its last `.majhi`. Undefined when there is none. */
+/** A path with forward slashes only: a Windows path names the same folder with backslashes. */
+const forwardSlashes = (path: string): string => path.replaceAll("\\", "/");
+
+/**
+ * The tasks folder a task folder sits in: the path up to its last `.majhi`, with forward slashes. Undefined when
+ * there is none.
+ */
 export function tasksRootOf(folder: string): string | undefined {
-  const parts = folder.split("/");
+  const parts = forwardSlashes(folder).split("/");
   const at = parts.lastIndexOf(".majhi");
   return at <= 0 ? undefined : parts.slice(0, at + 1).join("/");
 }
@@ -136,13 +142,22 @@ function isAssignment(word: string): boolean {
   return true;
 }
 
+/** `NAME=` or PowerShell's `$name=` at the start of a word: what follows is the value it is set to. */
+const SETS_VARIABLE = /^\$?[A-Za-z_][A-Za-z0-9_]*=/;
+
 function secretWord(word: string, scope: RiskScope): boolean {
-  const value = word.startsWith("-") && word.includes("=") ? word.slice(word.indexOf("=") + 1) : word;
+  const set = SETS_VARIABLE.exec(word);
+  const value =
+    word.startsWith("-") && word.includes("=")
+      ? word.slice(word.indexOf("=") + 1)
+      : set !== null
+        ? word.slice(set[0].length)
+        : word;
   const root = scope.tasksRoot;
-  const inTasks =
-    root !== undefined && (value === root || value.startsWith(`${root}/`) || value.startsWith(`${root}\\`));
+  const path = forwardSlashes(value);
+  const inTasks = root !== undefined && (path === root || path.startsWith(`${root}/`));
   // Both slashes split: a Windows path names `.ssh` with a backslash. Splitting on more only flags more.
-  const parts = (inTasks ? value.slice(root.length) : value).split(/[\\/]/);
+  const parts = (inTasks ? path.slice(root.length) : path).split("/");
   const names = parts.some((p) => CREDENTIAL_SEGMENTS.has(p) || KEY_FILES.some((k) => p.startsWith(k)));
   return names && !insideRoots(value, scope);
 }

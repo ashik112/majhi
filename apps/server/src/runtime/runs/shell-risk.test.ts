@@ -37,6 +37,25 @@ describe("a shell command that names a path", () => {
 });
 
 /**
+ * On Windows the tasks folder is written with backslashes, and a PowerShell line names it through a `$name=`
+ * variable. A bench run in the task's own folder is work, not a secret: it asked on every run, with no Always.
+ */
+describe("a Windows path in the tasks folder", () => {
+  const bench =
+    '$w="D:\\Work\\.majhi\\acme\\speed-up"; docker run --rm -v "${w}\\acme:/work:ro" -v "${w}\\bench:/bench" acme-app:test -c \'cd /work && python bench.py\'; ls "$w\\bench" | Select-Object Name,Length';
+  it.each(["D:\\Work\\.majhi\\acme\\speed-up", "D:/Work/.majhi/acme/speed-up"])(
+    "is a plain run when the task folder is %s",
+    (folder) => {
+      const win = riskScopeOfTask({ folder, repos: [] });
+      expect(shellRisk(bench, win)).toBe("sandbox");
+      expect(shellRisk('Get-Content "D:\\Work\\.majhi\\acme\\other-task\\REPORT.md"', win)).toBe("sandbox");
+      expect(shellRisk('$k="C:\\Users\\owner\\.ssh\\id_ed25519"; cat $k', win)).toBe("secret");
+      expect(shellRisk('Get-Content "C:\\Users\\owner\\.majhi\\secrets.json"', win)).toBe("secret");
+    },
+  );
+});
+
+/**
  * Reading the workspace's own code never asks: a clone or a fetch into a temp folder, a log or a diff, a GET through
  * the host's API, and the listing verbs. A write to the host, a push outside the task's branch and a delete still
  * land in their own kind. The first line is the one the captain ran in a live lane, which waited 11 hours on a card.
