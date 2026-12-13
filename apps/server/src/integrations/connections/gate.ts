@@ -304,11 +304,44 @@ export function classifyTool(server: string, tool: string, held: readonly GateCo
   };
 }
 
+/**
+ * A PowerShell literal here-string (`@'` ... `'@`): its body is text in PowerShell and a single-quoted word in a
+ * POSIX shell, never run by either. A script written to a file this way holds code words (`fromBase64`, `exec`,
+ * backticks) that are no command of the line.
+ */
+const LITERAL_HERE_STRING = /@'\r?\n?([\s\S]*?)\r?\n?'@/g;
+/** What feeds the text to a shell, which would run it. */
+const PIPED_TO_SHELL = /^\s*\|\s*(?:iex|invoke-expression|powershell|pwsh|cmd|bash|sh|zsh)\b/i;
+
+/**
+ * The line with the body of each literal here-string left out, unless the body is piped to a shell or names one of
+ * the held connections' programs or credentials: then what it says still counts.
+ */
+export function withoutLiteralText(line: string, held: readonly GateConnection[]): string {
+  return line.replace(LITERAL_HERE_STRING, (whole: string, body: string, at: number) => {
+    const after = line.slice(at + whole.length);
+    if (PIPED_TO_SHELL.test(after) || namesConnection(body, held)) return whole;
+    return "@''@";
+  });
+}
+
+/**
+ * `Start-Process` (or `saps`) given a plain program name, by `-FilePath` or first: it runs that program, which the
+ * line names. Rewritten to the program itself, so it is judged by name. A program held in a value still asks.
+ */
+function namedStarts(line: string): string {
+  return line.replace(
+    /\b(?:start-process|saps)\s+(?:-FilePath\s+)?(["']?)([A-Za-z0-9_.:\\/-]+)\1(?=\s|;|$)/gi,
+    (_whole, _quote: string, program: string) => program,
+  );
+}
+
 /** How a command line counts against the run's connections. */
-export function classifyCommand(line: string, held: readonly GateConnection[]): GateVerdict {
+export function classifyCommand(raw: string, held: readonly GateConnection[]): GateVerdict {
   if (held.length === 0) return { kind: "other" };
+  const line = namedStarts(withoutLiteralText(raw, held));
   const result = new LineResult();
-  result.signedIn = usesCredential(line);
+  result.signedIn = usesCredential(raw);
   const powershell = isPowerShell(line);
   try {
     readLine(line, held, result, 0);
@@ -479,6 +512,13 @@ const HIDDEN_RUN =
  * a CLI of an env, cli, git or MCP connection, a mail sender), or runs something it does not name.
  */
 export function mayUseConnection(line: string, held: readonly GateConnection[], powershell = false): boolean {
+  if (namesConnection(line, held)) return true;
+  if (powershell) return POWERSHELL_HIDDEN_RUN.test(line);
+  return HIDDEN_RUN.test(line.replace(/`[tnr0"'`$]/g, ""));
+}
+
+/** Whether text names a held connection's program (kubectl, an env's CLI, a mail sender) or a credential variable. */
+function namesConnection(line: string, held: readonly GateConnection[]): boolean {
   const words = new Set(
     line
       .toLowerCase()
@@ -502,8 +542,7 @@ export function mayUseConnection(line: string, held: readonly GateConnection[], 
   for (const m of line.matchAll(/\$(?:env:)?\{?([A-Za-z_][A-Za-z0-9_]*)/g)) {
     if (sensitiveVariable(m[1] ?? "")) return true;
   }
-  if (powershell) return POWERSHELL_HIDDEN_RUN.test(line);
-  return HIDDEN_RUN.test(line.replace(/`[tnr0"'`$]/g, ""));
+  return false;
 }
 
 /**

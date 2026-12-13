@@ -218,3 +218,27 @@ describe("PowerShell lines", () => {
     expect(kind(line, [gitlab])).toBe(expected);
   });
 });
+
+/**
+ * A script written through a PowerShell literal here-string is text, and `Start-Process` with a named program runs
+ * that program: neither asks unless it could reach a connection. Both asked the owner on Windows as a destructive
+ * write "majhi could not check".
+ */
+describe("PowerShell text and named starts", () => {
+  const script =
+    "$b=\"D:\\Work\\.majhi\\acme\\bench\"; @'\nimport { readFileSync } from \"node:fs\";\nconst fromBase64 = (s) => new Uint8Array(Buffer.from(s, \"base64\"));\nconst h = JSON.parse(readFileSync(process.argv[2], \"utf8\")); delete h.preview_id; console.log(`${h.n}`);\n'@ | Set-Content \"$b\\tools\\wp.mjs\"; node \"$b\\tools\\wp.mjs\" \"$b\\frames.jsonl\"";
+  const started =
+    "$b=\"D:\\Work\\.majhi\\acme\\bench\"; $p = Start-Process -FilePath uvx -ArgumentList \"node\",\"$b\\wp.mjs\" -NoNewWindow -PassThru -RedirectStandardOutput \"$b\\wp.out\"; if (-not $p.WaitForExit(120000)) { $p.Kill() }; Get-Content \"$b\\wp.out\" | Select-Object -Last 8";
+
+  it.each([script, started])("does not ask: %s", (line) => {
+    expect(kind(line)).not.toBe("write");
+  });
+
+  it.each([
+    "@'\nRemove-Item -Recurse C:\\data\n'@ | iex",
+    "Start-Process kubectl -ArgumentList \"delete\",\"pod\",\"api\"",
+    "$t = \"kubectl\"; Start-Process $t -ArgumentList \"delete\"",
+  ])("still asks when it could reach a connection: %s", (line) => {
+    expect(kind(line)).toBe("write");
+  });
+});
