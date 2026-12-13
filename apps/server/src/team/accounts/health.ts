@@ -10,6 +10,8 @@ import type { AccountUsageReader } from "./usage.ts";
 
 /** A probe younger than this is reused, so a screen that asks often does not start the CLI each time. */
 export const PROBE_REUSE_MS = 30_000;
+/** The longest an account check may take before it answers with a failure. */
+export const CHECK_LIMIT_MS = 90_000;
 
 export interface ProbeDeps {
   majhiHome: string;
@@ -46,7 +48,7 @@ export class AccountProbes {
     }
     const running = this.inFlight.get(id);
     if (running !== undefined) return running;
-    const started = this.probe(id, config).finally(() => this.inFlight.delete(id));
+    const started = this.bounded(id, config).finally(() => this.inFlight.delete(id));
     this.inFlight.set(id, started);
     return started;
   }
@@ -65,6 +67,35 @@ export class AccountProbes {
       `Cannot read the models of ${id}: ${failed === undefined ? "the account offered none" : `${failed.name}: ${failed.detail}`}`,
       409,
     );
+  }
+
+  /**
+   * The check, ended with a failed result if it is not done in `CHECK_LIMIT_MS`: the owner waiting on it gets an
+   * answer, whatever a step hangs on. The step that hung still ends on its own limit.
+   */
+  private bounded(id: string, config: AccountConfig): Promise<HealthCheck> {
+    const started = this.now();
+    let timer: NodeJS.Timeout | undefined;
+    const limit = new Promise<HealthCheck>((resolve) => {
+      timer = setTimeout(
+        () =>
+          resolve({
+            ok: false,
+            checkedAt: new Date(this.now()).toISOString(),
+            durationMs: this.now() - started,
+            steps: [
+              {
+                name: "cli",
+                ok: false,
+                detail: `The check did not finish in ${CHECK_LIMIT_MS / 1000} s. Run it again; if it hangs again, the tool is waiting on something.`,
+              },
+            ],
+          }),
+        CHECK_LIMIT_MS,
+      );
+      timer.unref();
+    });
+    return Promise.race([this.probe(id, config), limit]).finally(() => clearTimeout(timer));
   }
 
   private async probe(id: string, config: AccountConfig): Promise<HealthCheck> {

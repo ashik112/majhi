@@ -11,6 +11,8 @@ export interface ExecResult {
 }
 
 const MAX_OUTPUT = 64 * 1024;
+/** How long a killed process may take to close its output before the wait ends without it. */
+export const KILL_GRACE_MS = 3_000;
 
 /**
  * Kills a child started with `detached: true` and everything it spawned.
@@ -88,6 +90,9 @@ export function collect(
     const timer = setTimeout(() => {
       error = `Timed out after ${Math.round(timeoutMs / 1000)}s`;
       kill();
+      // A process the kill did not reach (on Windows, one the CLI started on its own) can keep the output open,
+      // and `close` never comes: the wait ends anyway.
+      setTimeout(() => finish(null), KILL_GRACE_MS).unref();
     }, timeoutMs);
     child.stdin?.end();
     child.stdout?.on("data", (d: Buffer) => {
