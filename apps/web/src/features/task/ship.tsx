@@ -32,6 +32,14 @@ import { useHandoff } from "@/lib/handoff-queries";
 import { useAfterTaskChange, useShipOptions, useTaskBranches } from "@/lib/task-queries";
 
 export type ShipAction = "merge" | "mergePush" | "push" | "mr";
+
+/** What the button says while the server works: the step, so a few seconds never look like a hang. */
+const BUSY_TEXT: Record<ShipAction, string> = {
+  merge: "Merging...",
+  mergePush: "Merging and pushing...",
+  push: "Pushing...",
+  mr: "Pushing and opening...",
+};
 export interface ShipResult {
   project: string;
   into: string;
@@ -144,12 +152,12 @@ export function useDirectShip(task: Task): RunShip {
         createRemoteBranch: createRemoteBranch === true,
         ...(confirmChecks === undefined ? {} : { confirmChecks }),
       });
-      await after(out.task);
+      void after(out.task);
       return out;
     }
     if (action === "push") {
       const out = await cmd("tasks.push", { id: task.id, deleteAfter });
-      await after(out.task);
+      void after(out.task);
       return out;
     }
     const out = await cmd("tasks.openMrs", { id: task.id, ...target });
@@ -885,7 +893,7 @@ function ShipPanel({
                 onClick={() => void confirm(chosen)}
               >
                 {busy && <LoaderCircle aria-hidden="true" className="animate-spin" />}
-                {busy ? "Working" : labels[chosen].confirm}
+                {busy ? BUSY_TEXT[chosen] : labels[chosen].confirm}
               </Button>
             )}
             {asks !== undefined && !busy && (
@@ -993,7 +1001,7 @@ function ProtectedRow({
         pushLocalCommits: false,
         createRemoteBranch: false,
       });
-      await after(out.task);
+      void after(out.task);
       setTyped("");
       onResults(out.results);
     } catch (err) {
@@ -1073,7 +1081,7 @@ function ResolveButton({
         ...target,
         deleteAfter,
       });
-      await after(out.task);
+      void after(out.task);
       setState({ kind: "sent" });
     } catch (err) {
       setState({ kind: "error", text: describeError(err) });
@@ -1121,7 +1129,7 @@ export function PendingShipLine({ task }: { task: Task }) {
     setError(undefined);
     try {
       const out = await cmd("tasks.cancelShip", { id: task.id });
-      await after(out.task);
+      void after(out.task);
     } catch (err) {
       setError(describeError(err));
     } finally {

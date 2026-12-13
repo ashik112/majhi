@@ -46,6 +46,23 @@ describe("GitLab with a signed-in (OAuth) token", () => {
     expect(String(err)).not.toContain("tok-123");
   });
 
+  it("takes over the open merge request an earlier try already made for the branch", async () => {
+    const calls: string[] = [];
+    const fn = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push(`${init?.method} ${String(url)}`);
+      if (init?.method === "POST") {
+        return new Response(JSON.stringify({ message: ["Another open merge request already exists for this source branch: !49"] }), { status: 409 });
+      }
+      return new Response(JSON.stringify([{ iid: 49, web_url: "https://gitlab.com/acme/api/-/merge_requests/49" }]), { status: 200 });
+    }) as typeof fetch;
+    const host = new GitLabHost(noGlab, "glab", fn);
+    const made = await host.open(target, { head: "feat/x", base: "main", title: "t", body: "b" });
+    expect(made).toEqual({ url: "https://gitlab.com/acme/api/-/merge_requests/49", number: 49 });
+    expect(calls[1]).toBe(
+      "GET https://gitlab.com/api/v4/projects/acme%2Fapi/merge_requests?state=opened&source_branch=feat%2Fx&target_branch=main",
+    );
+  });
+
   it("reads the state and pipeline of a merge request through the API", async () => {
     const net = fakeFetch({
       status: 200,

@@ -23,6 +23,33 @@ export class GitLabHost implements MrHostClient {
   }
 
   async open(t: MrTarget, mr: { head: string; base: string; title: string; body: string }) {
+    try {
+      return await this.create(t, mr);
+    } catch (err) {
+      // An earlier try may have opened it even when it reported a failure: the open one for this branch is the one.
+      if (!(err instanceof MrHostError) || !/already exists/i.test(err.message)) throw err;
+      const found = await this.openFor(t, mr.head, mr.base).catch(() => undefined);
+      if (found === undefined) throw err;
+      return found;
+    }
+  }
+
+  /** The open merge request from `head` into `base`, if there is one. */
+  private async openFor(t: MrTarget, head: string, base: string) {
+    const query = `merge_requests?state=opened&source_branch=${encodeURIComponent(head)}&target_branch=${encodeURIComponent(base)}`;
+    let list: unknown;
+    if (t.oauth === true) {
+      list = await this.api.call(t, "GET", query);
+    } else {
+      const out = await this.glab(t, ["api", `projects/${encodeURIComponent(t.slug)}/${query}`]);
+      list = JSON.parse(out);
+    }
+    const first = Array.isArray(list) ? (list[0] as { iid?: unknown; web_url?: unknown } | undefined) : undefined;
+    if (first === undefined || typeof first.iid !== "number" || typeof first.web_url !== "string") return undefined;
+    return { url: first.web_url, number: first.iid };
+  }
+
+  private async create(t: MrTarget, mr: { head: string; base: string; title: string; body: string }) {
     if (t.oauth === true) return this.api.open(t, mr);
     // The description goes in on stdin: `--description -` would open an editor, and a long one
     // does not belong on the command line.
