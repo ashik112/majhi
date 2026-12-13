@@ -247,6 +247,8 @@ export interface TaskDeps {
   decisions?: Decisions;
   /** Background processes (5.15): stopped with the task, and they keep it running while agents wait. */
   processes?: ProcessManager;
+  /** What agents started themselves from inside the task's folder: stopped when it stops running (5.15, 5.5a). */
+  leftovers?: { settle(id: string, ending?: boolean): Promise<unknown> };
   /**
    * Previews and services (PRV-53): they stop while the task does not run (review, paused) and
    * start again when it runs. The project's volumes stay with the project.
@@ -3338,6 +3340,7 @@ export class TaskService {
     await this.deps.containers?.taskEnded(id);
     await this.deps.processes?.stopTask(id);
     this.deps.terminals?.killKey(taskTerminalKey(id));
+    await this.deps.leftovers?.settle(id, true).catch(() => undefined);
     this.deps.processes?.forget(id);
     if (force) {
       const seen = new Set(changeLines(dirty));
@@ -4433,6 +4436,11 @@ export class TaskService {
         return;
       case "processes.stop":
         await this.deps.processes?.stopTask(id);
+        // What the agents started themselves (dev servers, `docker compose up`): majhi's process list never had
+        // them. Not awaited: listing the computer's processes is not part of changing the task's state.
+        void this.deps.leftovers?.settle(id).catch((err: unknown) =>
+          console.error(`Leftovers of ${id}: ${errorMessage(err)}`),
+        );
         return;
       case "terminals.stop":
         this.deps.terminals?.killKey(taskTerminalKey(id));

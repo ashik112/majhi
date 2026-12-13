@@ -102,6 +102,7 @@ import { MrPoller } from "../code/mrs/poller.ts";
 import { remoteUrl } from "../code/mrs/push.ts";
 import { realHostOf } from "../code/mrs/remote.ts";
 import { MrService } from "../code/mrs/service.ts";
+import { TaskLeftovers } from "../runtime/leftovers/service.ts";
 import { fsRepoFiles } from "../code/projects/card/files.ts";
 import { suggestRepoAliases } from "../code/projects/card/scanner.ts";
 import type { ProjectCards } from "../code/projects/card/service.ts";
@@ -1521,7 +1522,9 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
   const pointersRef: { current: Pointers | undefined } = { current: undefined };
   const turnContextRef: { current: TurnContext | undefined } = { current: undefined };
   const tidyFolders: { run?: (ended: string | undefined) => Promise<void> } = {};
+  const leftoversRef: { current?: TaskLeftovers } = {};
   const tasks = new TaskService({
+    leftovers: { settle: (id, ending) => leftoversRef.current?.settle(id, ending) ?? Promise.resolve() },
     mergeGate,
     // Where the task's interpreter is, for TASK.md, once its project's environment is ready.
     environmentLines: (task) => projectEnv.lines(task.id),
@@ -1595,6 +1598,29 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     ...(options.reloadKeys === undefined ? {} : { reloadKeys: options.reloadKeys }),
   });
   tasksRef.current = tasks;
+  // What agents left running in task folders (5.15, 5.5a): stopped when a task stops, and swept every 10 minutes.
+  // Only where agents run on this computer: in containers they cannot start anything on it.
+  if (env.runner.mode === "sandbox") {
+    leftoversRef.current = new TaskLeftovers({
+      tasks: () =>
+        [...store.tasks.statuses()].flatMap(([id, status]) => {
+          const folder = store.tasks.get(id)?.folder;
+          return folder === undefined ? [] : [{ id, folder, status }];
+        }),
+      task: (id) => {
+        const t = store.tasks.get(id);
+        return t === undefined ? undefined : { id: t.id, folder: t.folder, status: t.status };
+      },
+      tasksDir: async () => {
+        const loaded = await config.load();
+        return loaded.state.status === "loaded" ? loaded.state.config.tasksDir : undefined;
+      },
+      terminalPids: () => terminals.pids(),
+      note: (id, text) =>
+        room.post(id as TaskId, `info:${randomUUID()}`, { type: "system", level: "info", text }),
+    });
+    leftoversRef.current.start();
+  }
   chatMemory = new ChatMemory({
     store,
     settings: async () => (await config.settings()).memory,

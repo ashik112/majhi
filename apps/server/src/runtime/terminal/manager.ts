@@ -61,6 +61,11 @@ export class Terminal {
     return this.exitMessage !== undefined;
   }
 
+  /** The shell's process id: what the owner runs in it is theirs, never a task's leftover. */
+  get pid(): number {
+    return this.pty.pid;
+  }
+
   /** Sends the buffered output (and the exit, when it happened), then everything after. Returns a stop function. */
   subscribe(listener: Listener): () => void {
     if (this.buffer !== "") listener({ type: "output", data: this.buffer });
@@ -174,6 +179,11 @@ export class TerminalManager {
   /** Kills every running terminal. Called on shutdown. */
   closeAll(): void {
     for (const terminal of this.terminals.values()) terminal.kill();
+  }
+
+  /** The process ids of the terminals still open. */
+  pids(): number[] {
+    return [...this.terminals.values()].flatMap((t) => (t.exited ? [] : [t.pid]));
   }
 
   /** Kills the running terminal with this key, if any. */
