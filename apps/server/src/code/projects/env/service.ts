@@ -78,6 +78,11 @@ export interface ProjectEnvDeps {
     worktree: string,
   ) => Promise<{ checks: boolean; dirs: string[]; installLine?: string | undefined }>;
   exec: BuildExec;
+  /**
+   * Whether the build runs on Linux, where `apt-get` fetches the project's system packages. Without it (a native
+   * run on Windows or macOS) they are left out and the environment builds without them. Default true.
+   */
+  linux?: boolean | undefined;
   now?: () => number;
 }
 
@@ -199,6 +204,8 @@ export class ProjectEnvs {
         },
       });
       if (plan === undefined) continue;
+      // `apt-get` is Linux only: elsewhere the environment builds without the system packages.
+      if (this.deps.linux === false) plan.system = [];
       const key = this.keyOf(plan, await this.deps.runnerKey());
       out.push({ project: repo.project, worktree, plan, dir: join(root, key), key });
     }

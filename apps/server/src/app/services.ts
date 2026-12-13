@@ -1469,6 +1469,8 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       };
     })(),
     task: (id) => store.tasks.get(id),
+    // A runner container is Linux; a native run is the host's own system.
+    linux: env.runner.mode === "container" || process.platform === "linux",
     files: (worktree) => planFilesOf(worktree),
     ci: (worktree) => readCiCommands(fsRepoFiles(worktree)),
     project: async (project, worktree) => {
