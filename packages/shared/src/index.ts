@@ -57,6 +57,7 @@ export * from "./operations/watches.ts";
 export * from "./runtime/codex-hook.ts";
 export * from "./runtime/containers.ts";
 export * from "./runtime/processes.ts";
+export * from "./runtime/resources.ts";
 export * from "./spend/budgets.ts";
 export * from "./spend/scorecard.ts";
 export * from "./spend/usage.ts";

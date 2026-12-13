@@ -170,6 +170,22 @@ export function useReport(id: string) {
   });
 }
 
+/**
+ * CPU and memory the task's work uses now. Read every 5 seconds while the card is on screen and the page is
+ * visible: the server reads the machine only when asked.
+ */
+export function useTaskResources(task: string, enabled: boolean) {
+  return useQuery<CommandOutput<"processes.resources">, ApiRequestError>({
+    queryKey: [...queryKeys.tasks, "resources", task],
+    queryFn: () => cmd("processes.resources", { task }),
+    enabled,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
 /** Loads a task ahead of a click, so opening it from the board shows the header at once. */
 export function prefetchTask(client: QueryClient, id: string): void {
   void client.prefetchQuery({

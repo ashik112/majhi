@@ -187,6 +187,16 @@ export class ProcessManager {
     return this.list(task).filter((p) => p.status === "running");
   }
 
+  /** The process id of each running process of the task, for its resource use. */
+  pids(task: string): { id: string; name: string; pid: number }[] {
+    const out: { id: string; name: string; pid: number }[] = [];
+    for (const p of this.tasks.get(task)?.values() ?? []) {
+      const pid = p.spawned?.child.pid;
+      if (p.info.status === "running" && pid !== undefined) out.push({ id: p.info.id, name: p.info.name, pid });
+    }
+    return out;
+  }
+
   /** Running `wait` processes: the task keeps running until they end. */
   waiting(task: string): ProcessInfo[] {
     return this.running(task).filter((p) => p.wait);

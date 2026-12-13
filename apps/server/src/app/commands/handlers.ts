@@ -1339,6 +1339,10 @@ export function createHandlers({
       services.tasks.get(input.task);
       return { process: await services.processes.stop(input.task, input.id, "owner") };
     },
+    "processes.resources": async (input) => {
+      services.tasks.get(input.task);
+      return services.resources.read(input.task);
+    },
     "tasks.terminal.open": (input) => services.openTaskTerminal(input.task),
     "containers.list": async (input) => {
       if (input.task !== undefined) services.tasks.get(input.task);

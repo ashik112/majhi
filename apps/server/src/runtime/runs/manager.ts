@@ -1198,6 +1198,16 @@ export class RunManager {
     return `${task}\u0000${agent}`;
   }
 
+  /** The process id of each agent's running session in the task, for its resource use. */
+  sessionPids(task: string): { agent: string; pid: number }[] {
+    const out: { agent: string; pid: number }[] = [];
+    for (const run of this.runs.values()) {
+      const pid = run.session?.pid;
+      if (run.task === task && pid !== undefined) out.push({ agent: run.agent, pid });
+    }
+    return out;
+  }
+
   private runFor(task: Task["id"], agent: string): AgentRun {
     const key = this.key(task, agent);
     let run = this.runs.get(key);

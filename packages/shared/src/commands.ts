@@ -357,6 +357,7 @@ import {
   ServiceStartInputSchema,
 } from "./runtime/containers.ts";
 import { ProcessIdSchema, ProcessInfoSchema } from "./runtime/processes.ts";
+import { TaskResourcesSchema } from "./runtime/resources.ts";
 import { BudgetStatusSchema } from "./spend/budgets.ts";
 import {
   MoneySetInputSchema,
@@ -3019,6 +3020,13 @@ export const commands = {
     summary: "Stop a background process of a task (the Stop button in the Processes card)",
     input: z.object({ task: TaskIdSchema, id: ProcessIdSchema }),
     output: z.object({ process: ProcessInfoSchema }),
+  },
+  "processes.resources": {
+    risk: "read",
+    summary:
+      "CPU and memory the task's work uses now: each agent's CLI with what it started, each background process, and the containers of the task",
+    input: z.object({ task: TaskIdSchema }),
+    output: TaskResourcesSchema,
   },
 
   // Containers for agents (PRV-53) ----------------------------------------------

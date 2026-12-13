@@ -210,6 +210,7 @@ import { DockerCli } from "../runtime/containers/docker.ts";
 import { ImageCheckFailed, runImageCheck } from "../runtime/containers/image-check.ts";
 import { type ContainerDocker, ContainerService } from "../runtime/containers/service.ts";
 import { ProcessManager } from "../runtime/processes/manager.ts";
+import { TaskResourcesService } from "../runtime/resources/service.ts";
 import type { Inspect } from "../runtime/runner/network.ts";
 import { type Runner, runnerSetup } from "../runtime/runner/setup.ts";
 import { DEFAULT_IDENTITY } from "../runtime/runs/checkpoint.ts";
@@ -476,6 +477,7 @@ export interface Services {
   notifier: Notifier;
   /** Background processes agents start through majhi-processes (5.15). */
   processes: ProcessManager;
+  resources: TaskResourcesService;
   /** Previews and service containers majhi runs for agents (PRV-53). */
   containers: ContainerService;
   /** Autonomous mode (PRV-74): the mode, its tasks, the run gate, spend, holds and the feed. */
@@ -4115,6 +4117,12 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     notifier,
     mrPoller: new MrPoller(() => mrs.poll(), options.mrPollMs),
     processes,
+    resources: new TaskResourcesService({
+      folder: (task) => store.tasks.get(task as TaskId)?.folder ?? "",
+      sessions: (task) => runs.sessionPids(task),
+      processes: (task) => processes.pids(task),
+      docker: machineDocker,
+    }),
     containers,
     autonomy,
     inbox,

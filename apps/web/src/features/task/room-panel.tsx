@@ -18,6 +18,7 @@ import { ChangesPanel } from "../room/changes-panel";
 import { AgentRow } from "./agent-row";
 import { ChangeAgent } from "./change-agent";
 import { agentState, agentsBusy } from "./model";
+import { ResourcesCard } from "./resources-card";
 import { PendingShipLine } from "./ship";
 import { IncidentPanelCard, TaskCard } from "./side-cards";
 import { SubtasksCard } from "./subtasks-card";
@@ -47,6 +48,7 @@ export function RoomPanel({
       <IncidentPanelCard task={task} />
       <TaskCard task={task} />
       <InRoomCard task={task} agents={agents} />
+      <ResourcesCard task={task} />
       <SubtasksCard task={task} />
       {showsMrCard(task) && <MrCard task={task} />}
       <BranchCard task={task} />
