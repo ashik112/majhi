@@ -10,6 +10,9 @@ export const REMOVE_AFTER_EXIT_MS = 60_000;
 /** A command still running after this is killed. */
 export const MAX_RUNTIME_MS = 15 * 60_000;
 
+/** How long a command that printed its done line gets before it is ended. */
+export const DONE_GRACE_MS = 2_000;
+
 const DEFAULT_COLS = 100;
 const DEFAULT_ROWS = 30;
 
@@ -25,6 +28,11 @@ export interface TerminalSpec {
   maxRuntimeMs?: number;
   /** Runs when the terminal is killed, for what killing the pty does not reach (a container). */
   stop?: () => void;
+  /**
+   * What the command prints when it has done its job, though it may not exit (a sign-in that shows a notice and
+   * waits). Seen in the output, the command is ended shortly after and counts as exiting with 0.
+   */
+  doneWhen?: RegExp;
   /** Runs after the command exits. What it returns is sent in the `exit` message. */
   onExit?: (code: number) => Promise<HealthCheck | undefined>;
 }
@@ -145,10 +153,20 @@ export class TerminalManager {
 
     const limit = setTimeout(() => terminal.kill(), spec.maxRuntimeMs ?? this.maxRuntimeMs);
     limit.unref();
-    pty.onData((data) => terminal.pushOutput(data));
+    let tail = "";
+    let done = false;
+    pty.onData((data) => {
+      terminal.pushOutput(data);
+      if (done || spec.doneWhen === undefined) return;
+      tail = (tail + data).slice(-4096);
+      if (!spec.doneWhen.test(tail)) return;
+      done = true;
+      // A moment for the tool to finish writing what it saves, then it ends: the job is done.
+      setTimeout(() => terminal.kill(), DONE_GRACE_MS).unref();
+    });
     pty.onExit(({ exitCode }) => {
       clearTimeout(limit);
-      void this.finish(terminal, exitCode, spec.onExit);
+      void this.finish(terminal, done ? 0 : exitCode, spec.onExit);
     });
     return terminal;
   }

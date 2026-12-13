@@ -62,6 +62,8 @@ export interface ToolDef extends ToolSpec {
    * terminal would stay empty.
    */
   cliLogin?: { executableVar: string; args: string[] };
+  /** What the login prints once it signed in. The login may then wait on a notice instead of exiting. */
+  loginDone?: RegExp;
   /** Reads the auth status command's exit code and stdout. Never throws. */
   parseAuthStatus(exitCode: number, stdout: string): AuthStatus;
   /**

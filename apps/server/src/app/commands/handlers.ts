@@ -754,7 +754,8 @@ export function createHandlers({
       return { removed: input.id };
     },
     "accounts.login.start": (input) => services.startLogin(input.id),
-    "accounts.health": (input) => accounts.health(input.id),
+    // The owner asked for a check: a fresh one, never the last result (it may be from before a sign-in).
+    "accounts.health": (input) => accounts.health(input.id, true),
     "accounts.usage": (input) => accounts.usage(input.id, input.refresh === true),
     "accounts.hideModel": (input, ctx) =>
       accounts.hideModel(input.id, input.model, input.hidden, ctx.command, ctx.meta),

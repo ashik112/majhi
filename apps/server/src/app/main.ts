@@ -1,3 +1,5 @@
+// First: every program the server starts on Windows runs without a console window of its own.
+import "../platform/hide-windows.ts";
 import { createServer } from "node:http";
 import { serve } from "@hono/node-server";
 import { parseEnv, type ServerEnv } from "../env.ts";

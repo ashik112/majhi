@@ -72,6 +72,8 @@ export async function startLogin(
     env: launch?.env ?? spec.env,
     cwd: account.home,
     ...(launch === undefined ? {} : { stop: launch.stop }),
+    // The login can say it signed in and then wait on a notice: that is the end of it.
+    ...(getTool(config.tool).loginDone === undefined ? {} : { doneWhen: getTool(config.tool).loginDone }),
     onExit: async (code): Promise<HealthCheck | undefined> => {
       try {
         if (code !== 0) return undefined;
