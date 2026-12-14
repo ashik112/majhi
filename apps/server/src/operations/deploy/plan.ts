@@ -83,7 +83,7 @@ export class DeployPlanner {
       return plan;
     };
     const environments = new Map<string, readonly DeployEnvironment[] | undefined>();
-    for (const rec of mine) {
+    for (let rec of mine) {
       if (!environments.has(rec.project)) {
         environments.set(rec.project, await this.deps.environments(rec.project).catch(() => undefined));
       }
@@ -91,6 +91,11 @@ export class DeployPlanner {
       // An environment the owner took off the project (its server is gone) is no step any more. When the
       // environments could not be read, every step stays.
       if (known !== undefined && !known.some((e) => e.env === rec.env)) continue;
+      // A step that has not run deploys by its environment's recipe as it is now (the task deployer reads it at the
+      // start), so it shows those runs, not the ones written when the plan was made.
+      const recipe = known?.find((e) => e.env === rec.env)?.recipe;
+      if (recipe !== undefined && (rec.state === "planned" || rec.state === "held"))
+        rec = { ...rec, runs: recipe.deploy };
       this.deps.service.reconcilePlanned?.(rec);
       const tier = known?.find((e) => e.env === rec.env)?.tier;
       const landed = task.repos.some((r) => r.project === rec.project && r.landed !== undefined);
