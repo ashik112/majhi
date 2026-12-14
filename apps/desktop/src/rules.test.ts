@@ -7,6 +7,7 @@ import {
   isMajhiUrl,
   opensOutside,
   originOf,
+  PATH_MARK,
   parseShellPath,
   platformRules,
   serverEnv,
@@ -156,9 +157,16 @@ describe("the server's environment on Windows", () => {
 });
 
 describe("what differs on Windows", () => {
-  it("names the helper and reads PATH without a login shell", () => {
-    expect(platformRules("win32")).toMatchObject({ helper: "majhi-host.exe", loginShellPath: false, delimiter: ";" });
-    expect(platformRules("linux")).toMatchObject({ helper: "majhi-host", loginShellPath: true, delimiter: ":" });
+  it("names the helper and joins PATH with its own separator", () => {
+    expect(platformRules("win32")).toMatchObject({ helper: "majhi-host.exe", delimiter: ";" });
+    expect(platformRules("linux")).toMatchObject({ helper: "majhi-host", delimiter: ":" });
+  });
+
+  it("reads PATH from PowerShell between the markers, drive letters and spaces included", () => {
+    const out = `profile says hi\r\n${PATH_MARK}C:\\Users\\owner\\AppData\\Local\\fnm_multishells\\1_2;C:\\Program Files\\Git\\bin${PATH_MARK}\r\n`;
+    expect(parseShellPath(out)).toBe(
+      "C:\\Users\\owner\\AppData\\Local\\fnm_multishells\\1_2;C:\\Program Files\\Git\\bin",
+    );
   });
 
   it("reads a process's command line and ends its tree by a whole process id only", () => {

@@ -21,6 +21,7 @@ import {
   opensOutside,
   originOf,
   PRINT_PATH,
+  PRINT_PATH_POWERSHELL,
   parseShellPath,
   platformRules,
   serverEnv,
@@ -109,17 +110,25 @@ function windowIcon(): string {
 }
 
 /**
- * The login shell's PATH: an app opened from the Finder or a launcher gets a bare one. A Windows app gets the
- * owner's full PATH from the system, so it is taken as it is.
+ * The PATH of the owner's own shell, startup files included: an app opened from the Finder, a launcher or the Start
+ * menu gets one without what a version manager adds there (Node from fnm on Windows lives only in the PowerShell
+ * profile). If the shell does not answer, the app's own PATH.
  */
 function shellPath(): Promise<string> {
-  if (!platform.loginShellPath) return Promise.resolve(process.env.PATH ?? "");
-  const fallback = [...(process.env.PATH ?? "").split(":"), ...COMMON_PATHS].filter(Boolean).join(":");
-  const sh = process.env.SHELL || (process.platform === "darwin" ? "/bin/zsh" : "/bin/sh");
+  const win = process.platform === "win32";
+  const fallback = win
+    ? (process.env.PATH ?? "")
+    : [...(process.env.PATH ?? "").split(":"), ...COMMON_PATHS].filter(Boolean).join(":");
+  const sh = win
+    ? "powershell.exe"
+    : process.env.SHELL || (process.platform === "darwin" ? "/bin/zsh" : "/bin/sh");
+  const args = win
+    ? ["-NoLogo", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", PRINT_PATH_POWERSHELL]
+    : ["-ilc", PRINT_PATH];
   return new Promise((resolve) => {
     execFile(
       sh,
-      ["-ilc", PRINT_PATH],
+      args,
       { timeout: SHELL_TIMEOUT_MS, env: { ...process.env, TERM: "dumb" } },
       (_err, stdout) => resolve(parseShellPath(String(stdout)) ?? fallback),
     );

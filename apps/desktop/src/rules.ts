@@ -11,8 +11,6 @@ export type Platform = NodeJS.Platform;
 export interface PlatformRules {
   /** What separates folders in PATH and in majhi's PATH-style lists. */
   delimiter: string;
-  /** Whether PATH comes from the login shell (macOS, Linux) or from the app's own environment (Windows). */
-  loginShellPath: boolean;
   /** The host helper's file name. */
   helper: string;
   /**
@@ -29,7 +27,6 @@ export function platformRules(platform: Platform): PlatformRules {
   if (platform === "win32") {
     return {
       delimiter: ";",
-      loginShellPath: false,
       helper: "majhi-host.exe",
       stopByStdin: true,
       adaptersAsJson: true,
@@ -38,7 +35,6 @@ export function platformRules(platform: Platform): PlatformRules {
   }
   return {
     delimiter: ":",
-    loginShellPath: true,
     helper: "majhi-host",
     stopByStdin: false,
     adaptersAsJson: false,
@@ -241,6 +237,9 @@ export const PATH_MARK = "__MAJHI_PATH__";
  * fish all read alike (fish's own `$PATH` is a list, so `printenv` prints the exported one, colon-joined).
  */
 export const PRINT_PATH = `echo ${PATH_MARK}; printenv PATH; echo ${PATH_MARK}`;
+
+/** The same for Windows PowerShell, which runs the owner's profile first (where `fnm env` puts Node on PATH). */
+export const PRINT_PATH_POWERSHELL = `'${PATH_MARK}' + $env:Path + '${PATH_MARK}'`;
 
 /** The PATH between the markers, or undefined when the shell printed none or not a colon-joined list. */
 export function parseShellPath(output: string): string | undefined {
