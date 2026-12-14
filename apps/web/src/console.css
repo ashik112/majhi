@@ -1034,7 +1034,8 @@
   min-width: 0;
 }
 /* A long label wraps inside its button instead of running past the pane. */
-.cs-acts .cs-btn {
+.cs-acts .cs-btn,
+.cs-card-acts .cs-btn {
   max-width: 100%;
   height: auto;
   min-height: 24px;
