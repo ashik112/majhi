@@ -87,7 +87,10 @@ export function destructive(action: string): boolean {
 
 /** The word that makes an action destructive, as the owner reads it (`delete`, `push --force`), or undefined. */
 export function destroyWord(action: string): string | undefined {
-  const tokens = action.split(/[\s"'`;|&()]+/).filter((t) => t !== "");
+  // A quoted `key=value` (`-f "description=Registry prune, weekly"`) is a value, like an unquoted one below.
+  const tokens = action
+    .replace(/(["'])[^"'\s=]+=(?:(?!\1).)*\1/g, " ")
+    .split(/[\s"'`;|&()]+/).filter((t) => t !== "");
   const words = tokens.filter((t) => !/[/=]/.test(t)).flatMap(toolWords);
   const word = words.find((w) => DESTROY_WORDS.has(w));
   if (word !== undefined) return word;
@@ -681,7 +684,8 @@ function readCommand(
   }
   const name = basename(program);
   const intoFile = cmd.redirects.some(isFileWrite);
-  const text = oneLine(words.join(" "));
+  // A word with spaces in it (a description, a message) keeps its quotes, so it reads as one value and not as words.
+  const text = oneLine(words.map((w) => (/\s/.test(w) ? `"${w.replace(/"/g, '\\"')}"` : w)).join(" "));
 
   // Agents on Windows write PowerShell. A variable set for the rest of the line (`$env:NAME = "x"`, or
   // `export NAME=x` in a POSIX shell) is no command itself: it counts against the commands after it.

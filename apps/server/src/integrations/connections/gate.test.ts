@@ -49,6 +49,22 @@ describe("classifyCommand: whole lines", () => {
 });
 
 describe("destructive writes", () => {
+  const lab: GateConnection = { id: "acme-gitlab", type: "git", clis: ["glab"], allow: [] };
+
+  it("does not read a word in a quoted value as what the command does", () => {
+    const verdict = classifyCommand(
+      'glab api -X POST "projects/acme%2Fshop/pipeline_schedules" -f description="Registry prune (keep newest 3)" -f ref=main -f active=true',
+      [lab],
+    );
+    expect(verdict).toMatchObject({ kind: "write", writes: [{ destructive: false }] });
+    expect(classifyCommand('psql -c "DROP TABLE acme"', [{ ...lab, clis: ["psql"] }])).toMatchObject({
+      writes: [{ destructive: true }],
+    });
+    expect(classifyCommand('glab api -X DELETE "projects/acme%2Fshop/pipeline_schedules/4"', [lab])).toMatchObject({
+      writes: [{ destructive: true }],
+    });
+  });
+
   it("asks for kubectl delete even when allow holds the exact command", () => {
     const allowed: GateConnection = { ...prod, allow: ["kubectl delete pod api-7d9"] };
     expect(classifyCommand("kubectl delete pod api-7d9", [allowed])).toMatchObject({
