@@ -500,8 +500,17 @@ const UPDATE_EVERY = {
   never: { label: "Never", ms: 0 },
 } as const;
 type UpdateEvery = keyof typeof UPDATE_EVERY;
-const DEFAULT_UPDATE_EVERY: UpdateEvery = "6h";
+// 2026-12-14: was "6h", so a release could wait six hours before it was offered.
+const DEFAULT_UPDATE_EVERY: UpdateEvery = "1h";
 const SETTINGS_FILE = join(homedir(), ".majhi", "desktop.json");
+/**
+ * The update waiting for a restart, for majhi's own "Update ready" row; and the request majhi writes when the owner
+ * presses its Update button. Same names as DESKTOP_UPDATE_FILE and DESKTOP_INSTALL_FILE in packages/shared.
+ */
+const UPDATE_READY_FILE = join(homedir(), ".majhi", "desktop-update.json");
+const UPDATE_INSTALL_FILE = join(homedir(), ".majhi", "desktop-install.json");
+/** How often the app looks for majhi's install request. */
+const INSTALL_POLL_MS = 2_000;
 
 let updateEvery: UpdateEvery = DEFAULT_UPDATE_EVERY;
 let updateTimer: NodeJS.Timeout | undefined;
@@ -536,7 +545,9 @@ function saveUpdateEvery(every: UpdateEvery): void {
 
 /** Looks for a new version now. A found one downloads in the background and installs on restart or quit. */
 async function checkForUpdate(byOwner: boolean): Promise<void> {
-  if (updateChecking || updateReady !== undefined) return;
+  // A version already downloaded does not stop the looking: a newer release replaces it.
+  // 2026-12-14: was `if (updateChecking || updateReady !== undefined) return;`, so the first download stopped all checks.
+  if (updateChecking) return;
   updateChecking = true;
   makeTrayMenu();
   try {
@@ -579,17 +590,41 @@ function setupUpdates(): void {
   autoUpdater.autoInstallOnAppQuit = true;
   const say = (message: unknown) => log(`update: ${String(message)}`);
   autoUpdater.logger = { info: say, warn: say, error: say, debug: () => undefined };
+  // What the last run left is not this run's: the updater says again what it has once it looks.
+  rmSync(UPDATE_READY_FILE, { force: true });
+  rmSync(UPDATE_INSTALL_FILE, { force: true });
+  setInterval(() => {
+    if (!existsSync(UPDATE_INSTALL_FILE)) return;
+    rmSync(UPDATE_INSTALL_FILE, { force: true });
+    if (updateReady !== undefined) installUpdate();
+  }, INSTALL_POLL_MS);
   autoUpdater.on("update-downloaded", (info) => {
+    const fresh = updateReady !== info.version;
     updateReady = info.version;
+    try {
+      mkdirSync(dirname(UPDATE_READY_FILE), { recursive: true });
+      writeFileSync(UPDATE_READY_FILE, `${JSON.stringify({ version: info.version })}\n`);
+    } catch (err) {
+      log(`could not note the update for majhi: ${err instanceof Error ? err.message : String(err)}`);
+    }
     makeTrayMenu();
+    // Each check finds the same download again: say it once.
+    if (!fresh) return;
     tray?.displayBalloon({
       iconType: "info",
       title: `majhi ${info.version} is ready`,
-      content: "Restart majhi from this icon to update, or it updates the next time majhi quits.",
+      content: "Press Update in majhi, or restart it from this icon. It also updates the next time majhi quits.",
     });
   });
   updateEvery = readUpdateEvery();
   scheduleUpdates();
+}
+
+/** Installs the downloaded version: the server stops first (before-quit), then the installer runs and opens majhi again. */
+function installUpdate(): void {
+  if (stopping) return;
+  stopping = true;
+  void stopServer().finally(() => autoUpdater.quitAndInstall(true, true));
 }
 
 function updateMenuItems(): Electron.MenuItemConstructorOptions[] {
@@ -597,17 +632,13 @@ function updateMenuItems(): Electron.MenuItemConstructorOptions[] {
   if (updateReady !== undefined) {
     items.push({
       label: `Restart to update to ${updateReady}`,
-      click: () => {
-        // The server stops first (before-quit), then the installer runs and opens majhi again.
-        stopping = true;
-        void stopServer().finally(() => autoUpdater.quitAndInstall(true, true));
-      },
+      click: installUpdate,
     });
   }
   items.push(
     {
       label: updateChecking ? "Checking for updates…" : "Check for updates now",
-      enabled: !updateChecking && updateReady === undefined,
+      enabled: !updateChecking,
       click: () => void checkForUpdate(true),
     },
     {

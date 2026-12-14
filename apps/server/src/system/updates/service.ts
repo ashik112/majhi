@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   type CommandOutput,
+  DESKTOP_INSTALL_FILE,
+  DESKTOP_UPDATE_FILE,
+  DesktopUpdateSchema,
   OPEN_TASKS_FILE,
   UPDATE_STATUS_FILE,
   type UpdateStatus,
@@ -26,6 +30,11 @@ export interface SystemDeps {
   openTasks?: () => string[];
   /** How often a waiting update looks again. Default 2 s. */
   waitPollMs?: number;
+  /**
+   * Set when majhi runs as the desktop app: its version. The app downloads updates itself; this server shows the
+   * one waiting and asks the app to install it (DESKTOP_UPDATE_FILE, DESKTOP_INSTALL_FILE).
+   */
+  desktopVersion?: string;
 }
 
 /**
@@ -96,8 +105,33 @@ export class SystemService {
     this.waiter.unref();
   }
 
+  /** The desktop app's downloaded version when it is newer than this one, or undefined. */
+  private desktopReady(): string | undefined {
+    const running = this.deps.desktopVersion;
+    if (running === undefined) return undefined;
+    try {
+      const raw: unknown = JSON.parse(readFileSync(join(this.deps.majhiHome, DESKTOP_UPDATE_FILE), "utf8"));
+      const parsed = DesktopUpdateSchema.safeParse(raw);
+      return parsed.success && parsed.data.version !== running ? parsed.data.version : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   async version(): Promise<CommandOutput<"system.version">> {
-    const { hostLink, commit } = this.deps;
+    const { hostLink, commit, desktopVersion } = this.deps;
+    if (desktopVersion !== undefined) {
+      const ready = this.desktopReady();
+      return {
+        running: desktopVersion,
+        ...(ready === undefined ? {} : { onDisk: ready }),
+        updateReady: ready !== undefined,
+        changes: ready === undefined ? [] : [`majhi ${ready}`],
+        canUpdate: ready !== undefined,
+        working: this.deps.working?.() ?? 0,
+        waiting: this.waiting,
+      };
+    }
     const status = hostLink.status();
     const info = status.connected ? status.info : undefined;
     const onDisk = info?.commit;
@@ -143,6 +177,11 @@ export class SystemService {
 
   /** Why the helper cannot run the update, or undefined when it can. */
   private blocked(): CommandOutput<"system.update"> | undefined {
+    if (this.deps.desktopVersion !== undefined) {
+      return this.desktopReady() === undefined
+        ? { state: "manual", reason: "No new version is downloaded yet. majhi looks for one every hour." }
+        : undefined;
+    }
     const status = this.deps.hostLink.status();
     if (!status.connected) return { state: "manual", reason: NO_HELPER };
     if (status.info?.canRemount !== true) return { state: "manual", reason: NO_DOCKER };
@@ -164,6 +203,14 @@ export class SystemService {
           state: "manual",
           reason: `Update blocked: the safety backup failed. Check Backups and free disk space, then retry. ${err instanceof Error ? err.message : String(err)}`,
         };
+      }
+      if (this.deps.desktopVersion !== undefined) {
+        // The app sees this, stops this server and runs the installer, which opens majhi again.
+        await writeFile(
+          join(this.deps.majhiHome, DESKTOP_INSTALL_FILE),
+          `${JSON.stringify({ requestedAt: new Date().toISOString() })}\n`,
+        );
+        return { state: "restarting" };
       }
       if (this.deps.openTasks !== undefined) {
         await writeFile(

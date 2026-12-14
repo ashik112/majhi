@@ -189,6 +189,15 @@ export const UpdateStatusSchema = z.object({
 });
 export type UpdateStatus = z.infer<typeof UpdateStatusSchema>;
 export const UPDATE_STATUS_FILE = "update.json";
+
+/**
+ * The desktop app's update, downloaded and waiting for a restart: written by the app (apps/desktop/src/main.ts, same
+ * name), read by the server for the "Update ready" row. Missing: nothing waits.
+ */
+export const DESKTOP_UPDATE_FILE = "desktop-update.json";
+export const DesktopUpdateSchema = z.object({ version: z.string().trim().min(1).max(40) });
+/** The owner pressed Update in majhi: written by the server; the desktop app removes it and installs the update. */
+export const DESKTOP_INSTALL_FILE = "desktop-install.json";
 /**
  * The task ids that are not done, written by the server just before it asks the helper to update.
  * After the update the helper keeps their preview images and removes the rest. Missing or unreadable

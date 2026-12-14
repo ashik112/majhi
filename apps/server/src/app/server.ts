@@ -71,6 +71,7 @@ export function createMajhi(env: ServerEnv, options: MajhiAppOptions = {}): Majh
     hostLink,
     commit: env.commit,
     majhiHome: env.majhiHome,
+    ...(env.install === "desktop" ? { desktopVersion: env.version } : {}),
     working: () => services.workInFlight(),
     beforeUpdate: () => services.backup.before("before-update"),
     openTasks: () =>
