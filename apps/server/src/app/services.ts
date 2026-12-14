@@ -204,6 +204,7 @@ import { ConfigService } from "../platform/config/service.ts";
 import { errorMessage, UserError } from "../platform/errors.ts";
 import { EventHub } from "../platform/events/hub.ts";
 import { HomeWatcher } from "../platform/events/watcher.ts";
+import { type KeptLook, keptLook } from "../platform/kept-look.ts";
 import { type AcpRuntime, realRuntime } from "../platform/runtime.ts";
 import { KeyExports } from "../platform/secrets/backup.ts";
 import { SecretService } from "../platform/secrets/service.ts";
@@ -2031,6 +2032,19 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       if (item.type === "approval") admin.forget(item);
     },
   });
+  // The decision list is built on every click; these two reads run git, so they are kept (see keptLook).
+  const LIST_LOOK_KEEP_MS = 15_000;
+  const listChanged = () => events.emit(["tasks"]);
+  const deployBoardLook = keptLook(() => deployWorld.board(), LIST_LOOK_KEEP_MS, listChanged);
+  const mergesLooks = new Map<string, KeptLook<Awaited<ReturnType<typeof captainMerges>>>>();
+  const captainMergesLook = (task: string) => {
+    let look = mergesLooks.get(task);
+    if (look === undefined) {
+      look = keptLook(() => captainMerges(task), LIST_LOOK_KEEP_MS, listChanged);
+      mergesLooks.set(task, look);
+    }
+    return look;
+  };
   const inbox = new InboxService({
     outbound,
     closeStale: () => staleCards?.sweep(),
@@ -2254,7 +2268,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       ...(clientChat?.waits.decisions() ?? []),
       ...(await cannotRunDecisions.decisions()),
       ...failingConnectionDecisions(await connections.list().catch(() => [])),
-      ...waitingDeployDecisions(await deployWorld.board(), (id) => store.tasks.get(id)),
+      ...waitingDeployDecisions(await deployBoardLook(), (id) => store.tasks.get(id)),
       ...(await (async () => {
         const waiting = [...store.tasks.unmergedMrs()].flatMap((id) => {
           const found = store.tasks.get(id);
@@ -2267,7 +2281,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
             await Promise.all(
               waiting
                 .filter(mrsReady)
-                .map(async (t) => ((await captainMerges(t.id).catch(() => ({ yes: false }))).yes ? t.id : undefined)),
+                .map(async (t) => ((await captainMergesLook(t.id)().catch(() => ({ yes: false }))).yes ? t.id : undefined)),
             )
           ).filter((id): id is string => id !== undefined),
         );
@@ -2278,7 +2292,12 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
         });
       })()),
     ],
-    answered: (decision, option) => outcomesService?.answered(decision, option),
+    answered: (decision, option) => {
+      // The owner acted: what the kept looks show may have changed, so the next list reads them fresh.
+      deployBoardLook.drop();
+      for (const look of mergesLooks.values()) look.drop();
+      outcomesService?.answered(decision, option);
+    },
     answering: (decision, option) => {
       if (
         decision.incident === true &&
