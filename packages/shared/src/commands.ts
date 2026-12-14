@@ -2198,6 +2198,17 @@ export const commands = {
     input: DeployHoldInputSchema,
     output: DeployRecordSchema,
   },
+  "projects.deployVia": {
+    risk: "change",
+    summary:
+      "The owner picks which CI file deploys an environment that two hosts describe (a GitHub workflow or a GitLab pipeline). The answer is kept on the environment and the CI is read again. Never run by an agent",
+    input: z.object({
+      project: z.string().min(1).max(100),
+      env: z.string().min(1).max(100),
+      file: z.string().trim().min(1).max(200),
+    }),
+    output: z.object({ env: z.string(), from: z.string() }),
+  },
   "projects.skipDeploy": {
     risk: "change",
     summary:

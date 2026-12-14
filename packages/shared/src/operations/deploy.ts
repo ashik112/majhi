@@ -279,6 +279,11 @@ export const DeployRecipeSchema = z.object({
    * the owner's answer to the `registry` question picks the one that goes first.
    */
   builds: z.array(DeployRunStepSchema).max(8).optional(),
+  /**
+   * The CI files of the hosts that each describe this environment (a GitHub workflow and a GitLab pipeline), when more
+   * than one does: the owner picks which one deploys it, kept as the `deploy-via` answer.
+   */
+  via: z.array(z.string().trim().min(1).max(200)).max(8).optional(),
   asks: z.array(RecipeAskSchema).max(6).default([]),
   /** What the owner answered to an `input:` question once, so the next deploy does not ask it again. */
   answers: z.record(z.string(), z.string().max(300)).default({}),

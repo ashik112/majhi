@@ -54,6 +54,19 @@ export function useHoldDeploy() {
   });
 }
 
+/** Which CI file deploys an environment that two hosts describe: kept, and the CI is read again. */
+export function useDeployVia() {
+  const after = useAfterDeploy();
+  return useMutation<
+    CommandOutput<"projects.deployVia">,
+    ApiRequestError,
+    CommandInput<"projects.deployVia">
+  >({
+    mutationFn: (input) => cmd("projects.deployVia", input),
+    onSuccess: after,
+  });
+}
+
 /** The owner does not deploy a task's plan: the plan card closes, the deploy history stays. */
 export function useSkipDeploy() {
   const after = useAfterDeploy();

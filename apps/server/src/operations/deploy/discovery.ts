@@ -101,9 +101,25 @@ export class DeployDiscovery {
     const [first] = candidates;
     if (first === undefined) throw new Error("An environment has no remote");
     if (candidates.length === 1) return first.env;
-    const kept = project.deploy.find((e) => e.env === name)?.recipe?.answers[DEPLOY_VIA];
     // A file says which one: the workflow or the pipeline file the recipe was read from.
     const fileOf = (c: { env: DeployEnvironment }) => c.env.recipe?.from.file;
+    // Every file that could deploy it goes with the one chosen, so the owner can switch on the Deploy page.
+    const via = [...new Set(candidates.flatMap((c) => fileOf(c) ?? []))].slice(0, 8);
+    const picked = await this.pickDeployer(project, name, candidates, fileOf);
+    return picked.recipe === undefined || via.length < 2
+      ? picked
+      : { ...picked, recipe: { ...picked.recipe, via } };
+  }
+
+  private async pickDeployer(
+    project: ProjectInfo,
+    name: string,
+    candidates: readonly { remote: string; env: DeployEnvironment }[],
+    fileOf: (c: { env: DeployEnvironment }) => string | undefined,
+  ): Promise<DeployEnvironment> {
+    const [first] = candidates;
+    if (first === undefined) throw new Error("An environment has no remote");
+    const kept = project.deploy.find((e) => e.env === name)?.recipe?.answers[DEPLOY_VIA];
     const chosen = candidates.find((c) => fileOf(c) === kept);
     if (chosen !== undefined) return chosen.env;
     const dated: { env: DeployEnvironment; at: number }[] = [];

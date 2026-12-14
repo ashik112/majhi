@@ -873,6 +873,25 @@ export function createHandlers({
       if (ctx.meta.actor.kind !== "owner") throw new UserError("Only the owner rolls a deploy back.", 409);
       return services.deploy.service.rollback(input.record, "owner");
     },
+    "projects.deployVia": async (input, ctx) => {
+      ownerOnly(ctx);
+      const project = await services.projects.get(input.project);
+      const env = project.deploy.find((e) => e.env === input.env);
+      if (env?.recipe === undefined) throw new UserError(`${input.env} has no recipe read from the CI.`, 409);
+      if (!(env.recipe.via ?? []).includes(input.file)) {
+        throw new UserError(`${input.file} does not describe ${input.env}.`, 409);
+      }
+      const next = project.deploy.map((e) =>
+        e.env === input.env && e.recipe !== undefined
+          ? { ...e, recipe: { ...e.recipe, answers: { ...e.recipe.answers, "deploy-via": input.file } } }
+          : e,
+      );
+      await services.projects.setEnvironments(input.project, next, ctx.command, ctx.meta);
+      // Read the CI now, so the environment deploys through the file picked from the next click on.
+      await services.deploy.discovery.run(input.project);
+      const now = (await services.projects.get(input.project)).deploy.find((e) => e.env === input.env);
+      return { env: input.env, from: now?.recipe?.from.file ?? input.file };
+    },
     "projects.skipDeploy": async (input, ctx) => {
       if (ctx.meta.actor.kind !== "owner") throw new UserError("Only the owner skips a deploy.", 409);
       services.store.deploys.skipPlan(input.task);

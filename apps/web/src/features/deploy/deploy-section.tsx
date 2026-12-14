@@ -13,7 +13,12 @@ import { useToast } from "@/components/ui/toast";
 import { useBoss } from "@/features/boss/boss-context";
 import { useProjectCards } from "@/lib/card-queries";
 import { cn } from "@/lib/cn";
-import { useDeployView, useRestoreEnvironment, useSetEnvironments } from "@/lib/deploy-queries";
+import {
+  useDeployVia,
+  useDeployView,
+  useRestoreEnvironment,
+  useSetEnvironments,
+} from "@/lib/deploy-queries";
 import { useWiki, useWikiUpdate } from "@/lib/wiki-queries";
 import { DEPLOY_PAGE_ID, lastReached, reachedLook, runHost, runsLine } from "./deploy-model";
 import { SshDeployDialog, sshRunOf } from "./ssh-deploy-dialog";
@@ -87,6 +92,14 @@ export function addEnvironmentAsk(project: string): string {
 }
 
 /** Where the project is deployed: one row per environment with its branch and check address, and what reached it last. */
+/** The host a CI file belongs to, as the switch names it. */
+function hostOfFile(file: string): string {
+  if (file.startsWith(".github/")) return "GitHub";
+  if (file.startsWith(".gitlab")) return "GitLab";
+  if (file.startsWith("bitbucket")) return "Bitbucket";
+  return file;
+}
+
 export function DeploySection({ project }: { project: ProjectView }) {
   const view = useDeployView(project.id);
   const boss = useBoss();
@@ -98,6 +111,7 @@ export function DeploySection({ project }: { project: ProjectView }) {
   const setTier = useSetEnvironments();
   const remove = useSetEnvironments();
   const restore = useRestoreEnvironment();
+  const via = useDeployVia();
   const toast = useToast();
   const commandDialog = (environments: readonly DeployEnvironment[]) =>
     commanding === undefined ? null : (
@@ -269,6 +283,27 @@ export function DeploySection({ project }: { project: ProjectView }) {
                   }}
                 />
                 <span className="flex min-w-0 items-center gap-3 font-mono text-xs text-fg-soft">
+                  {environment.recipe !== undefined && (environment.recipe.via?.length ?? 0) > 1 && (
+                    <Segmented<string>
+                      label={`What deploys ${environment.env}`}
+                      value={environment.recipe.from.file}
+                      segments={(environment.recipe.via ?? []).map((file) => ({
+                        value: file,
+                        label: hostOfFile(file),
+                      }))}
+                      onChange={(file) => {
+                        if (file === environment.recipe?.from.file) return;
+                        via.mutate(
+                          { project: project.id, env: environment.env, file },
+                          {
+                            onSuccess: () => toast(`${environment.env} deploys through ${hostOfFile(file)}`),
+                            onError: (error) =>
+                              toast("Could not switch", { detail: error.message, tone: "error" }),
+                          },
+                        );
+                      }}
+                    />
+                  )}
                   <span className="shrink-0">{environment.branch ?? project.base ?? "base branch"}</span>
                   {environment.check !== undefined && (
                     <span className="min-w-0 truncate text-fg-faint" title={environment.check}>

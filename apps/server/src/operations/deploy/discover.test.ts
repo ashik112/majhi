@@ -340,6 +340,8 @@ describe("finding how a project deploys from its CI files", () => {
       ["globex", "origin"],
       ["initech", "origin"],
     ]);
+    // Both files stay on the environment, so the owner can switch it to the other host on the Deploy page.
+    expect(github[0]?.recipe?.via).toEqual([".github/workflows/release.yml", ".gitlab/ci/deploy.yml"]);
     // Neither has one: the first remote's recipe stands and asks which one, once.
     const none = await read(() => undefined);
     expect(none[0]?.recipe?.asks.find((a) => a.key === "deploy-via")).toMatchObject({
