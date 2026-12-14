@@ -873,6 +873,12 @@ export function createHandlers({
       if (ctx.meta.actor.kind !== "owner") throw new UserError("Only the owner rolls a deploy back.", 409);
       return services.deploy.service.rollback(input.record, "owner");
     },
+    "projects.skipDeploy": async (input, ctx) => {
+      if (ctx.meta.actor.kind !== "owner") throw new UserError("Only the owner skips a deploy.", 409);
+      services.store.deploys.skipPlan(input.task);
+      services.events.emit(["tasks", "projects", "captain"]);
+      return { task: input.task };
+    },
     "projects.holdDeploy": async (input, ctx) => {
       if (ctx.meta.actor.kind !== "owner") throw new UserError("Only the owner holds a deploy.", 409);
       return services.deploy.service.hold(input, await resolveActor(services, ctx.meta));

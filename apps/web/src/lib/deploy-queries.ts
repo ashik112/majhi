@@ -54,6 +54,19 @@ export function useHoldDeploy() {
   });
 }
 
+/** The owner does not deploy a task's plan: the plan card closes, the deploy history stays. */
+export function useSkipDeploy() {
+  const after = useAfterDeploy();
+  return useMutation<
+    CommandOutput<"projects.skipDeploy">,
+    ApiRequestError,
+    CommandInput<"projects.skipDeploy">
+  >({
+    mutationFn: (input) => cmd("projects.skipDeploy", input),
+    onSuccess: after,
+  });
+}
+
 /** The whole list of a project's environments, written back (a tier change is one row of it). */
 export function useSetEnvironments() {
   const after = useAfterDeploy();

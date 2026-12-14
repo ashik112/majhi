@@ -6,7 +6,7 @@ import { useToast } from "@/components/ui/toast";
 import { inputsOf, type PlanStep, runsLine } from "@/features/deploy/deploy-model";
 import { TaskLink } from "@/features/deploy/task-link";
 import { TierChip } from "@/features/deploy/tier-chip";
-import { useDeploy, useRollback } from "@/lib/deploy-queries";
+import { useDeploy, useRollback, useSkipDeploy } from "@/lib/deploy-queries";
 import { describeError } from "@/lib/errors";
 import { DockBar } from "./dock-bar";
 
@@ -42,15 +42,18 @@ function progressWord(step: PlanStep["view"]): string {
  * and Change; once a step moves it shows how far each one got. Read from the task's deploy records.
  */
 export function DeployPlanCard({
+  task,
   steps,
   change,
 }: {
+  task: string;
   steps: readonly PlanStep[];
   /** Puts the cursor in the room's message box. */
   change: () => void;
 }) {
   const deploy = useDeploy();
   const rollback = useRollback();
+  const skip = useSkipDeploy();
   const toast = useToast();
   const [starting, setStarting] = useState(false);
   const fail = (what: string) => (error: unknown) =>
@@ -71,7 +74,7 @@ export function DeployPlanCard({
     ),
   ];
   const envs = [...new Set(views.map((v) => v.env))];
-  const busy = starting || deploy.isPending || rollback.isPending;
+  const busy = starting || deploy.isPending || rollback.isPending || skip.isPending;
 
   const run = async () => {
     setStarting(true);
@@ -122,6 +125,13 @@ export function DeployPlanCard({
             )}
             <Button size="sm" onClick={change}>
               Change
+            </Button>
+            <Button
+              size="sm"
+              disabled={busy}
+              onClick={() => skip.mutate({ task }, { onError: fail("Could not skip the deploy") })}
+            >
+              Skip deploy
             </Button>
           </>
         )

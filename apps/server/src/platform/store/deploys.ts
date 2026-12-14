@@ -171,6 +171,17 @@ export class DeployRepo {
     this.sqlite.prepare("DELETE FROM deploys WHERE id = ? AND state IN ('planned', 'held')").run(id);
   }
 
+  /**
+   * The owner chose not to deploy a task's plan: its steps that never started go, and the ones that failed or went
+   * back leave the task's plan. They stay in the project's deploy history; nothing that ran is deleted.
+   */
+  skipPlan(task: string): void {
+    this.sqlite.prepare("DELETE FROM deploys WHERE task = ? AND state IN ('planned', 'held')").run(task);
+    this.sqlite
+      .prepare("UPDATE deploys SET task = NULL WHERE task = ? AND state IN ('failed', 'rolled-back')")
+      .run(task);
+  }
+
   /** Every deploy a task started, by task: one read for a whole board. */
   ofTasks(): Map<string, DeployRecord[]> {
     const out = new Map<string, DeployRecord[]>();

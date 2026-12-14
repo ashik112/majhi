@@ -2198,6 +2198,13 @@ export const commands = {
     input: DeployHoldInputSchema,
     output: DeployRecordSchema,
   },
+  "projects.skipDeploy": {
+    risk: "change",
+    summary:
+      "The owner does not deploy a task's plan: its steps that never started are dropped and the ones that failed leave the plan, so the plan card closes. The deploy history keeps what ran. Never run by an agent",
+    input: z.object({ task: z.string().min(1).max(64) }),
+    output: z.object({ task: z.string() }),
+  },
   "projects.remove": {
     risk: "change",
     summary: "Unregister a project. The repo on disk is not touched",

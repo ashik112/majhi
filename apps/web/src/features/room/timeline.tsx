@@ -433,7 +433,7 @@ export function Timeline({
           plan={
             planOpen ? (
               <li className="list-none">
-                <DeployPlanCard steps={deploys} change={() => owner?.compose("")} />
+                <DeployPlanCard task={task.id} steps={deploys} change={() => owner?.compose("")} />
               </li>
             ) : undefined
           }
