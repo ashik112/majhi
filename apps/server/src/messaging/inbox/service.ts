@@ -421,15 +421,20 @@ export class InboxService {
     this.held.hold(
       input.id,
       holdMs,
-      () => this.answer(answer),
-      (error) => this.sendFailed(decision.task, error),
+      async () => {
+        // Closed while the answer waited out its Undo time (answered elsewhere, let through by majhi, or its agent
+        // moved on): there is nothing left to answer, and nothing for the owner to do.
+        if (!(await this.list()).some((d) => d.id === input.id)) return [];
+        return this.answer(answer);
+      },
+      (error) => this.sendFailed(decision.task, error, decision.title),
     );
     return this.view();
   }
 
   /** A held answer that could not be sent says so where the owner looks: the task's room. */
-  private sendFailed(task: string | undefined, error: unknown): void {
-    const text = `Could not send your answer: ${errorMessage(error)}`;
+  private sendFailed(task: string | undefined, error: unknown, about?: string): void {
+    const text = `Could not send your answer${about === undefined ? "" : ` to "${about}"`}: ${errorMessage(error)}`;
     if (task !== undefined) this.deps.warn?.(task, text);
     else console.error(text);
   }
