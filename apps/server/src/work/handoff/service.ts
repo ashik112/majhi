@@ -1317,15 +1317,15 @@ export class HandoffService {
       this.ports.hold(
         task.id,
         existing.action === "told"
-          ? `${what(result)} failed. The lead was told and has not committed a fix since.`
-          : `${what(result)} failed${state.escalated ? ` ${state.strikes} times in a row` : ""}.`,
+          ? `${failedAt(result)}. The lead was told and has not committed a fix since.`
+          : `${failedAt(result)}${state.escalated ? ` ${state.strikes} times in a row` : ""}.`,
       );
       return;
     }
     const strikes = state.strikes + 1;
     this.repo.addHistory(task.id, item("none"), result);
     if (!tells) {
-      this.ports.hold(task.id, `${what(result)} failed.`);
+      this.ports.hold(task.id, `${failedAt(result)}.`);
       return;
     }
     if (strikes >= HANDOFF_STRIKES || state.escalated) {
@@ -1333,7 +1333,7 @@ export class HandoffService {
       this.repo.setAction(task.id, head, "escalated");
       this.ports.hold(
         task.id,
-        `${what(result)} failed ${strikes} times in a row, so the lead is not told again.`,
+        `${failedAt(result)} ${strikes} times in a row, so the lead is not told again.`,
       );
       return;
     }
@@ -1349,7 +1349,7 @@ export class HandoffService {
       // No lead to tell (paused, done, no agent): the owner sees the failure on the card.
       this.ports.hold(
         task.id,
-        `${what(result)} failed and the lead could not be told (${errorMessage(err)}).`,
+        `${failedAt(result)} and the lead could not be told (${errorMessage(err)}).`,
       );
     }
   }
@@ -1391,8 +1391,15 @@ export class HandoffService {
   }
 }
 
-/** The first line of the first failure: what the card says, short. */
-/** The step that failed, by its name on the card ("Tests", "Lint"), for the line the card shows. The card has its log. */
-function what(result: HandoffResult): string {
-  return result.failed?.label ?? "The checks";
+/**
+ * The line the review card shows, naming the step that failed ("Checks failed at Install"). It always starts with
+ * "Checks failed": that is how the card and Needs you know the line is the check's, so a green check clears it.
+ * 2026-12-14: was `${label} failed` ("Install failed. ..."), which no reader knew as the check's, so a later green
+ * check left the card saying the install failed.
+ * function what(result: HandoffResult): string {
+ *   return result.failed?.label ?? "The checks";
+ * }
+ */
+function failedAt(result: HandoffResult): string {
+  return result.failed === undefined ? "Checks failed" : `Checks failed at ${result.failed.label}`;
 }

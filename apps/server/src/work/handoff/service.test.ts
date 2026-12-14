@@ -149,3 +149,22 @@ describe("the review pass", () => {
     expect(w.calls.tell).toHaveLength(1);
   });
 });
+
+describe("the review card's line", () => {
+  it("every failure line starts with Checks failed, the mark the card clears on a green check", async () => {
+    const w = world({});
+    w.state.exec = (c) => (c === "pnpm test" ? bad("pnpm: command not found") : ok());
+    w.state.off.add("ship-checks");
+    await w.service.ensure("ACM-1", { force: false });
+    await w.service.ensure("ACM-1", { force: true });
+    const lines = w.calls.holds.filter((l): l is string => l !== undefined);
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).toMatch(/^Checks failed at Tests\b/);
+
+    // The computer is fixed, the commit is not: the same head checks green and the line goes.
+    w.state.exec = () => ok(" Tests  4 passed (4)");
+    const green = await w.service.ensure("ACM-1", { force: true });
+    expect(green.verdict).toBe("green");
+    expect(w.calls.holds.at(-1)).toBeUndefined();
+  });
+});
