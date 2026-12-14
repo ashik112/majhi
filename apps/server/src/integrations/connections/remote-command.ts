@@ -264,7 +264,8 @@ const INSPECT_FIELDS = [
   ".Config.Image",
   ".HostConfig.RestartPolicy",
 ];
-const INSPECT_WORDS = set("json", "-");
+/** `json`, and the conditions that only choose which allowed field prints (`{{if .State.Health}}...{{end}}`). */
+const INSPECT_WORDS = set("json", "-", "if", "else", "end");
 /** `docker restart` and `docker start`: they keep the container's image and config. */
 const DOCKER_RECOVERY = set("restart", "start");
 const COMPOSE_GLOBAL = {
@@ -896,6 +897,16 @@ function findReads(args: readonly string[]): boolean {
 }
 
 /** Files and patterns given to a filter or reader: a word that names a login or key file is not a plain read. */
+/**
+ * `sed` only prints: it edits no file in place (`-i`, `--in-place`) and its script has no `w`/`W` (write a file) or
+ * `e` (run a command), as a command or as a flag of `s///`. Errs toward a write.
+ */
+function sedReads(args: readonly string[]): boolean {
+  if (args.some((a) => /^-[a-zA-Z]*i/.test(a) || a.startsWith("--in-place") || a === "-f" || a === "--file"))
+    return false;
+  return !args.some((a) => /(?:^|[;{}\n]\s*|\/[gpIiMm0-9]*)[wWe](?:\s|$|;|})/.test(a));
+}
+
 function filtersRead(args: readonly string[]): boolean {
   return !args.some(secretPath);
 }
@@ -982,6 +993,8 @@ function classifyOne(cmd: SimpleCommand, depth: number): RemoteVerdict {
   if (program === "ping") return args.includes("-c") ? READ : write("ping without a count never ends");
   if (FILTERS.has(program))
     return filtersRead(args) ? READ : write(`${program} reads a login, key or secret file`);
+  if (program === "sed")
+    return sedReads(args) && filtersRead(args) ? READ : write("sed edits a file or runs a command");
   if (REPORTERS.has(program)) return READ;
   return write(`${program} may change something`);
 }
