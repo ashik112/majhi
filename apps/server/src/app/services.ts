@@ -99,6 +99,7 @@ import {
   answerText,
   FIX_MR_CHECKS_TEXT,
   MR_STALE_DAYS,
+  mrsReady,
   mrWatchDecisions,
   updateText,
 } from "../code/mrs/decisions.ts";
@@ -2259,11 +2260,14 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
           const found = store.tasks.get(id);
           return found === undefined || found.status !== "mr" ? [] : [found];
         });
-        // Ready to merge is the owner's card only where the captain does not merge the task itself.
+        // Ready to merge is the owner's card only where the captain does not merge the task itself. Who merges is
+        // read only for a task the host would merge now: reading it runs git, and this list is built on every click.
         const captainOnes = new Set(
           (
             await Promise.all(
-              waiting.map(async (t) => ((await captainMerges(t.id).catch(() => ({ yes: false }))).yes ? t.id : undefined)),
+              waiting
+                .filter(mrsReady)
+                .map(async (t) => ((await captainMerges(t.id).catch(() => ({ yes: false }))).yes ? t.id : undefined)),
             )
           ).filter((id): id is string => id !== undefined),
         );

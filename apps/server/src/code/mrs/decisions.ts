@@ -53,6 +53,30 @@ const DAY_MS = 86_400_000;
 export const MR_STALE_DAYS = 7;
 
 /**
+ * Every merge request of the task is open, passes its pipeline, merges cleanly, has its approvals and has no comment
+ * waiting: the host would merge it now. Only then does it matter who merges, which costs a look at the repos.
+ */
+export function mrsReady(task: Pick<MrTask, "repos">): boolean {
+  const withMr = task.repos.filter((r): r is TaskRepo & { mr: RepoMr } => r.mr !== undefined);
+  return (
+    withMr.length > 0 &&
+    withMr.every(
+      (r) =>
+        r.mr.state === "open" &&
+        (r.mr.ci === "passing" || r.mr.ci === "none") &&
+        r.mr.mergeable !== "conflicts" &&
+        r.mr.mergeable !== "behind" &&
+        r.mr.review?.changesRequested !== true &&
+        (r.mr.comments?.length ?? 0) === 0 &&
+        (r.mr.review === undefined ||
+          r.mr.review.approved ||
+          r.mr.review.approvalsNeeded === 0 ||
+          (r.mr.review.approvalsNeeded === undefined && r.mr.review.pending.length === 0)),
+    )
+  );
+}
+
+/**
  * Every card a task waiting on its merge requests needs (5.5a), from what was last read on the hosts. A card is
  * there while the host shows its cause and goes by itself when it no longer does. Nobody but the owner takes a task
  * with an open merge request back to work, so every agent button is the owner's click.
@@ -141,22 +165,7 @@ export function mrWatchDecisions(tasks: readonly MrTask[], opts: WatchOptions): 
       );
     }
 
-    const ready =
-      open.length === withMr.length &&
-      open.every(
-        (r) =>
-          (r.mr.ci === "passing" || r.mr.ci === "none") &&
-          r.mr.mergeable !== "conflicts" &&
-          r.mr.mergeable !== "behind" &&
-          r.mr.review?.changesRequested !== true &&
-          (r.mr.review === undefined ||
-            r.mr.review.approved ||
-            r.mr.review.approvalsNeeded === 0 ||
-            (r.mr.review.approvalsNeeded === undefined && r.mr.review.pending.length === 0)),
-      ) &&
-      failing.length === 0 &&
-      talked.length === 0;
-    if (ready && opts.ownerMerges(task)) {
+    if (mrsReady(task) && opts.ownerMerges(task)) {
       out.push(
         card(
           ask("merge"),
