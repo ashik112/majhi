@@ -66,7 +66,14 @@ export interface CaseDeployPorts {
    */
   land(task: string, project: string, push: boolean): Promise<void>;
   deploy(
-    input: { project: string; env: string; runs: DeployRunStep[]; task: string },
+    input: {
+      project: string;
+      env: string;
+      runs: DeployRunStep[];
+      task: string;
+      /** The owner deploys a head no task's checks passed for, knowingly. Never the captain's. */
+      confirmUnchecked?: boolean | undefined;
+    },
     actor: "captain" | "owner",
     hint?: DeployHint,
   ): Promise<{ record: DeployRecord; repeat: boolean }>;
@@ -625,6 +632,8 @@ export class CaseDeployer {
       actor?: "captain" | "owner" | undefined;
       /** False for a task's deploy: only a case's fix is an incident fix. Default true. */
       incidentFix?: boolean | undefined;
+      /** The owner's knowing deploy of a head no task's checks passed for. */
+      confirmUnchecked?: boolean | undefined;
     },
     plan: { envs: readonly string[]; paths: readonly OkPath[] },
     hooks: DeployHooks,
@@ -668,6 +677,7 @@ export class CaseDeployer {
           replaces: path.replaces,
           actor: input.actor,
           incidentFix: input.incidentFix,
+          confirmUnchecked: input.actor === "owner" && input.confirmUnchecked === true,
         });
       } catch (err) {
         hooks.threw(path, err);
@@ -704,11 +714,18 @@ export class CaseDeployer {
     actor?: "captain" | "owner" | undefined;
     /** False for a task's deploy: only a case's fix is an incident fix that may push the base branch. Default true. */
     incidentFix?: boolean | undefined;
+    confirmUnchecked?: boolean | undefined;
   }): Promise<DeployRecord> {
     if (!input.landed)
       await this.ports.land(input.task, input.project, await this.ports.onHost(input.project));
     const started = await this.ports.deploy(
-      { project: input.project, env: input.env, runs: input.runs, task: input.task },
+      {
+        project: input.project,
+        env: input.env,
+        runs: input.runs,
+        task: input.task,
+        ...(input.confirmUnchecked === true ? { confirmUnchecked: true } : {}),
+      },
       input.actor ?? "captain",
       // A case's fix: the push of the base branch it may need is part of shipping it.
       {

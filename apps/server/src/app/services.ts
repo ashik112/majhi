@@ -4296,7 +4296,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
         rec?.task !== undefined &&
         (rec.state === "planned" || rec.state === "failed" || rec.state === "rolled-back");
       if (step && rec?.task !== undefined && taskDeploy !== undefined) {
-        const went = await taskDeploy.start(rec.task, "owner");
+        const went = await taskDeploy.start(rec.task, "owner", undefined, input.confirmUnchecked === true);
         if (went !== undefined) return went;
       }
       return deployWorld.service.deploy(input, "owner");

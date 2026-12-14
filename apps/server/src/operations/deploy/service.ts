@@ -1131,6 +1131,12 @@ export class DeployService {
     }
     const running = (await this.current(projectId, envName).catch(() => undefined))?.version;
     known.push(running);
+    // 2026-12-15: what the other targets of the registry run now counts too. nbr ran 0.0.252 from a build majhi had no
+    // record of, and kinbe's next version was picked as 0.0.252 again: the same tag over another target's image.
+    for (const other of project.environments) {
+      if (other.env === envName || !sameRegistry(other.env)) continue;
+      known.push((await this.current(projectId, other.env).catch(() => undefined))?.version);
+    }
     if (pick.runs !== undefined && project.base !== undefined) {
       const ctx = this.contextFor(project, env, "unknown", project.base);
       const built = await this.deps.providers["github-workflow"].builtVersions?.(ctx, pick.runs, pick.input);

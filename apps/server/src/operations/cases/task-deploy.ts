@@ -79,6 +79,8 @@ export class TaskDeploy {
     actor: "owner" | "captain",
     /** The owner's answers to the card this deploy asked, for this deploy only. */
     answers?: Readonly<Record<string, string>>,
+    /** The owner deploys a head no task's checks passed for, knowingly. */
+    confirmUnchecked?: boolean,
   ): Promise<{ record: DeployRecord; repeat: boolean } | undefined> {
     const task = this.deps.tasks.get(taskId);
     if (task === undefined) throw new UserError(`There is no task ${taskId}.`, 404);
@@ -144,7 +146,7 @@ export class TaskDeploy {
       this.first.set(taskId, { resolve, reject }),
     );
     this.deps.background(() =>
-      this.go(task, actor, about, plans, answers).finally(() => {
+      this.go(task, actor, about, plans, answers, confirmUnchecked === true).finally(() => {
         this.going.delete(taskId);
         // Nothing started (the first target needed an answer): the caller is told why instead of waiting.
         const waiting = this.first.get(taskId);
@@ -165,6 +167,7 @@ export class TaskDeploy {
     about: string[],
     plans: { project: string; branch: string; envs: string[]; plan: PlanOk }[],
     answers?: Readonly<Record<string, string>>,
+    confirmUnchecked = false,
   ): Promise<void> {
     const say = (level: "info" | "warn", text: string) =>
       this.deps.note(task.id, `taskdeploy:${randomUUID()}`, level, text);
@@ -204,6 +207,7 @@ export class TaskDeploy {
             landed: true,
             actor,
             incidentFix: false,
+            confirmUnchecked: actor === "owner" && confirmUnchecked,
             ...(answers === undefined ? {} : { answers }),
           },
           plan,
