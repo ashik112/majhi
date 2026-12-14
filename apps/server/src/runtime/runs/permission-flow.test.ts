@@ -165,6 +165,31 @@ describe("the captain never waits on a card", () => {
   });
 });
 
+describe("Allow a connection in this task", () => {
+  it("lets every later write to that connection in the task through, but never one that destroys, nor another task", async () => {
+    const t = flow();
+    expect(await t.permissions.ask(t.held("CAP-1"), t.ask("mcp__acme-obs__restart_service"), signal)).toBe("no");
+    expect(t.items.get("perm:4:1")).toMatchObject({
+      options: [
+        { id: "once" },
+        { id: "majhi:task", name: "Allow Acme Observability in this task" },
+        { id: "majhi:always" },
+        { id: "majhi:reads" },
+        { id: "no" },
+      ],
+    });
+    // Answered after a restart, from what the card itself keeps.
+    const restarted = t.restart();
+    restarted.recover();
+    restarted.answer(undefined, "CAP-1", "perm:4:1", "majhi:task");
+    // Another tool on the same connection goes ahead without a card.
+    expect(await restarted.ask(t.held("CAP-1"), t.ask("mcp__acme-obs__scale_service"), signal)).toBe("once");
+    // A destructive one still asks, and so does the same write in another task.
+    expect(await restarted.ask(t.held("CAP-1"), t.ask("mcp__acme-obs__delete_service"), signal)).toBe("no");
+    expect(await restarted.ask(t.held("CAP-2"), t.ask("mcp__acme-obs__scale_service"), signal)).toBe("no");
+  });
+});
+
 describe("permission recovery", () => {
   it("preserves task and captain cards across replacement and restart", async () => {
     const t = flow();

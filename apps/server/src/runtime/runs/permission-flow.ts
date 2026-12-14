@@ -33,6 +33,7 @@ import { permissionPayload } from "./items.ts";
 import type { RunLive } from "./live.ts";
 import {
   CLI_BACKGROUND_REFUSED,
+  connectionTaskKey,
   connectionToolKey,
   connectionVerdict,
   isCliBackgroundWork,
@@ -329,9 +330,9 @@ export class PermissionFlow {
         at: this.now().toISOString(),
       });
     }
-    // majhi's own choices on a tool write: this task's memory, or the connection's own lists.
-    if (allowed && held.tool !== undefined && chosen.id.startsWith(MAJHI_OPTION_PREFIX)) {
-      this.remember(held.task, held.tool, chosen.id);
+    // majhi's own choices on a write: this task's memory, or the connection's own lists.
+    if (allowed && held.writes !== undefined && chosen.id.startsWith(MAJHI_OPTION_PREFIX)) {
+      this.remember(held.task, held.writes, chosen.id);
     }
     if (allowed && isAlwaysKind(held.risk)) {
       if (chosen.id === ALWAYS_OPTION) this.keepRule(held.task, held.risk);
@@ -509,6 +510,21 @@ export class PermissionFlow {
       risk: item.risk ?? "sandbox",
       told: undefined,
       ...(resume.tool === undefined ? {} : { tool: resume.tool }),
+      // What the owner's "Allow in this task" keeps, from what the card shows.
+      ...(item.connection?.id === undefined
+        ? {}
+        : {
+            writes: [
+              {
+                connection: item.connection.id,
+                action: item.connection.action,
+                why: item.connection.why,
+                destructive: item.connection.destructive === true,
+                allowed: false,
+                ...(resume.tool === undefined ? {} : { tool: resume.tool.name }),
+              },
+            ],
+          }),
     });
     return true;
   }
@@ -625,7 +641,9 @@ export class PermissionFlow {
       connection,
     };
     const tool = toolWriteOf(writes);
-    const remembered = tool !== undefined && this.deps.store.permissions.allowed(run.task, toolKey(tool));
+    const remembered =
+      (tool !== undefined && this.deps.store.permissions.allowed(run.task, toolKey(tool))) ||
+      this.allowedInTask(run.task, writes);
     if (once !== undefined && (writes.every((w) => w.allowed) || remembered)) {
       room.post(run.task, id, { ...base, options: ask.options, state: "auto", chosen: once.id });
       this.logWrites(run, writes, "allow", "rule");
@@ -643,10 +661,14 @@ export class PermissionFlow {
     // The agent's own "allow always" is dropped: it would let the CLI run the call again without asking.
     // A tool write gets majhi's own choices instead, which majhi keeps and enforces.
     const kept = once === undefined ? ask.options : ask.options.filter((o) => o.kind !== "allow_always");
+    // A write that destroys nothing to a named connection also offers "Allow in this task": every such write to
+    // that connection, for the rest of the task. A tool write adds the tool's own lists.
+    const forTask = taskable(writes) ? [{ ...TASK_CHOICE, name: `Allow ${connection.name} in this task` }] : [];
+    const extra = tool === undefined ? forTask : [...forTask, ...TOOL_OPTIONS];
     const options =
-      once === undefined || tool === undefined
+      once === undefined || extra.length === 0
         ? kept
-        : kept.flatMap((o) => (o.id === once.id ? [o, ...TOOL_OPTIONS] : [o]));
+        : kept.flatMap((o) => (o.id === once.id ? [o, ...extra] : [o]));
     room.post(run.task, id, { ...base, options, state: "pending" });
     this.deps.onCardChange?.();
     // The captain does not wait on it, as on any card: its call is refused now and the owner's answer wakes it.
@@ -701,10 +723,9 @@ export class PermissionFlow {
     }
     const allowed = chosen.kind === "allow_once" || chosen.kind === "allow_always";
     const mine = chosen.id.startsWith(MAJHI_OPTION_PREFIX);
-    const tool = mine ? toolWriteOf(pending.writes ?? []) : undefined;
     const kind = pending.risk;
-    // majhi's own choices are only on a tool write or on a kind that can be saved.
-    if (mine && tool === undefined && (kind === undefined || !isAlwaysKind(kind))) {
+    // majhi's own choices are only on a connection write or on a kind that can be saved.
+    if (mine && pending.writes === undefined && (kind === undefined || !isAlwaysKind(kind))) {
       throw new UserError("That choice does not fit this prompt.", 409);
     }
     // majhi's choices all let this one call through: the agent is told the once-option.
@@ -712,7 +733,7 @@ export class PermissionFlow {
       ? (pending.ask.options.find((o) => o.kind === "allow_once")?.id ?? chosen.id)
       : chosen.id;
     run.pending.delete(itemId);
-    if (tool !== undefined) this.remember(run.task, tool, chosen.id);
+    if (mine && pending.writes !== undefined) this.remember(run.task, pending.writes, chosen.id);
     if (pending.writes !== undefined) {
       this.logWrites(run, pending.writes, allowed ? "allow" : "deny", "owner");
     } else {
@@ -755,12 +776,23 @@ export class PermissionFlow {
     })().catch(() => undefined);
   }
 
-  /** What one of majhi's choices on a tool write keeps: this task's memory, or the connection's own lists. */
-  private remember(task: string, tool: ToolWrite, choice: string): void {
+  /** Whether the owner chose "Allow in this task" for the connection of every one of these writes. */
+  private allowedInTask(task: string, writes: readonly GateWrite[]): boolean {
+    return (
+      taskable(writes) &&
+      writes.every((w) => this.deps.store.permissions.allowed(task, connectionTaskKey(w.connection ?? "")))
+    );
+  }
+
+  /** What one of majhi's choices on a write keeps: this task's memory, or the connection's own lists. */
+  private remember(task: string, writes: readonly GateWrite[], choice: string): void {
     if (choice === TASK_OPTION) {
-      this.deps.store.permissions.allow(task, toolKey(tool));
+      if (!taskable(writes)) return;
+      for (const w of writes) this.deps.store.permissions.allow(task, connectionTaskKey(w.connection ?? ""));
       return;
     }
+    const tool = toolWriteOf(writes);
+    if (tool === undefined) return;
     const as = choice === ALWAYS_OPTION ? "allow" : choice === READS_OPTION ? "read" : undefined;
     if (as === undefined) return;
     const meta: CommandMeta = {
@@ -926,8 +958,14 @@ export class PermissionFlow {
   }
 }
 
+const TASK_CHOICE = { id: TASK_OPTION, name: "Allow in this task", kind: "allow_always" as const };
+
+/** Writes "Allow in this task" may cover: each names its connection and none destroys anything. */
+function taskable(writes: readonly GateWrite[]): boolean {
+  return writes.length > 0 && writes.every((w) => w.connection !== undefined && !w.destructive);
+}
+
 const TOOL_OPTIONS = [
-  { id: TASK_OPTION, name: "Allow in this task", kind: "allow_always" as const },
   { id: ALWAYS_OPTION, name: "Always allow this tool", kind: "allow_always" as const },
   { id: READS_OPTION, name: "It only reads", kind: "allow_always" as const },
 ];

@@ -66,6 +66,11 @@ export function connectionToolKey(connection: string, tool: string): string {
   return `connection-tool:${connection}.${tool}`;
 }
 
+/** The owner's "Allow in this task" on a write: every write to that connection in the task that does not destroy. */
+export function connectionTaskKey(connection: string): string {
+  return `connection:${connection}`;
+}
+
 /** A name of an MCP server or tool: letters, digits, `_`, `-` and, in a tool, `.`. */
 function nameChars(text: string, dots: boolean): boolean {
   if (text === "") return false;
