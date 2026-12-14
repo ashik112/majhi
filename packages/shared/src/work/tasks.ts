@@ -1552,3 +1552,12 @@ export function attachmentAllowed(name: string, mime = ""): boolean {
     given.endsWith("yaml")
   );
 }
+
+/**
+ * Whether a review card's `why` is the hand-off check's own line ("Checks failed at Install. ..."): the card shows it
+ * as a failed check, and a green check clears it. Lines written before 2026-12-14 named the step first
+ * ("Install failed. ...") and are read as the check's too, so an old card does not keep a failure that is gone.
+ */
+export function isCheckLine(why: string | undefined): boolean {
+  return why !== undefined && /^(?:Checks|Merge checks|Install|Tests|Build|Lint|Types|The checks) failed\b/.test(why);
+}

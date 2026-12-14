@@ -4,6 +4,7 @@ import {
   type HandoffState,
   healsItself,
   isCaptainThread,
+  isCheckLine,
   plainAuthorityText,
   type RoomItem,
   type Task,
@@ -105,7 +106,7 @@ function PendingReview({ item, owner }: { item: Of<"review">; owner: OwnerContex
   const workspace =
     orgs?.find((o) => o.id === task.org)?.name ?? (task.org === undefined ? "Private" : task.org);
   const lead = item.lead ?? task.team[0];
-  const failed = item.why?.startsWith("Checks failed") === true;
+  const failed = isCheckLine(item.why);
   const act = (
     action: "merge" | "mergePush" | "push" | "mr" | "done",
     target?: ShipTarget,

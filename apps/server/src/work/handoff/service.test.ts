@@ -1,3 +1,4 @@
+import { isCheckLine } from "@majhi/shared";
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { migrate } from "../../platform/store/migrations.ts";
@@ -159,7 +160,13 @@ describe("the review card's line", () => {
     await w.service.ensure("ACM-1", { force: true });
     const lines = w.calls.holds.filter((l): l is string => l !== undefined);
     expect(lines.length).toBeGreaterThan(0);
-    for (const line of lines) expect(line).toMatch(/^Checks failed at Tests\b/);
+    for (const line of lines) {
+      expect(line).toMatch(/^Checks failed at Tests\b/);
+      expect(isCheckLine(line)).toBe(true);
+    }
+    // Lines written before the wording changed are the check's too; a ship's own line is not.
+    expect(isCheckLine("Install failed. The lead was told and has not committed a fix since.")).toBe(true);
+    expect(isCheckLine("The merge failed: the base moved.")).toBe(false);
 
     // The computer is fixed, the commit is not: the same head checks green and the line goes.
     w.state.exec = () => ok(" Tests  4 passed (4)");

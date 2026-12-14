@@ -8,6 +8,7 @@ import {
   draftDecisionId,
   healsItself,
   incidentDecisionId,
+  isCheckLine,
   OPTION_LABEL_MAX,
   OUTBOUND_CHANNEL_LABEL,
   type OutboundChannel,
@@ -345,7 +346,7 @@ function draftOf(
           sentence:
             repos === 0
               ? `${who} finished ${name}. It has no repo, so there is nothing to merge: read it, then mark it done or ask for changes.`
-              : `${who} finished ${name} and waits for your review.${item.why?.startsWith("Checks failed") === true ? ` ${item.why}` : ""}`.slice(
+              : `${who} finished ${name} and waits for your review.${isCheckLine(item.why) ? ` ${item.why}` : ""}`.slice(
                   0,
                   500,
                 ),

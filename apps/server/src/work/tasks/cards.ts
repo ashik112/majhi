@@ -3,6 +3,7 @@ import {
   type Actor,
   type CardOutcome,
   type CardState,
+  isCheckLine,
   type PausedReason,
   type RoomItem,
   SHIP_FAILED_PREFIX,
@@ -142,7 +143,8 @@ export class OwnerCards {
   checkHeld(task: string, line: string | undefined): boolean {
     const card = this.pending(task, "review");
     if (card?.type !== "review") return false;
-    const ours = card.why?.startsWith("Checks failed") === true;
+    // 2026-12-14: was `card.why?.startsWith("Checks failed") === true`, which missed the check's own "Install failed" lines.
+    const ours = isCheckLine(card.why);
     if (line === undefined && !ours) return true;
     if (line !== undefined && card.why !== undefined && !ours) return true;
     if (line === card.why) return true;
