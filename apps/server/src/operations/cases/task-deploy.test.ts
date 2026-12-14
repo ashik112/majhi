@@ -216,6 +216,8 @@ describe("a finished task's deploy", () => {
     const r = await plannedWorld();
     try {
       r.hosts.jobOutcomes.set("app:deploy:acme", ["failed"]);
+      // globex's check is green; acme is down when its job fails (a healthy one is never rolled back), then green again.
+      r.health.queue = [200, 503];
       const { taskDeploy, notes, settled } = deployOf(r);
       await taskDeploy.start(task.id, "owner");
       await settled();

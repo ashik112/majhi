@@ -92,7 +92,8 @@ function fillBinds(
   for (const [name, binding] of Object.entries(bind ?? {})) {
     const value = bindingValue(binding, facts);
     if (value === undefined) {
-      missing.push(`${name} needs ${binding}`);
+      // `components needs components` read as a stutter: a binding of the same name is said once.
+      missing.push(name === binding ? name : `${name} (from ${binding})`);
       left[name] = binding;
     } else values[name] = value;
   }

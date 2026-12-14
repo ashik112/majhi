@@ -1396,7 +1396,17 @@ export class DeployService {
     this.audit(failed, false, reason);
     this.changed();
     let current = failed;
-    if (opts.rollback) {
+    // A failed run is not a broken environment: one still healthy is never rolled back (a build that failed before
+    // anything reached it, a run that ended before it changed anything). The check that failed already said it is not.
+    const healthy =
+      opts.rollback && opts.check === undefined
+        ? await this.contextOf(failed)
+            // Without a check address nothing can say it is healthy, so it goes back as before.
+            .then((ctx) => (ctx?.env.check === undefined ? undefined : this.verify(ctx)))
+            .catch(() => undefined)
+        : undefined;
+    const standing = healthy?.ok === true ? `${failed.env} is healthy (${healthy.detail}), so nothing was rolled back.` : undefined;
+    if (opts.rollback && standing === undefined) {
       this.rollingBack.add(failed.id);
       this.changed();
       const done = await this.goBack(failed)
@@ -1414,7 +1424,11 @@ export class DeployService {
       this.audit(current, done.ok, `Rollback: ${done.detail}`);
       this.changed();
     }
-    const brief = incidentBrief({ record: current, log: opts.check?.detail ?? reason });
+    const brief = incidentBrief({
+      record: current,
+      log: opts.check?.detail ?? reason,
+      ...(standing === undefined ? {} : { standing }),
+    });
     const incident = await this.deps
       .openIncident({ org: current.org, project: current.project, record: current, ...brief })
       .catch(() => undefined);

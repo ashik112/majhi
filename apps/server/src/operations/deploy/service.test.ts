@@ -84,6 +84,21 @@ describe("deploy", () => {
       ]);
     });
 
+    it("never rolls back an environment that is still healthy after a run failed, and says so in the incident", async () => {
+      r = await rig([environment("production", { check: "https://shop.acme.example/health" })]);
+      push(r, C1);
+      await r.service.deploy({ project: "storefront", env: "production", runs }, "owner");
+      await r.service.idle();
+      push(r, C2);
+      r.remoteRun.code = 1;
+      await r.service.deploy({ project: "storefront", env: "production", runs }, "owner");
+      await r.service.idle();
+      // The failed run, and no run of the earlier commit after it.
+      expect(r.remote.map((x) => x.command)).toEqual([`./deploy.sh ${C1}`, `./deploy.sh ${C2}`]);
+      expect(r.incidents.at(-1)?.text).toMatch(/production is healthy \(.*\), so nothing was rolled back\./);
+      expect(r.incidents.at(-1)?.text).not.toMatch(/by hand/);
+    });
+
     it("puts nothing but a hex commit in a command", () => {
       expect(commandAt("./deploy.sh", "not a commit; rm -rf /")).toBe("./deploy.sh");
       expect(commandAt("./deploy.sh {commit}", C1)).toBe(`./deploy.sh ${C1}`);

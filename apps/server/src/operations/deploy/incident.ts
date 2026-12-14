@@ -19,12 +19,16 @@ export function incidentBrief(input: {
   record: Pick<DeployRecord, "id" | "project" | "env" | "commit" | "reason" | "run" | "rollback">;
   /** What the run or the check said. */
   log: string;
+  /** Set when the environment was found healthy after the failure, so nothing was rolled back. */
+  standing?: string;
 }): { title: string; text: string } {
   const { record } = input;
   const short = record.commit.slice(0, 7);
   const title = `Deploy of ${record.project} to ${record.env} failed at ${short}`;
   const rolled =
-    record.rollback === undefined
+    input.standing !== undefined
+      ? input.standing
+      : record.rollback === undefined
       ? "No rollback ran."
       : record.rollback.ok
         ? `${record.env} was rolled back${record.rollback.commit === undefined ? "" : ` to ${record.rollback.commit.slice(0, 7)}`}.`

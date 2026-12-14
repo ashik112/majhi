@@ -395,6 +395,8 @@ describe("a case deploy to every production target through GitLab", () => {
     try {
       // acme's deploy job fails once; the same job played again with the version before works.
       r.hosts.jobOutcomes.set("app:deploy:acme", ["failed"]);
+      // globex's check is green; acme is down when its job fails (a healthy one is never rolled back), then green again.
+      r.health.queue = [200, 503];
       const deployer = new CaseDeployer(portsOf(r, ["backend/app/slips.py"]));
       const plan = await deployer.plan({ ...fix, about: ["Globex cannot print slips"] });
       if (!plan.ok) throw new Error(plan.why);
