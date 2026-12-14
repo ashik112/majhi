@@ -374,6 +374,10 @@ export function classifyCommand(raw: string, held: readonly GateConnection[]): G
   const result = new LineResult();
   result.signedIn = usesCredential(raw);
   const powershell = isPowerShell(line);
+  if (OPAQUE_RUN.test(line)) {
+    result.write(undefined, oneLine(line), "it runs a command hidden in encoded text", held);
+    return result.verdict();
+  }
   try {
     readLine(line, held, result, 0);
   } catch (err) {
@@ -393,7 +397,7 @@ export function classifyCommand(raw: string, held: readonly GateConnection[]): G
   // asks below as it does in bash. Claude Code starts each shell command fresh, so a plain `$x` there holds only what
   // majhi put in the run's environment.
   if (powershell) {
-    if (POWERSHELL_HIDDEN_RUN.test(line)) {
+    if (POWERSHELL_HIDDEN_RUN.test(line) && mayUseConnection(line, held)) {
       result.write(undefined, oneLine(line), "it runs a command the line does not name", held);
       return result.verdict();
     }
@@ -413,7 +417,7 @@ export function classifyCommand(raw: string, held: readonly GateConnection[]): G
   for (const action of result.unseenPrograms) {
     if (
       mayUseConnection(action, held) ||
-      runsLineVariable(action, line) ||
+      (runsLineVariable(action, line) && mayUseConnection(line, held)) ||
       (HELD_PROGRAM.test(action.trim()) && mayUseConnection(line, held))
     ) {
       result.write(undefined, action, "majhi cannot tell which program it runs", held);
@@ -535,18 +539,27 @@ const POWERSHELL_HIDDEN_RUN =
   /\b(?:iex|invoke-expression|invoke-command|invoke-item|start-process|saps|start-job|start-threadjob)\b|&\s*[$("'{[]|(?:^|[;|{(]\s*)\.\s+[$("'{]|\[scriptblock\]|\.invoke\s*\(|-enc(?:odedcommand)?\b|(?:^|[;|{(&\s])(?:powershell|pwsh|cmd|bash|sh)(?:\.exe)?\s+[-/]|frombase64|\[diagnostics\.process\]|system\.diagnostics\.process/i;
 
 /** Ways to run a command the line does not name: evaluated strings, invoked variables, encoded scripts. */
-const HIDDEN_RUN =
-  /\b(?:iex|invoke-expression|invoke-command|invoke-item|start-process|saps|eval|exec|xargs)\b|&\s*[$("'{[]|(?:^|[;|&]\s*)\.\s+[$("']|\[scriptblock\]|-enc(?:odedcommand)?\b|\b(?:powershell|pwsh)\b[^;|]*\s-e\b|frombase64|`/i;
+// 2026-12-14: unused since a hidden run alone no longer asks (see mayUseConnection).
+// const HIDDEN_RUN =
+//   /\b(?:iex|invoke-expression|invoke-command|invoke-item|start-process|saps|eval|exec|xargs)\b|&\s*[$("'{[]|(?:^|[;|&]\s*)\.\s+[$("']|\[scriptblock\]|-enc(?:odedcommand)?\b|\b(?:powershell|pwsh)\b[^;|]*\s-e\b|frombase64|`/i;
 
 /**
  * Whether a line majhi cannot parse may use one of the run's connections: it names one's program (kubectl,
  * a CLI of an env, cli, git or MCP connection, a mail sender), or runs something it does not name.
  */
-export function mayUseConnection(line: string, held: readonly GateConnection[], powershell = false): boolean {
-  if (namesConnection(line, held)) return true;
-  if (powershell) return POWERSHELL_HIDDEN_RUN.test(line);
-  return HIDDEN_RUN.test(line.replace(/`[tnr0"'`$]/g, ""));
+export function mayUseConnection(line: string, held: readonly GateConnection[], _powershell = false): boolean {
+  // 2026-12-14: a hidden run alone (`& $bash`, `sh -c`, `iex`) no longer asks. It asked the owner for every local
+  // script and docker run on Windows. Claude Code starts each command fresh, so a variable holds only what majhi put
+  // there or what the line itself sets, and the line is read here: only a line that names a connection's program or
+  // credential can reach one. A line built to be unreadable (an encoded command, base64) still asks.
+  // if (namesConnection(line, held)) return true;
+  // if (powershell) return POWERSHELL_HIDDEN_RUN.test(line);
+  // return HIDDEN_RUN.test(line.replace(/`[tnr0"'`$]/g, ""));
+  return namesConnection(line, held) || OPAQUE_RUN.test(line);
 }
+
+/** A command built so nothing can read it: an encoded PowerShell command, or text decoded from base64 and run. */
+const OPAQUE_RUN = /\s-enc(?:odedcommand)?\b|frombase64|\bbase64\s+(?:-d|--decode)\b/i;
 
 /** Whether text names a held connection's program (kubectl, an env's CLI, a mail sender) or a credential variable. */
 function namesConnection(line: string, held: readonly GateConnection[]): boolean {

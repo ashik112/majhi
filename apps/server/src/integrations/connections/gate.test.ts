@@ -151,18 +151,42 @@ describe("PowerShell lines", () => {
     ],
     ['Write-Output "a`tb"; glab mr merge 47', "write"],
     ['Write-Output "a`tb"; glab.exe mr view 47', "write"],
-    ['Write-Output "a`tb"; iex $cmd', "write"],
-    ['Write-Output "a`tb"; & $tool mr merge 47', "write"],
-    ['Write-Output "a`tb"; Invoke-Expression "gl$x mr merge 47"', "write"],
+    // A program held in a value names no connection: a fresh shell's variables hold only what majhi put there.
+    ['Write-Output "a`tb"; iex $cmd', "other"],
+    ['Write-Output "a`tb"; & $tool mr merge 47', "other"],
+    ['Write-Output "a`tb"; Invoke-Expression "gl$x mr merge 47"', "other"],
     ['Write-Output "a`tb"; powershell -enc ZQBjAGgAbwA=', "write"],
-    ['Write-Output "a`tb"; Start-Process $p', "write"],
-    ['Write-Output "a`tb"; echo `whoami`', "write"],
+    ['Write-Output "a`tb"; Start-Process $p', "other"],
+    ['Write-Output "a`tb"; echo `whoami`', "other"],
     [
       'Write-Output "a`tb"; Invoke-RestMethod -Headers @{ "PRIVATE-TOKEN" = $env:GITLAB_TOKEN } -Method Post',
       "write",
     ],
   ])("an unreadable line: %s is a %s", (line, expected) => {
     expect(kind(line, [gitlab])).toBe(expected);
+  });
+
+  // Local work that runs a program by a value, or a shell inside docker, names no connection: it never asks.
+  it.each<[line: string, kind: "write" | "other"]>([
+    [
+      "$bash = 'C:\\Program Files\\Git\\bin\\bash.exe'; & $bash -n acme/deploy/ci/build-image.sh; \"bash -n rc=$LASTEXITCODE\"; git -C acme diff --check",
+      "other",
+    ],
+    [
+      '$repo = (Resolve-Path acme).Path; $t = (Resolve-Path gc-test).Path; docker run --rm -v "${repo}:/repo:ro" -v "${t}:/t:ro" alpine:3.20 sh -c "apk add --no-cache bash jq git >/dev/null && tr -d \'\\r\' < /t/run.sh > /run.sh && bash /run.sh"; "rc=$LASTEXITCODE"',
+      "other",
+    ],
+    [
+      '$fnm = Get-ChildItem "C:\\Users\\owner\\AppData\\Local\\fnm" -Filter fnm.exe -Recurse | Select-Object -First 1; if ($fnm) { & $fnm.FullName list }',
+      "other",
+    ],
+    ["$x = 1; iex $cmd", "other"],
+    ["$x = 1; powershell -enc ZQBjAGgAbwA=", "write"],
+    ["echo Z2xhYg== | base64 -d | sh", "write"],
+    ["$t = 'glab'; & $t mr merge 47", "write"],
+  ])("local work: %s is a %s", (line, expected) => {
+    // As a workspace's GitLab sign-in is held: by its CLI, glab.
+    expect(kind(line, [{ id: "acme-gitlab", type: "git", clis: ["glab"], allow: [] }])).toBe(expected);
   });
 
   it.each<[line: string, kind: "read" | "write" | "other"]>([
@@ -192,7 +216,7 @@ describe("PowerShell lines", () => {
     ["$tool --version; $runner build", "other"],
     ["$tool mr merge 4; glab mr list", "write"],
     ["$(which glab) mr merge 4", "write"],
-    ["& $tool mr merge 4", "write"],
+    ["& $tool mr merge 4", "other"],
     ["$KUBECTL delete pod x", "write"],
     ["$f=C:\\acme\\a.tsx; $l=Get-Content $f; $l.Count; $l", "other"],
     ["$m; $_.FullName; $m.Line } }", "other"],
@@ -234,8 +258,12 @@ describe("PowerShell text and named starts", () => {
     expect(kind(line)).not.toBe("write");
   });
 
+  // A local script run by iex names no connection: the shell risk reader judges what it deletes, not the gate.
+  it("leaves a local script to the shell risk reader", () => {
+    expect(kind("@'\nRemove-Item -Recurse C:\\data\n'@ | iex")).toBe("other");
+  });
+
   it.each([
-    "@'\nRemove-Item -Recurse C:\\data\n'@ | iex",
     "Start-Process kubectl -ArgumentList \"delete\",\"pod\",\"api\"",
     "$t = \"kubectl\"; Start-Process $t -ArgumentList \"delete\"",
   ])("still asks when it could reach a connection: %s", (line) => {
