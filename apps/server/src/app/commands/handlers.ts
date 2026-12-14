@@ -865,7 +865,9 @@ export function createHandlers({
     // A deploy leaves the machine: the owner's click, or the captain by a rule the owner wrote (never through here).
     "projects.deploy": async (input, ctx) => {
       if (ctx.meta.actor.kind !== "owner") throw new UserError("Only the owner deploys from here.", 409);
-      return services.deploy.service.deploy(input, "owner");
+      // 2026-12-14: a plan step went around the task deployer here, on its frozen runs, and failed.
+      // return services.deploy.service.deploy(input, "owner");
+      return services.ownerDeploy(input);
     },
     "projects.rollback": async (input, ctx) => {
       if (ctx.meta.actor.kind !== "owner") throw new UserError("Only the owner rolls a deploy back.", 409);

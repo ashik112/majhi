@@ -515,10 +515,13 @@ export class DeployService {
       seen.add(key);
     }
     // A step that names no runs is the environment's recipe: what it cannot fill is said in the step's note.
+    // 2026-12-14: runs the plan named won over the environment's recipe, so nbr got kinbe's GitHub runs and failed.
+    // An environment with a recipe deploys by its recipe; named runs are only for one without.
+    // if (step.runs !== undefined) return { runs: step.runs, said: undefined };
     const runsOf = async (step: PlanDeployInput["steps"][number]) => {
-      if (step.runs !== undefined) return { runs: step.runs, said: undefined };
       const env = (await this.deps.projects.get(step.project)).environments.find((e) => e.env === step.env);
       const recipe = env?.recipe;
+      if (recipe === undefined && step.runs !== undefined) return { runs: step.runs, said: undefined };
       if (recipe === undefined) throw new UserError(`${step.env} has no recipe.`, 409);
       const said = recipe.asks.map((a) => a.question).join(" ");
       const narrowed =

@@ -2,8 +2,17 @@ import { randomUUID } from "node:crypto";
 import type { DeployRecord, Task } from "@majhi/shared";
 import { errorMessage, UserError } from "../../platform/errors.ts";
 import type { DeployRepo } from "../../platform/store/deploys.ts";
-import { type CaseDeployer, type DeployHooks, type OkPath, runLines } from "./deploy.ts";
+import {
+  type CaseDeployer,
+  type DeployHooks,
+  type DeployQuestion,
+  type OkPath,
+  runLines,
+} from "./deploy.ts";
 import { shortVersion } from "./record.ts";
+
+/** The key of the card a task's deploy asks the owner: answering it starts the deploy again with the answers. */
+export const TASK_DEPLOY_ASK = "taskdeploy-ask:";
 
 /**
  * A finished task's deploy, whole (docs/DECISIONS.md, "a finished task's deploy is one decision"). The captain writes
@@ -23,6 +32,8 @@ export interface TaskDeployDeps {
   hasRecipe(project: string, env: string): Promise<boolean>;
   /** One line in the task's room. */
   note(task: string, key: string, level: "info" | "warn", text: string): void;
+  /** The owner's question card in the task's room, under `key`. Its answers come back through `start`. */
+  ask(task: string, key: string, questions: DeployQuestion[]): Promise<void>;
   /** Runs the rest of the deploy after the first target started; an error is the room's line, never lost. */
   background(run: () => Promise<void>): void;
 }
@@ -66,6 +77,8 @@ export class TaskDeploy {
   async start(
     taskId: string,
     actor: "owner" | "captain",
+    /** The owner's answers to the card this deploy asked, for this deploy only. */
+    answers?: Readonly<Record<string, string>>,
   ): Promise<{ record: DeployRecord; repeat: boolean } | undefined> {
     const task = this.deps.tasks.get(taskId);
     if (task === undefined) throw new UserError(`There is no task ${taskId}.`, 404);
@@ -74,7 +87,10 @@ export class TaskDeploy {
       if (record === undefined) throw new UserError(`The deploy of ${taskId} is starting.`, 409);
       return { record, repeat: true };
     }
-    const waiting = this.deps.repo.ofTask(taskId).filter((r) => r.state === "planned");
+    // 2026-12-14: the owner's Retry of a failed step went around this, on the step's frozen runs, so a step whose runs
+    // did not match its environment's recipe started and failed. A retry is the plan again: the targets not live yet.
+    // const waiting = this.deps.repo.ofTask(taskId).filter((r) => r.state === "planned");
+    const waiting = toRun(this.deps.repo.ofTask(taskId), actor);
     if (waiting.length === 0) throw new UserError(`${taskId} has no deploy waiting.`, 409);
     const planned: DeployRecord[] = [];
     for (const rec of waiting) if (await this.deps.hasRecipe(rec.project, rec.env)) planned.push(rec);
@@ -97,8 +113,17 @@ export class TaskDeploy {
         branch: repo.branch,
         about,
         only: group.envs,
+        ...(answers === undefined ? {} : { answers }),
       });
       if (!plan.ok) {
+        // What majhi cannot fill is the owner's card, here in the task: answering it starts the deploy with the answers.
+        if (plan.ask !== undefined && plan.ask.length > 0) {
+          await this.deps.ask(taskId, `${TASK_DEPLOY_ASK}${randomUUID()}`, plan.ask);
+          throw new UserError(
+            `${group.project} ${group.envs.join(", ")} needs your answers before it deploys. They are asked in the task.`,
+            409,
+          );
+        }
         this.deps.note(taskId, `taskdeploy:${randomUUID()}`, "warn", plan.why);
         throw new UserError(plan.why, 409);
       }
@@ -119,7 +144,7 @@ export class TaskDeploy {
       this.first.set(taskId, { resolve, reject }),
     );
     this.deps.background(() =>
-      this.go(task, actor, about, plans).finally(() => {
+      this.go(task, actor, about, plans, answers).finally(() => {
         this.going.delete(taskId);
         // Nothing started (the first target needed an answer): the caller is told why instead of waiting.
         const waiting = this.first.get(taskId);
@@ -139,6 +164,7 @@ export class TaskDeploy {
     actor: "owner" | "captain",
     about: string[],
     plans: { project: string; branch: string; envs: string[]; plan: PlanOk }[],
+    answers?: Readonly<Record<string, string>>,
   ): Promise<void> {
     const say = (level: "info" | "warn", text: string) =>
       this.deps.note(task.id, `taskdeploy:${randomUUID()}`, level, text);
@@ -153,9 +179,13 @@ export class TaskDeploy {
         },
         threw: (path, err) =>
           say("warn", `The deploy of ${project} ${path.env.env} did not go through: ${errorMessage(err)}`),
-        ended: (path, ended) => {
+        ended: async (path, ended) => {
           const live = ended.state === "live";
           for (const text of runLines(ended)) say(live ? "info" : "warn", text);
+          // The owner's answers about the environment's own inputs are kept once it went live, as a case keeps them.
+          if (live && path.remember !== undefined) {
+            await this.deps.deployer.remember(project, path.env.env, path.remember).catch(() => undefined);
+          }
           say(
             live ? "info" : "warn",
             live
@@ -166,7 +196,16 @@ export class TaskDeploy {
       };
       try {
         const done = await this.deps.deployer.deployAll(
-          { task: task.id, project, branch, about, landed: true, actor, incidentFix: false },
+          {
+            task: task.id,
+            project,
+            branch,
+            about,
+            landed: true,
+            actor,
+            incidentFix: false,
+            ...(answers === undefined ? {} : { answers }),
+          },
           plan,
           hooks,
         );
@@ -187,6 +226,24 @@ export class TaskDeploy {
       }
     }
   }
+}
+
+/**
+ * The task's targets to deploy: its planned steps, and on the owner's click also the steps that failed or went back.
+ * Each is the latest step of its environment, in the plan's order: the owner's Run or Retry runs the targets not live
+ * yet from their environment's recipe. The captain never retries a failed deploy by itself.
+ */
+export function toRun(records: readonly DeployRecord[], actor: "owner" | "captain"): DeployRecord[] {
+  if (actor !== "owner") return records.filter((r) => r.state === "planned");
+  const latest = new Map<string, DeployRecord>();
+  for (const r of records) {
+    const key = `${r.project}:${r.env}`;
+    const seen = latest.get(key);
+    if (seen === undefined || r.seq > seen.seq || (r.seq === seen.seq && r.id > seen.id)) latest.set(key, r);
+  }
+  return [...latest.values()]
+    .filter((r) => r.state === "planned" || r.state === "failed" || r.state === "rolled-back")
+    .sort((a, b) => a.seq - b.seq || a.id - b.id);
 }
 
 type PlanOk = Extract<Awaited<ReturnType<CaseDeployer["plan"]>>, { ok: true }>;

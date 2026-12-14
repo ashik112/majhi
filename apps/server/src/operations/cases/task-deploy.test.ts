@@ -5,7 +5,7 @@ import { DeployPlanner } from "../deploy/plan.ts";
 import { gitlabWorld, portsOf } from "../deploy/testing/gitlab-shop.ts";
 import { C2, push as pushTo, type Rig } from "../deploy/testing/rig.ts";
 import { CaseDeployer } from "./deploy.ts";
-import { TaskDeploy } from "./task-deploy.ts";
+import { TaskDeploy, toRun } from "./task-deploy.ts";
 
 /**
  * A finished task's deploy to three targets of a project whose deploy is GitLab jobs (the fake GitLab and hosts of the
@@ -42,12 +42,19 @@ function deployOf(r: Rig) {
     land: async () => {
       throw new Error("a finished task lands nothing");
     },
+    // As the app wires it: the owner's click asks again for a target that failed at this commit.
     deploy: async (input, actor, hint) => {
-      const out = await r.service.deploy(input, actor, undefined, hint);
+      const out = await r.service.deploy(
+        actor === "owner" ? { ...input, retry: true } : input,
+        actor,
+        undefined,
+        hint,
+      );
       taskDeploy.recorded(out.record);
       return out;
     },
   });
+  const asked: string[][] = [];
   const taskDeploy: TaskDeploy = new TaskDeploy({
     deployer,
     tasks: { get: (id) => (id === task.id ? task : undefined) },
@@ -55,9 +62,10 @@ function deployOf(r: Rig) {
       r.project.environments.find((e) => e.env === env && project === r.project.id)?.recipe !== undefined,
     repo: r.store.deploys,
     note: (_task, _key, _level, text) => void notes.push(text),
+    ask: async (_task, _key, questions) => void asked.push(questions.map((q) => q.id)),
     background: (run) => void running.push(run()),
   });
-  return { taskDeploy, notes, settled: () => Promise.all(running) };
+  return { taskDeploy, notes, asked, settled: () => Promise.all(running) };
 }
 
 const played = (r: Rig) => r.hosts.played.map((p) => [p.job, p.variables] as const);
@@ -239,6 +247,60 @@ describe("a finished task's deploy", () => {
       ]);
       expect(r.incidents.map((i) => i.record.env)).toEqual(["acme"]);
       expect(notes.some((n) => n.includes("acme did not go live"))).toBe(true);
+    } finally {
+      await r.service.idle();
+      await r.hosts.close();
+      r.store.close();
+    }
+  });
+
+  it("runs the targets not live yet again on the owner's Retry, from their recipe, and never on the captain's", async () => {
+    const r = await plannedWorld();
+    try {
+      r.hosts.jobOutcomes.set("app:deploy:acme", ["failed"]);
+      r.health.queue = [200, 503];
+      const first = deployOf(r);
+      await first.taskDeploy.start(task.id, "owner");
+      await first.settled();
+      expect(r.store.deploys.ofTask("ACM-1").map((d) => [d.env, d.state])).toEqual([
+        ["globex", "live"],
+        ["acme", "rolled-back"],
+        ["initech", "planned"],
+      ]);
+      // The captain does not try a failed deploy again by itself: only the planned target is its to start.
+      expect(toRun(r.store.deploys.ofTask("ACM-1"), "captain").map((d) => d.env)).toEqual(["initech"]);
+      expect(toRun(r.store.deploys.ofTask("ACM-1"), "owner").map((d) => d.env)).toEqual(["acme", "initech"]);
+
+      const again = deployOf(r);
+      await again.taskDeploy.start(task.id, "owner");
+      await again.settled();
+      const last = new Map(r.store.deploys.ofTask("ACM-1").map((d) => [d.env, d.state]));
+      expect([...last]).toEqual([
+        ["globex", "live"],
+        ["acme", "live"],
+        ["initech", "live"],
+      ]);
+      expect(again.asked).toEqual([]);
+    } finally {
+      await r.service.idle();
+      await r.hosts.close();
+      r.store.close();
+    }
+  });
+
+  it("plans an environment that has a recipe by its recipe, whatever runs the plan names", async () => {
+    const r = await gitlabWorld();
+    try {
+      const named = [
+        { kind: "github-workflow" as const, remote: "origin", workflow: "release.yml", ref: "base" as const },
+      ];
+      await r.service.plan(
+        { task: "ACM-1", steps: [{ project: "storefront", env: "globex", runs: named }] },
+        "captain",
+      );
+      const globex = r.store.deploys.ofTask("ACM-1").find((d) => d.env === "globex");
+      const recipe = r.project.environments.find((e) => e.env === "globex")?.recipe;
+      expect(globex?.runs).toEqual(recipe?.deploy);
     } finally {
       await r.service.idle();
       await r.hosts.close();

@@ -308,6 +308,7 @@ describe("a deploy remote that has commits the source lacks", () => {
         rig.project.environments.find((e) => e.env === env)?.recipe !== undefined,
       repo: rig.store.deploys,
       note: () => undefined,
+      ask: async () => undefined,
       background: (run) => void running.push(run()),
     });
     await taskDeploy.start("ACM-1", "owner");

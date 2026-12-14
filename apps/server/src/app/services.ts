@@ -10,6 +10,8 @@ import {
   CLIENT_CHAT_BRIEF,
   chatRoomSettings,
   DEFAULT_GIT_HOST,
+  type DeployInput,
+  type DeployResult,
   durationMs,
   effectiveIncident,
   failureFromError,
@@ -184,7 +186,7 @@ import { CaseDeployer, type CaseDeployPorts } from "../operations/cases/deploy.t
 import { IncidentEngine, isIncidentTask } from "../operations/cases/incident/engine.ts";
 import { IncidentFacts } from "../operations/cases/incident/facts.ts";
 import { CaseService } from "../operations/cases/service.ts";
-import { TaskDeploy } from "../operations/cases/task-deploy.ts";
+import { TASK_DEPLOY_ASK, TaskDeploy } from "../operations/cases/task-deploy.ts";
 import { waitingDeployDecisions } from "../operations/deploy/decisions.ts";
 import { createNothingDeploys } from "../operations/deploy/nothing.ts";
 import { createDeploy, type DeployTiming, type DeployWorld } from "../operations/deploy/wire.ts";
@@ -392,6 +394,11 @@ export interface Services {
   applyRunMemory: () => Promise<void>;
   /** Deploy environments, deploy records and what follows a deploy. */
   deploy: DeployWorld;
+  /**
+   * The owner's deploy click. A step of a task's plan runs the task's whole plan through the task deployer, as the
+   * Needs you card does; anything else (a plan that names its own runs, a deploy from the Deploy page) as it is.
+   */
+  ownerDeploy: (input: DeployInput) => Promise<DeployResult>;
   config: ConfigService;
   runtime: AcpRuntime;
   /** What agent CLIs run with: through the runner when there is one, so version checks, probes and usage reads need no CLI in this image. */
@@ -1543,7 +1550,18 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       ),
     protectedPaths: [env.secretsKeyFile],
     onCaptainAnswer: (task) => void loopGuard?.answered(task).catch(() => undefined),
-    onCaseAnswer: async (task, item, said, pick) => (await cases?.answered(task, item, said, pick)) === true,
+    onCaseAnswer: async (task, item, said, pick) => {
+      // The owner answered what a task's deploy asked: the deploy starts again with the answers, here, not by an agent.
+      if (item.startsWith(TASK_DEPLOY_ASK) && taskDeploy !== undefined) {
+        const deploy = taskDeploy;
+        background.run(
+          async () => void (await deploy.start(task, "owner", pick).catch(() => undefined)),
+          (err) => console.error(`task deploy: ${errorMessage(err)}`),
+        );
+        return true;
+      }
+      return (await cases?.answered(task, item, said, pick)) === true;
+    },
     onCaseIdle: async (task, stopped) => cases?.helperIdle(task, stopped),
     // The lead's team facts say when this computer is busy: more workers would slow every run.
     machineBusy: () => busyReason(machine.get()?.host),
@@ -3568,12 +3586,35 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       changedPaths: (project, _branch, task) => deployWorld.changed(task, project),
       checks: async () => ({ ok: true }),
       deploy: async (input, actor, hint) => {
-        const out = await deployWorld.service.deploy(input, actor, undefined, hint);
+        // The owner's click is the owner asking again: a target that failed at this commit runs again, with these runs.
+        const out = await deployWorld.service.deploy(
+          actor === "owner" ? { ...input, retry: true } : input,
+          actor,
+          undefined,
+          hint,
+        );
         taskDeploy?.recorded(out.record);
         return out;
       },
     }),
     tasks: { get: (id) => store.tasks.get(id) },
+    ask: async (task, key, questions) => {
+      // One card at a time: a second click while one waits asks nothing new.
+      if (store.room.pendingOfType(task, "ask").some((i) => i.id.startsWith(TASK_DEPLOY_ASK))) return;
+      const agent = (await lanes.boss().catch(() => undefined)) ?? "captain";
+      room.post(task as TaskId, key, {
+        type: "ask",
+        agent,
+        questions: questions.map((q) => ({
+          id: q.id,
+          question: q.question,
+          options: q.options.map((o) => ({ id: o, label: o })),
+          freeText: q.options.length === 0,
+        })),
+        state: "pending",
+      });
+      events.emit(["tasks"]);
+    },
     hasRecipe: async (project, env) =>
       (await projects.get(project).catch(() => undefined))?.deploy.find((e) => e.env === env)?.recipe !==
       undefined,
@@ -4249,6 +4290,17 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     outcomes,
     handoff,
     deploy: deployWorld,
+    ownerDeploy: async (input) => {
+      const rec = "record" in input ? store.deploys.get(input.record) : undefined;
+      const step =
+        rec?.task !== undefined &&
+        (rec.state === "planned" || rec.state === "failed" || rec.state === "rolled-back");
+      if (step && rec?.task !== undefined && taskDeploy !== undefined) {
+        const went = await taskDeploy.start(rec.task, "owner");
+        if (went !== undefined) return went;
+      }
+      return deployWorld.service.deploy(input, "owner");
+    },
     taskDetails: new TaskDetails({
       store,
       deploys: deployWorld.planner,
