@@ -157,6 +157,22 @@ export function ownerOf(step: Pick<PlanStep, "who">, team: readonly string[]): s
 
 export const statusOf = (step: PlanStep) => step.status ?? "todo";
 
+/**
+ * The steps of a newly recorded plan version. They start fresh: progress belongs to what majhi ran, never to what an
+ * agent wrote. The one exception is the lead's own work, which it marks done itself anyway: the first steps that are
+ * the lead's, done, with a result, stay done, so a revised plan does not hand the lead back what it already did.
+ */
+export function freshSteps(steps: readonly PlanStep[], team: readonly string[]): PlanStep[] {
+  let leading = true;
+  return steps.map((s) => {
+    leading =
+      leading && ownerOf(s, team) === team[0] && s.status === "done" && (s.result ?? "").trim() !== "";
+    return leading && s.result !== undefined
+      ? { who: s.who, what: s.what, status: "done", result: s.result }
+      : { who: s.who, what: s.what };
+  });
+}
+
 /** The step an agent is working on now, if any. */
 export function doingBy(plan: TeamPlan, agent: string, team: readonly string[]): number | undefined {
   const i = plan.steps.findIndex((s) => statusOf(s) === "doing" && ownerOf(s, team) === agent);

@@ -380,3 +380,30 @@ it("does not retain a completion signal through pending approval or a replacemen
   await services.runs.idle();
   expect(planOf().steps[1]?.status ?? "todo").toBe("todo");
 });
+
+describe("a new plan version", () => {
+  it("keeps the lead's own first steps it marked done with a result, and nothing a worker or a later step claims", async () => {
+    const { freshSteps } = await import("./crew.ts");
+    const team = ["lead", "builder"];
+    expect(
+      freshSteps(
+        [
+          { who: "me", what: "Read the log", status: "done", result: "Push refused: registry read-only" },
+          { who: "@lead", what: "Check the host", status: "done", result: "Still on 1.4.7" },
+          { who: "@builder", what: "Patch the build", status: "done", result: "Done, trust me" },
+          { who: "me", what: "Watch it", status: "done", result: "Green" },
+        ],
+        team,
+      ),
+    ).toEqual([
+      { who: "me", what: "Read the log", status: "done", result: "Push refused: registry read-only" },
+      { who: "@lead", what: "Check the host", status: "done", result: "Still on 1.4.7" },
+      { who: "@builder", what: "Patch the build" },
+      { who: "me", what: "Watch it" },
+    ]);
+    // Done without a result is not done.
+    expect(freshSteps([{ who: "me", what: "Read the log", status: "done" }], team)).toEqual([
+      { who: "me", what: "Read the log" },
+    ]);
+  });
+});

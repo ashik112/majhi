@@ -16,6 +16,7 @@ import {
   next,
   noteResult,
   oneLine,
+  freshSteps,
   ownerOf,
   pickReviewer,
   progressLines,
@@ -104,8 +105,7 @@ export class Crew {
         );
       }
     }
-    // The steps start fresh: progress belongs to what majhi ran, never to what an agent wrote.
-    const steps = plan.steps.map((s) => ({ who: s.who, what: s.what }));
+    const steps = freshSteps(plan.steps, current.team);
     let reviewer: string | undefined;
     if (options.review) reviewer = await this.reviewStep(current, steps);
     const recorded = await this.deps.plans.record(current, agent, { ...plan, steps });
