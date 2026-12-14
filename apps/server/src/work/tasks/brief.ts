@@ -115,6 +115,13 @@ export function renderTaskMd(
     }
   }
   if (commits !== undefined && task.repos.length > 0) lines.push("", commitLine(commits));
+  // A PowerShell here-string after `git commit -F -` is an argument, not input: git saw an empty message and aborted.
+  if (process.platform === "win32" && task.repos.length > 0) {
+    lines.push(
+      "",
+      "This computer runs Windows. Give a commit message of several lines with several `-m` options, or write it to a file in the task folder and use `git commit -F <file>`. In PowerShell, `git commit -F - @'...'@` sends git an empty message.",
+    );
+  }
   if (readable.length > 0) {
     lines.push(
       "",

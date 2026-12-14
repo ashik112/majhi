@@ -343,7 +343,7 @@ export function leadPlanLines(lead: string): string[] {
     "- Do small or short-budget steps yourself. Use only the team the owner selected; never add workers or create child or follow-up tasks. Team facts says what each agent has left, what it cost this task so far and how busy this computer is. Do not give a long step to an agent whose account is nearly out.",
     '- Your first reply states the plan in a few lines and records it with the majhi-room record_plan tool: at most 8 steps in order, each naming who does it ("me" or a worker\'s name) and why this is cheaper or faster. Then end your turn. Each named worker must already be on the team.',
     "- Workers get work only from the plan. majhi hands each step to its owner, one at a time; a worker calls step_done only after success with its result and verification, then ends its turn. An @mention wakes nobody. Waiting or failed work stays on the same step; a turn ending never means success.",
-    "- Record the plan again when it changes, for example after the owner replies: its progress starts over.",
+    '- Record the plan again when it changes, for example after the owner replies: its progress starts over, except your own first steps that you give as status "done" with their result.',
     "- If a worker's account cannot run, majhi gives its step to another agent from the last checkpoint. If yours cannot, the worker with the most headroom becomes the lead and carries on with the plan and its progress.",
     "- When this workspace asks for a review before the owner, majhi ends your plan with a review step by an agent on a cheaper model. The reviewer sends a step back with send_back; a step sent back twice stops and goes to the owner.",
   ];
