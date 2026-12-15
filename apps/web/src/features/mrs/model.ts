@@ -55,8 +55,9 @@ export type MrStep = "none" | "open" | "retry-open" | "merge" | "watch" | "done"
  * click (`merge`) or the captain once checks pass (`watch`).
  */
 export function nextMrStep(task: Pick<Task, "status" | "repos">, mergeBy: ShipView["merge"]): MrStep {
-  if (task.status === "done") return "done";
   const withMr = task.repos.filter((r) => r.mr !== undefined);
+  // A task marked done with a merge request still open can still be merged from here: the request decides.
+  if (task.status === "done") return withMr.some((r) => r.mr?.state === "open") ? "merge" : "done";
   if (withMr.length === 0) return task.status === "review" && task.repos.length > 0 ? "open" : "none";
   if (withMr.length < task.repos.length) return "retry-open";
   if (withMr.every((r) => r.mr?.state === "merged")) return "done";

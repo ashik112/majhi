@@ -2016,9 +2016,12 @@ function pushFailure(err: unknown, remote: string, branch: string): string {
   return err instanceof PushProblem ? message : `the push failed: ${message}`;
 }
 
-/** A task not done with at least one merge request still open on its host. */
+/**
+ * A task with at least one merge request still open on its host. Also a task marked done: the merge request
+ * decides, so the owner can still merge it from majhi. The poll merges only tasks in mr or review.
+ */
 function hasOpenMr(task: Task): boolean {
-  return task.status !== "done" && task.repos.some((r) => r.mr?.state === "open");
+  return task.repos.some((r) => r.mr?.state === "open");
 }
 
 /** How long each step of a ship took, for one line in the room when the whole of it was slow. */
