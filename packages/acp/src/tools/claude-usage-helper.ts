@@ -15,6 +15,7 @@
 export const CLAUDE_USAGE_SCRIPT = `
 import { createRequire } from "node:module";
 import { accessSync, constants, realpathSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -47,7 +48,9 @@ async function main() {
   const query = sdk.query({
     prompt: noMessages,
     options: {
-      cwd: process.env.TMPDIR ?? "/tmp",
+      // TMPDIR on Linux and macOS, TEMP on Windows: a run there has no TMPDIR, and "/tmp" is a folder that does
+      // not exist, so the CLI would not start (the SDK reports that as a binary that failed to launch).
+      cwd: tmpdir(),
       abortController: abort,
       settingSources: [],
       // The installed Claude Code, as the adapter starts it.
