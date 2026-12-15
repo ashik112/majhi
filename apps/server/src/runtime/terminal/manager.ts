@@ -49,6 +49,7 @@ export class Terminal {
   readonly id = randomUUID();
   private buffer = "";
   private exitMessage: TerminalServerMessage | undefined;
+  private processEnded = false;
   private readonly listeners = new Set<Listener>();
 
   constructor(
@@ -57,8 +58,12 @@ export class Terminal {
     private readonly stop?: () => void,
   ) {}
 
+  /**
+   * Whether the pty's process ended. Set the moment it does, before the exit's health check: a kill after that
+   * would make node-pty on Windows look up a console that is gone (its helper crashes with "AttachConsole failed").
+   */
   get exited(): boolean {
-    return this.exitMessage !== undefined;
+    return this.processEnded;
   }
 
   /** The shell's process id: what the owner runs in it is theirs, never a task's leftover. */
@@ -96,6 +101,11 @@ export class Terminal {
       this.buffer = this.buffer.slice(-BUFFER_LIMIT_BYTES);
     }
     this.emit({ type: "output", data });
+  }
+
+  /** @internal Called by the manager when the pty's process ends. */
+  ended(): void {
+    this.processEnded = true;
   }
 
   /** @internal Called by the manager. */
@@ -170,6 +180,7 @@ export class TerminalManager {
       setTimeout(() => terminal.kill(), DONE_GRACE_MS).unref();
     });
     pty.onExit(({ exitCode }) => {
+      terminal.ended();
       clearTimeout(limit);
       void this.finish(terminal, done ? 0 : exitCode, spec.onExit);
     });
