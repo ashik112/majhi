@@ -44,6 +44,7 @@ type Handlers struct {
 	GitLogins          func(protocol.GitLoginsParams) (protocol.GitLoginsResult, error)
 	GitToken           func(protocol.GitTokenParams) (string, error)
 	GitPush            func(protocol.GitPushParams) error
+	GitFetch           func(protocol.GitFetchParams) error
 	GitCredential      func(protocol.GitCredentialParams) (string, error)
 	GitGCMToken        func(protocol.GitGCMTokenParams) (string, error)
 	GitGCMLogout       func(protocol.GitGCMLogoutParams) (bool, error)
@@ -245,6 +246,16 @@ func Run(job protocol.Job, h *Handlers, reply Send, progress SendProgress) {
 			failErr(err)
 		} else {
 			ok(map[string]bool{"pushed": true})
+		}
+	case protocol.MethodGitFetch:
+		if h.GitFetch == nil {
+			notBuilt()
+			return
+		}
+		if err := h.GitFetch(job.Params.(protocol.GitFetchParams)); err != nil {
+			failErr(err)
+		} else {
+			ok(map[string]bool{"fetched": true})
 		}
 	case protocol.MethodOpenURL:
 		opened := h.OpenURL != nil && h.OpenURL(job.Params.(protocol.OpenURLParams).URL)

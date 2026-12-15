@@ -29,6 +29,7 @@ const (
 	MethodGitLogins          = "git.logins"
 	MethodGitToken           = "git.token"
 	MethodGitPush            = "git.push"
+	MethodGitFetch           = "git.fetch"
 	MethodOpenURL            = "openUrl"
 	MethodClipboardCopy      = "clipboard.copy"
 	MethodGitCliLogin        = "git.cliLogin"
@@ -94,6 +95,14 @@ type (
 		Branch      string   `json:"branch"`
 		Auth        *GitAuth `json:"auth,omitempty"`
 		SetUpstream bool     `json:"setUpstream,omitempty"`
+	}
+	// GitFetchParams: fetch Branch from URL into refs/remotes/<Remote>/<Branch> of the repo at Path.
+	GitFetchParams struct {
+		Path   string   `json:"path"`
+		URL    string   `json:"url"`
+		Branch string   `json:"branch"`
+		Remote string   `json:"remote"`
+		Auth   *GitAuth `json:"auth,omitempty"`
 	}
 	OpenURLParams struct {
 		URL string `json:"url"`
@@ -299,6 +308,25 @@ func parseParams(method string, raw json.RawMessage) (any, error) {
 				return err
 			}
 			if err := between("branch", p.Branch, 1, 255); err != nil {
+				return err
+			}
+			if p.Auth != nil {
+				return checkAuth(p.Auth)
+			}
+			return nil
+		})
+	case MethodGitFetch:
+		return decode(raw, func(p *GitFetchParams) error {
+			if err := between("path", p.Path, 1, 4096); err != nil {
+				return err
+			}
+			if err := between("url", p.URL, 1, 2048); err != nil {
+				return err
+			}
+			if err := between("branch", p.Branch, 1, 255); err != nil {
+				return err
+			}
+			if err := between("remote", p.Remote, 1, 255); err != nil {
 				return err
 			}
 			if p.Auth != nil {

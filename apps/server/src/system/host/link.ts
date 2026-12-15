@@ -43,6 +43,7 @@ const parseResult: { [M in HostMethod]: (value: unknown) => z.ZodSafeParseResult
   "git.logins": (value) => HostResultSchemas["git.logins"].safeParse(value),
   "git.token": (value) => HostResultSchemas["git.token"].safeParse(value),
   "git.push": (value) => HostResultSchemas["git.push"].safeParse(value),
+  "git.fetch": (value) => HostResultSchemas["git.fetch"].safeParse(value),
   "git.credential": (value) => HostResultSchemas["git.credential"].safeParse(value),
   "git.gcmToken": (value) => HostResultSchemas["git.gcmToken"].safeParse(value),
   "git.gcmLogout": (value) => HostResultSchemas["git.gcmLogout"].safeParse(value),

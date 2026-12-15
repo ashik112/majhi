@@ -60,7 +60,7 @@ exit 0
 const gitScript = (realGit: string, pushLog: string) => `#!/bin/sh
 if [ "$1" = credential ]; then cat > /dev/null; printf 'password=hunter2-test\\n'; exit 0; fi
 for a in "$@"; do
-  if [ "$a" = push ]; then echo "$*" >> ${pushLog}; exit 0; fi
+  if [ "$a" = push ] || [ "$a" = fetch ]; then echo "$*" >> ${pushLog}; exit 0; fi
 done
 exec ${realGit} "$@"
 `;
@@ -423,6 +423,31 @@ describe.skipIf(process.platform === "win32")(
         [{ url: "https://github.com/acme/api.git", branch: ":main" }, "not a plain branch name"],
       ] as const) {
         await expect(call("git.push", { path: project, ...params })).rejects.toThrow(message);
+      }
+
+      // A fetch takes the same guards and login as a push, and moves only the remote's tracking ref.
+      expect(
+        (
+          await call("git.fetch", {
+            path: project,
+            url: "https://github.com/acme/api.git",
+            branch: "main",
+            remote: "origin",
+            auth,
+          })
+        ).result,
+      ).toEqual({ fetched: true });
+      const fetched = await readFile(pushLog, "utf8");
+      expect(fetched).toContain(
+        "fetch --upload-pack=git-upload-pack --quiet --no-tags --no-recurse-submodules https://github.com/acme/api.git +refs/heads/main:refs/remotes/origin/main",
+      );
+      expect(fetched).not.toContain("ghp_pushtoken");
+      for (const [params, message] of [
+        [{ url: "git@github.com:acme/api.git", branch: "main", remote: "origin" }, "Only https remotes"],
+        [{ url: "https://github.com/acme/api.git", branch: "+main", remote: "origin" }, "not a plain branch name"],
+        [{ url: "https://github.com/acme/api.git", branch: "main", remote: "../heads" }, "not a remote name"],
+      ] as const) {
+        await expect(call("git.fetch", { path: project, ...params })).rejects.toThrow(message);
       }
 
       const target = join(work, "cloned");

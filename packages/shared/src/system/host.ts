@@ -500,6 +500,22 @@ export const HostJobSchema = z.discriminatedUnion("method", [
     }),
   }),
   /**
+   * `git fetch <url> +refs/heads/<branch>:refs/remotes/<remote>/<branch>` from the owner's computer, under
+   * the same guards and login as `git.push`: the server cannot read an https remote that only the
+   * computer's saved login opens. Only the tracking ref moves; no local branch, tags or submodules.
+   */
+  z.object({
+    id: z.string(),
+    method: z.literal("git.fetch"),
+    params: z.object({
+      path: z.string().min(1).max(4096),
+      url: z.string().min(1).max(2048),
+      branch: z.string().min(1).max(255),
+      remote: z.string().min(1).max(255),
+      auth: GitAuthSchema.optional(),
+    }),
+  }),
+  /**
    * Open a web page in the owner's default browser: macOS `open`, Linux `xdg-open`, WSL `wslview`
    * (else `explorer.exe`). Only http(s) URLs. `opened` is false when nothing could open it; the UI
    * then shows the link to click.
@@ -691,6 +707,7 @@ export const HostResultSchemas = {
   "git.logins": GitLoginsResultSchema,
   "git.token": z.object({ token: z.string().min(1) }),
   "git.push": z.object({ pushed: z.literal(true) }),
+  "git.fetch": z.object({ fetched: z.literal(true) }),
   openUrl: z.object({ opened: z.boolean() }),
   "clipboard.copy": z.object({ copied: z.boolean() }),
   /** `head`: the commit checked out. `branch`: the branch checked out, the remote's default unless one was named. */

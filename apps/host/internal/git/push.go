@@ -69,16 +69,37 @@ func isPlainHTTPS(raw string) bool {
 	return len(u.EscapedPath()) > 1
 }
 
+func isRefSafeBranch(branch string) bool {
+	return protocol.IsPlainBranch(branch) && !strings.Contains(branch, "..") && !strings.Contains(branch, "//") &&
+		!strings.HasSuffix(branch, "/") && !strings.HasSuffix(branch, ".lock") && !strings.ContainsAny(branch, ":+~^?*[\\")
+}
+
 // PushArgs are the `git push` arguments, or a refusal. Only an https URL and a plain branch are accepted.
 func PushArgs(remote, branch string) ([]string, error) {
 	if !isPlainHTTPS(remote) {
 		return nil, errors.New("Only https remotes can be pushed from this computer.")
 	}
-	if !protocol.IsPlainBranch(branch) || strings.Contains(branch, "..") || strings.Contains(branch, "//") ||
-		strings.HasSuffix(branch, "/") || strings.HasSuffix(branch, ".lock") || strings.ContainsAny(branch, ":+~^?*[\\") {
+	if !isRefSafeBranch(branch) {
 		return nil, errors.New("That is not a plain branch name. majhi never forces or deletes through a push.")
 	}
 	return []string{"push", "--quiet", remote, "refs/heads/" + branch + ":refs/heads/" + branch}, nil
+}
+
+// FetchArgs are the `git fetch` arguments, or a refusal: the remote's branch into the tracking ref
+// `refs/remotes/<tracking>/<branch>` only, forced, as a tracking ref must be what the remote has. No local
+// branch, no tags, no submodules.
+func FetchArgs(remote, branch, tracking string) ([]string, error) {
+	if !isPlainHTTPS(remote) {
+		return nil, errors.New("Only https remotes can be fetched from this computer.")
+	}
+	if !isRefSafeBranch(branch) {
+		return nil, errors.New("That is not a plain branch name.")
+	}
+	if !isRemoteName(tracking) {
+		return nil, errors.New("That is not a remote name.")
+	}
+	return []string{"fetch", "--quiet", "--no-tags", "--no-recurse-submodules", remote,
+		"+refs/heads/" + branch + ":refs/remotes/" + tracking + "/" + branch}, nil
 }
 
 func baseEnv(deps PushDeps) map[string]string {
@@ -107,24 +128,77 @@ func Push(deps PushDeps, params protocol.GitPushParams) error {
 	if err != nil {
 		return err
 	}
-	if !filepath.IsAbs(params.Path) || strings.Contains(params.Path, "\x00") {
+	err = transfer(deps, transferJob{
+		verb: "push", path: params.Path, url: params.URL, remote: remote, auth: params.Auth, args: args,
+		// Whatever the repo says, a push never reaches into submodules.
+		config: []string{"-c", "push.recurseSubmodules=no"},
+		options: func(guard PushGuardResult) []string { return guard.Options },
+	})
+	if err != nil {
+		return err
+	}
+	if params.SetUpstream {
+		setUpstream(deps, params.Path, remote, params.Branch)
+	}
+	return nil
+}
+
+// Fetch is `git fetch <url> +refs/heads/<branch>:refs/remotes/<remote>/<branch>` in path, under the same
+// guards as a push: the server cannot reach the owner's saved login, so the helper reads the remote for it.
+// A remote without the branch fails with git's own "couldn't find remote ref".
+func Fetch(deps PushDeps, params protocol.GitFetchParams) error {
+	token := params.Auth != nil && params.Auth.Kind == protocol.AuthToken
+	remote := params.URL
+	if token {
+		remote = WithoutUser(params.URL)
+	}
+	args, err := FetchArgs(remote, params.Branch, params.Remote)
+	if err != nil {
+		return err
+	}
+	return transfer(deps, transferJob{
+		verb: "fetch", path: params.Path, url: params.URL, remote: remote, auth: params.Auth, args: args,
+		// No automatic gc or maintenance after the fetch: it could prune what the task's worktrees still need.
+		config:  []string{"-c", "fetch.recurseSubmodules=no", "-c", "gc.auto=0", "-c", "maintenance.auto=false"},
+		options: func(PushGuardResult) []string { return []string{UploadPack} },
+	})
+}
+
+type transferJob struct {
+	verb   string
+	path   string
+	url    string
+	remote string
+	auth   *protocol.GitAuth
+	// args start with the verb; the remote's address is one of them.
+	args    []string
+	config  []string
+	options func(PushGuardResult) []string
+}
+
+// transfer runs a push or a fetch with the owner's login or a workspace's token, under every guard of guard.go.
+func transfer(deps PushDeps, job transferJob) error {
+	token := job.auth != nil && job.auth.Kind == protocol.AuthToken
+	args := append([]string{}, job.args...)
+	remote := job.remote
+	if !filepath.IsAbs(job.path) || strings.Contains(job.path, "\x00") {
 		return errors.New("The path must be absolute.")
 	}
-	if deps.Kind(params.Path) != "directory" {
-		return fmt.Errorf("There is no folder at %s on this computer.", params.Path)
+	if deps.Kind(job.path) != "directory" {
+		return fmt.Errorf("There is no folder at %s on this computer.", job.path)
 	}
-	if params.Auth != nil && params.Auth.Kind != protocol.AuthToken {
-		return errors.New("The host helper pushes over https only. SSH pushes go from majhi itself.")
+	if job.auth != nil && job.auth.Kind != protocol.AuthToken {
+		return fmt.Errorf("The host helper %ses over https only. SSH goes from majhi itself.", job.verb)
 	}
 	if token && deps.AuthEnv == nil {
-		return errors.New("This host helper cannot push with a workspace's token.")
+		return fmt.Errorf("This host helper cannot %s with a workspace's token.", job.verb)
 	}
-	if key, err := RepoNetworkSetting(deps.Run, params.Path, baseEnv(deps)); err != nil {
+	if key, err := RepoNetworkSetting(deps.Run, job.path, baseEnv(deps)); err != nil {
 		return err
 	} else if key != "" {
 		return NetworkSettingError(key)
 	}
-	guard, err := PushGuard(deps.Run, params.Path, baseEnv(deps), remote, !token)
+	guard, err := PushGuard(deps.Run, job.path, baseEnv(deps), remote, !token)
 	if err != nil {
 		return err
 	}
@@ -143,47 +217,43 @@ func Push(deps PushDeps, params protocol.GitPushParams) error {
 	// The token's folder goes whatever happens below, a panic included.
 	defer func() { cleanup() }()
 	if token {
-		auth, err := deps.AuthEnv(*params.Auth)
+		auth, err := deps.AuthEnv(*job.auth)
 		if err != nil {
 			return err
 		}
 		env, config, cleanup = auth.Env, auth.Config, auth.Cleanup
 	}
-	// Whatever the repo says, a push never reaches into submodules.
-	config = append(append([]string{}, config...), "-c", "push.recurseSubmodules=no")
-	pushEnv := make(map[string]string, len(env)+len(guard.Env))
+	config = append(append([]string{}, config...), job.config...)
+	jobEnv := make(map[string]string, len(env)+len(guard.Env))
 	for k, v := range env {
-		pushEnv[k] = v
+		jobEnv[k] = v
 	}
 	for k, v := range guard.Env {
-		pushEnv[k] = v
+		jobEnv[k] = v
 	}
-	full := []string{"-C", params.Path}
+	full := []string{"-C", job.path}
 	full = append(full, config...)
-	full = append(full, "push")
-	full = append(full, guard.Options...)
+	full = append(full, job.verb)
+	full = append(full, job.options(guard)...)
 	full = append(full, args[1:]...)
-	result := deps.Run("git", full, run.Options{Env: pushEnv, Timeout: pushTimeout})
+	result := deps.Run("git", full, run.Options{Env: jobEnv, Timeout: pushTimeout})
 	cleanup()
 	if result.Code == 0 {
-		if params.SetUpstream {
-			setUpstream(deps, params.Path, remote, params.Branch)
-		}
 		return nil
 	}
 	text := StripCredentials(result.Stderr + "\n" + result.Stdout)
 	if result.Code == run.NoCode {
-		return errors.New("git push did not finish in time on this computer.")
+		return fmt.Errorf("git %s did not finish in time on this computer.", job.verb)
 	}
 	if token && IsHTTPSAuthFailure(text) {
-		return fmt.Errorf("%s refused the workspace's token. Sign the workspace in again.", hostWithPort(params.URL))
+		return fmt.Errorf("%s refused the workspace's token. Sign the workspace in again.", hostWithPort(job.url))
 	}
 	if IsHTTPSAuthFailure(text) {
 		who := "an account"
-		if user := userOf(params.URL); user != "" {
+		if user := userOf(job.url); user != "" {
 			who = user
 		}
-		return fmt.Errorf("This computer has no saved login for %s on %s. Paste a token for the org, or use an SSH key.", who, hostWithPort(params.URL))
+		return fmt.Errorf("This computer has no saved login for %s on %s. Paste a token for the org, or use an SSH key.", who, hostWithPort(job.url))
 	}
 	lines := strings.Split(strings.TrimSpace(text), "\n")
 	if len(lines) > 3 {
@@ -196,7 +266,7 @@ func Push(deps PushDeps, params protocol.GitPushParams) error {
 	if reason == "" {
 		reason = "no output"
 	}
-	return errors.New("git push failed: " + reason)
+	return fmt.Errorf("git %s failed: %s", job.verb, reason)
 }
 
 // setUpstream: after a push to a URL, the remote whose URL it is gets the branch as its upstream,

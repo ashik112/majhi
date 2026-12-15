@@ -363,6 +363,7 @@ func New(o Options) (*App, error) {
 		},
 		GitToken:      func(p protocol.GitTokenParams) (string, error) { return git.ReadToken(logins, p.Via, p.Host) },
 		GitPush:       func(p protocol.GitPushParams) error { return git.Push(pushDeps, p) },
+		GitFetch:      func(p protocol.GitFetchParams) error { return git.Fetch(pushDeps, p) },
 		OpenURL:       plat.OpenURL,
 		ClipboardCopy: plat.ClipboardCopy,
 		GitClone: func(p protocol.GitCloneParams, progress func(protocol.CloneProgress)) (protocol.CloneResult, error) {
