@@ -13,6 +13,8 @@ export interface MrHostOptions {
   /** Program names, for tests that put fake CLIs somewhere else than PATH. */
   bins?: { gh?: string; glab?: string };
   bitbucket?: BitbucketOptions;
+  /** Which host a remote is on, for tests whose remotes are local paths. */
+  hostOf?: (url: string) => MrHost | undefined;
 }
 
 /** The client for each MR host. */

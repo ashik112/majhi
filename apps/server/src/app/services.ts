@@ -1869,6 +1869,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       if (merged !== undefined) captainRef.current?.deployChanged(merged.org ?? PRIVATE);
     },
     hosts: createMrHosts(options.mrHosts),
+    ...(options.mrHosts?.hostOf === undefined ? {} : { hostOf: options.mrHosts.hostOf }),
     ...(options.reloadKeys === undefined ? {} : { reloadKeys: options.reloadKeys }),
   });
   mrsRef.current = mrs;
