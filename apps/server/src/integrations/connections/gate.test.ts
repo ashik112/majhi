@@ -259,6 +259,40 @@ describe("PowerShell lines", () => {
   });
 });
 
+/** A workspace's Bitbucket sign-in has no CLI: a GET with its token is a lookup, a call that sends something asks. */
+describe("Bitbucket's API with the workspace's token", () => {
+  const bitbucket: GateConnection = { id: "acme-bitbucket", type: "git", clis: [], allow: [] };
+  it.each<[line: string, kind: "read" | "write" | "other"]>([
+    [
+      'if (-not $env:BITBUCKET_API_TOKEN) { "no token"; exit }; $pair = "$($env:BITBUCKET_EMAIL):$($env:BITBUCKET_API_TOKEN)"; $h=@{Authorization="Basic "+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($pair))}; $b="https://api.bitbucket.org/2.0/repositories/acme/shop/pullrequests/47"; $pr=Invoke-RestMethod -Headers $h $b; "state=$($pr.state)"; $ds=Invoke-RestMethod -Headers $h "$b/diffstat?pagelen=100"; $ds.values | Group-Object status | % { "$($_.Name): $($_.Count)" }',
+      "other",
+    ],
+    [
+      'Invoke-RestMethod -Headers @{ Authorization = "Bearer $env:BITBUCKET_API_TOKEN" } https://api.bitbucket.org/2.0/repositories/acme/shop/pullrequests/47',
+      "other",
+    ],
+    ['curl -s -H "Authorization: Bearer $BITBUCKET_API_TOKEN" https://api.bitbucket.org/2.0/repositories/acme/shop', "other"],
+    [
+      'Invoke-RestMethod -Method Post -Headers @{ Authorization = "Bearer $env:BITBUCKET_API_TOKEN" } https://api.bitbucket.org/2.0/repositories/acme/shop/pullrequests/47/merge',
+      "write",
+    ],
+    ['curl -X POST -H "Authorization: Bearer $BITBUCKET_API_TOKEN" https://api.bitbucket.org/2.0/x', "write"],
+  ])("%s is a %s", (line, expected) => {
+    expect(kind(line, [bitbucket])).toBe(expected);
+  });
+
+  // A value of variables runs nothing, but a command inside it is still read on its own.
+  const gitlab: GateConnection = { id: "acme-gitlab", type: "git", clis: ["glab"], allow: [] };
+  it.each<[line: string, kind: "read" | "write" | "other"]>([
+    ['$pair = "$($env:A):$($env:GITLAB_TOKEN)"; $x = 1', "other"],
+    ["$r = $(glab mr merge 47)", "write"],
+    ['$r="$(glab mr merge 47)"', "write"],
+    ["$r = glab mr merge 47", "write"],
+  ])("assigned: %s is a %s", (line, expected) => {
+    expect(kind(line, [gitlab])).toBe(expected);
+  });
+});
+
 /**
  * A script written through a PowerShell literal here-string is text, and `Start-Process` with a named program runs
  * that program: neither asks unless it could reach a connection. Both asked the owner on Windows as a destructive

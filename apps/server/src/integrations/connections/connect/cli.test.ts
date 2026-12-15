@@ -74,6 +74,28 @@ describe("what a run of one workspace gets of a tool's sign-in", () => {
     expect(String(config?.data)).not.toContain("token-of-acme");
   });
 
+  it("tells a Bitbucket run how its token signs in: Bearer when signed in, Basic with an email", async () => {
+    const held = runConnections({
+      agent: { id: "acme-dev", scope: "acme" },
+      task: { org: "acme", connections: [] },
+      orgs: {
+        acme: {
+          connections: { "bitbucket-acme": { type: "git", name: "Bitbucket", fields: { provider: "bitbucket" } } },
+        },
+      },
+    });
+    const line = async (token: string, oauth: boolean) =>
+      (
+        await planConnections(held, "/run", { ...deps(), gitToken: async () => ({ token, oauth }) })
+      ).uses.find((u) => u.id === "bitbucket-acme")?.use ?? "";
+    const signedIn = await line("oauth-of-acme", true);
+    expect(signedIn).toContain("Authorization: Bearer $BITBUCKET_API_TOKEN");
+    expect(signedIn).toContain("Basic auth fails");
+    const apiToken = await line("owner@acme.example:token-of-acme", false);
+    expect(apiToken).toContain("Basic auth with BITBUCKET_EMAIL");
+    expect(apiToken).not.toContain("Bearer");
+  });
+
   it("gives two sign-ins to one service each their own variable, both guarded", async () => {
     const signedIn = (name: string): ConnectionConfig => ({
       type: "mcp",

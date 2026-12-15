@@ -409,7 +409,11 @@ export async function planConnections(
         }
         plan.secrets.push({ name: `${h.id}.token`, value: answer.token });
         gate(h, { clis: cli === undefined ? [] : [cli] });
-        use(h, useLine(h));
+        // Bitbucket has no CLI: the line says how this token signs in, or the run guesses and gets 401.
+        use(
+          h,
+          provider === "bitbucket" ? bitbucketLine(host, answer.token.includes(":")) : useLine(h),
+        );
         break;
       }
       case "cli": {
@@ -553,6 +557,24 @@ export function productsOf(c: ConnectionConfig): ServiceProduct[] {
  * How an agent uses one connection, in one line, from its definition alone: never a value. `current`
  * marks the kubectl context a run's kubeconfig starts in.
  */
+/**
+ * How a run signs in to Bitbucket's API with the workspace's token. A Cloud API token comes with its email and
+ * goes as Basic; a signed-in (OAuth) token or a Server access token has no email and goes as Bearer, the way
+ * majhi itself sends it. `undefined` when the token is not known yet: both ways are named.
+ */
+export function bitbucketLine(host: string, withEmail: boolean | undefined): string {
+  const api = host === "bitbucket.org" ? "https://api.bitbucket.org/2.0" : `https://${host}/rest/api/1.0`;
+  const bearer = 'the header "Authorization: Bearer $BITBUCKET_API_TOKEN"';
+  const basic = "Basic auth with BITBUCKET_EMAIL as the user and BITBUCKET_API_TOKEN as the password";
+  const how =
+    withEmail === true
+      ? basic
+      : withEmail === false
+        ? `${bearer} (there is no email: Basic auth fails with 401)`
+        : `${bearer}, or ${basic} when BITBUCKET_EMAIL is set`;
+  return `Variable BITBUCKET_API_TOKEN holds this workspace's sign-in to ${host}. Call ${api} with ${how}. majhi already reads each merge request's state, checks and reviews: tasks.get has them. Anything that changes something asks the owner first.`;
+}
+
 export function useLine(h: HeldConnection, current = false, tokenName?: string): string {
   const c = h.connection;
   switch (c.type) {
@@ -591,9 +613,9 @@ export function useLine(h: HeldConnection, current = false, tokenName?: string):
       return `Variable ${textValue(c, "token_var") ?? "ACCESS_TOKEN"} holds a short-lived token for ${c.name}. Anything that changes something asks the owner first.`;
     case "git": {
       const { host, cli, provider } = gitTarget(c);
-      return cli === undefined
-        ? `Variables BITBUCKET_API_TOKEN${provider === "bitbucket" && host === "bitbucket.org" ? " and BITBUCKET_EMAIL" : ""} hold this workspace's sign-in to ${host}. Anything that changes something asks the owner first.`
-        : `${cli} is signed in to ${host} as this workspace. Commands that change something ask the owner first.`;
+      return cli === undefined && provider === "bitbucket"
+        ? bitbucketLine(host, undefined)
+        : `${cli ?? "The CLI"} is signed in to ${host} as this workspace. Commands that change something ask the owner first.`;
     }
     case "cli": {
       const tool = cliTool(textValue(c, "tool") ?? "");

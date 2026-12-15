@@ -698,7 +698,8 @@ function readCommand(
   // `$o.Name += ...`).
   if (new RegExp(`^${PS_TARGET}$`).test(program) && PS_ASSIGN.test(args[0] ?? "")) {
     // `$d = (glab api ...)`: the value in brackets is read as its own command, so the assignment itself runs nothing.
-    if (args.length === 1) result.other();
+    // Nor does one value made of variables (`$pair = "$($env:A):$($env:B)"`): its `$(...)` parts were read on their own.
+    if (args.length === 1 || assignedValue(args.slice(1))) result.other();
     else readCommand({ words: args.slice(1), redirects: cmd.redirects }, held, result, depth + 1);
     return;
   }
@@ -718,7 +719,7 @@ function readCommand(
   const set = new RegExp(`^${PS_TARGET}[+\\-*/]?=(.*)$`, "s").exec(program);
   if (set !== undefined && set !== null) {
     const words = [set[1] ?? "", ...args].filter((w) => w !== "");
-    if (words.length > 0) readCommand({ words, redirects: cmd.redirects }, held, result, depth + 1);
+    if (words.length > 0 && !assignedValue(words)) readCommand({ words, redirects: cmd.redirects }, held, result, depth + 1);
     else result.other();
     return;
   }
@@ -1027,6 +1028,14 @@ function usesCredential(line: string): boolean {
     if (/(?:TOKEN|KEY|SECRET|PASSWORD|PASS|CREDENTIALS?|OAUTH2?)$/i.test(m[1] ?? "")) return true;
   }
   return false;
+}
+
+/**
+ * PowerShell stores one value built of variables and substitutions (`"$($env:A):$($env:B)"`, `$(Get-Date)`) and
+ * runs nothing from it: only a bare name (`$r = glab`) or more words (`$r = & $t mr merge`) run a program.
+ */
+function assignedValue(words: readonly string[]): boolean {
+  return words.length === 1 && /[$`]/.test(words[0] ?? "");
 }
 
 function isAssignment(word: string): boolean {
