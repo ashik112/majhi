@@ -131,7 +131,7 @@ export class CardActions {
         return { item: current(), results: out.results };
       }
       case "push": {
-        const out = await mrs.push(task.id, input.deleteAfter === true);
+        const out = await mrs.push(task.id, input.deleteAfter === true, input.by);
         return { item: current(), results: out.results };
       }
       case "mr": {

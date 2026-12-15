@@ -225,6 +225,7 @@ export function captainWorld(deps: WorldDeps): CaptainPorts {
           title: task.title,
           heads: await headsOf(task.repos),
           bases: await basesOf(task.repos),
+          card: store.room.pendingOfType(task.id, "review").at(-1)?.id,
         });
       }
       return out;

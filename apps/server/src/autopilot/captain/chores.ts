@@ -129,7 +129,8 @@ export function createChores(
     }
     const reason = mrReason(ws.name, plan, ready.host);
     await run.act({
-      key: `ship:mr:${t.id}:${shipState(t)}`,
+      // Per review card too: a task sent back from its open merge request with the same heads still goes back to it.
+      key: `ship:mr:${t.id}:${shipState(t)}${t.card === undefined ? "" : `:${t.card}`}`,
       text: `Opened a merge request for ${t.id} on ${ready.host}: ${t.title}`,
       reason,
       evidence,

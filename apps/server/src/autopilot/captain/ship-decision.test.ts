@@ -27,16 +27,22 @@ interface Setup {
   check?: () => ShipCheck;
   typing?: boolean;
   branches?: string[];
+  /** The pending review card of the task, read on every chore. */
+  card?: () => string;
+  /** The host takes merge requests. */
+  remote?: boolean;
 }
 
 function setup(s: Setup = {}) {
   const rows = s.rows ?? RUNS;
   const repo = new CaptainRepo(new Store(":memory:").raw);
-  const calls = { merged: 0, asked: 0, pushed: [] as boolean[] };
+  const calls = { merged: 0, asked: 0, pushed: [] as boolean[], mrs: 0 };
   const ports = {
     typing: () => s.typing === true,
     answerTasks: async () => [],
-    reviewTasks: async () => [{ id: "ACM-1", title: "Fix the coupon", heads: "abc" }],
+    reviewTasks: async () => [
+      { id: "ACM-1", title: "Fix the coupon", heads: "abc", ...(s.card === undefined ? {} : { card: s.card() }) },
+    ],
     shipPlan: async () => planOf(rows),
     shipCheck: async () => s.check?.() ?? READY,
     ship: async (_org: string, _id: string, how: { push: boolean }) => {
@@ -47,8 +53,12 @@ function setup(s: Setup = {}) {
     shipReady: async () => {
       calls.asked += 1;
     },
-    mrReady: async () => ({ ok: false as const, why: "No remote" }),
-    openMrs: async () => ({ urls: [], host: "GitHub" }),
+    mrReady: async () =>
+      s.remote === true ? { ok: true as const, host: "GitHub" } : { ok: false as const, why: "No remote" },
+    openMrs: async () => {
+      calls.mrs += 1;
+      return { urls: [], host: "GitHub" };
+    },
   } as unknown as CaptainPorts;
   const rules = s.branches === undefined ? {} : { branches: s.branches };
   const ws = (): Workspace => ({
@@ -102,5 +112,21 @@ describe("the level at ship time", () => {
       await t.chore();
       expect([guard, t.calls.merged]).toEqual([guard, 0]);
     }
+  });
+});
+
+describe("a task with an open merge request", () => {
+  it("goes back to it each time it returns to review, also with the same commits", async () => {
+    let card = "review:1";
+    const t = setup({ remote: true, card: () => card });
+    await t.chore();
+    expect(t.calls.mrs).toBe(1);
+    // Nothing new: the same review, looked at again, does not open it twice.
+    await t.chore();
+    expect(t.calls.mrs).toBe(1);
+    // Sent back from the merge request, the lead changed nothing, and the task is in review again.
+    card = "review:2";
+    await t.chore();
+    expect(t.calls.mrs).toBe(2);
   });
 });

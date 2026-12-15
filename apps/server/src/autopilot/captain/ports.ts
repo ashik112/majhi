@@ -20,6 +20,11 @@ export interface ReviewTask {
   heads: string;
   /** The tip of the branch each repo goes onto, one per repo. A ship is keyed by the heads and these. */
   bases?: string | undefined;
+  /**
+   * The pending review card. Each time the task comes back to review it gets a new one, so a merge request
+   * opened for these heads before the task went back to work is updated again, and the task waits on it.
+   */
+  card?: string | undefined;
 }
 
 /** A task in review with no code change: its lead's last message is the answer. */
