@@ -1187,7 +1187,13 @@ export function createHandlers({
       services.queuedMerges.cancel(input.id);
       return { ok: true as const };
     },
-    "tasks.push": async (input, ctx) => services.mrs.push(input.id, input.deleteAfter, await who(ctx)),
+    "tasks.push": async (input, ctx) =>
+      services.mrs.push(
+        input.id,
+        input.deleteAfter,
+        await who(ctx),
+        ctx.meta.actor.kind === "agent" ? ctx.meta.actor.id : undefined,
+      ),
     "tasks.resolveShip": async (input, ctx) => ({
       task: await services.pendingShips.request({
         ...input,

@@ -1860,9 +1860,10 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     room,
     events,
     tasks,
-    // A turn that only waits in the queue counts: its agent has not committed yet.
-    working: (id) =>
-      runs.working(id).length > 0 || (store.tasks.get(id)?.team ?? []).some((a) => runs.hasWork(id, a)),
+    // A turn that only waits in the queue counts: its agent has not committed yet. `except`: the agent asking.
+    working: (id, except) =>
+      runs.working(id).some((a) => a !== except) ||
+      (store.tasks.get(id)?.team ?? []).some((a) => a !== except && runs.hasWork(id, a)),
     captainMerges: (task) => captainMerges(task.id),
     landed: (id) => {
       const merged = store.tasks.get(id);

@@ -121,13 +121,17 @@ describe("a task through its merge request", () => {
     expect(t.status).toBe("mr");
     expect(t.repos[0].mr.mergeable).toBe("conflicts");
 
-    // 3. The owner sends it back; the lead merges main in, keeping its own side, and commits the merge.
+    // 3. The owner sends it back; the lead merges main in, keeping its own side, commits the merge, and pushes it
+    //    in its own turn, as it was told to: its own turn is not "an agent is working" to it.
+    let pushedInTurn: { status: number; body: unknown } | undefined;
     turn = async (dir) => {
       await git(dir, "fetch", "--quiet", "origin", "main");
       await git(dir, "merge", "--quiet", "-X", "ours", "origin/main", "-m", "Merge main into the fix");
+      pushedInTurn = await w.h.cmd("tasks.push", { id: "ACM-1" }, { actor: { kind: "agent", id: "acme-builder" }, task: "ACM-1", approved: true });
     };
     await sendBack("@acme-builder main moved and conflicts. Merge it in and keep the fix.");
     await reach("mr");
+    expect(pushedInTurn?.status, JSON.stringify(pushedInTurn?.body)).toBe(200);
     expect(pendingCards()).toEqual([]);
     // The pushed head keeps the merge: main is in it, so the pull request no longer conflicts.
     const pushed = await tip(w.remote("api"), branch);

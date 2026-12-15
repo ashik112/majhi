@@ -103,8 +103,8 @@ export interface MrDeps {
     | "cleanForShip"
     | "ensureWorktrees"
   >;
-  /** True while an agent of the task works. */
-  working: (task: string) => boolean;
+  /** True while an agent of the task works, other than `except`. */
+  working: (task: string, except?: string) => boolean;
   hosts: Record<MrHost, MrHostClient>;
   /** Asks the host helper to load the owner's SSH keys again, after a push or fetch they lacked. */
   reloadKeys?: () => Promise<boolean>;
@@ -753,14 +753,23 @@ export class MrService {
    * `deleteAfter`, a push that worked everywhere removes the worktrees and local branches; the
    * remote branches stay.
    */
-  async push(id: string, deleteAfter = false, by = "owner"): Promise<{ results: ShipResult[]; task: Task }> {
+  async push(
+    id: string,
+    deleteAfter = false,
+    by = "owner",
+    /** The agent that asks, by its id: it is not in its own way, as its turn waits on this call. */
+    asking?: string,
+  ): Promise<{ results: ShipResult[]; task: Task }> {
     const task = this.deps.tasks.get(id);
     return this.exclusive(id, async () => {
+      // Before the branch is tidied: a refused push must not rewrite it under an agent that works in it.
+      if (this.deps.working(id, asking)) throw new UserError(AGENT_WORKING, 409);
       if (task.repos.some((r) => r.worktree === undefined)) await this.deps.tasks.ensureWorktrees(task);
       const plan = await this.deps.tasks.shipPlan(await this.deps.tasks.cleanForShip(id), {});
       const ready = await this.pushReady(
         task,
         plan.ship.map((s) => s.repo),
+        asking,
       );
       if (deleteAfter) await this.deps.tasks.assertDeletable(ready.map((r) => r.repo));
       const results: ShipResult[] = [];
@@ -1239,12 +1248,13 @@ export class MrService {
   private async pushReady(
     task: Task,
     repos: readonly TaskRepo[],
+    /** The agent that asks, by its id: not counted as working. */
+    asking?: string,
   ): Promise<{ repo: TaskRepo; target: PushTarget }[]> {
     const shipped = await this.deps.tasks.doneAndShipped(task);
     if (shipped !== undefined) throw new UserError(shipped, 409);
     if (task.repos.length === 0) throw new UserError("The task has no repo.", 409);
-    if (this.deps.working(task.id))
-      throw new UserError("An agent is working. Wait for its turn to end.", 409);
+    if (this.deps.working(task.id, asking)) throw new UserError(AGENT_WORKING, 409);
     if (repos.length === 0)
       throw new UserError("Nothing to ship: no repo has changes since the task started.", 409);
     const out: { repo: TaskRepo; target: PushTarget }[] = [];
@@ -2015,6 +2025,8 @@ function pushFailure(err: unknown, remote: string, branch: string): string {
   }
   return err instanceof PushProblem ? message : `the push failed: ${message}`;
 }
+
+const AGENT_WORKING = "Another agent of the task is working. Wait for its turn to end.";
 
 /**
  * A task with at least one merge request still open on its host. Also a task marked done: the merge request
