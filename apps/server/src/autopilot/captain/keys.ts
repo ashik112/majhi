@@ -21,6 +21,14 @@ export const tellKey = (task: string, agent: string, lastTurn: number): string =
 export const shipState = (t: { heads: string; bases?: string | undefined }): string =>
   t.bases === undefined || t.bases === "" ? t.heads : `${t.heads}>${t.bases}`;
 
+/**
+ * The ship state on one review card: what the captain does to the card itself (opens the merge request, says why it
+ * did not) is done again on a new card, as a task sent back and finished with the same commits gets one. Never for a
+ * message to the lead: asking it again for every return would loop.
+ */
+export const reviewState = (t: { heads: string; bases?: string | undefined; card?: string | undefined }): string =>
+  t.card === undefined ? shipState(t) : `${shipState(t)}:${t.card}`;
+
 /** The result of doing something once for a key. `why` says what the key found when it was not taken. */
 export type Once<T> = { done: true; value: T } | { done: false; why: "repeat" | "in-flight" };
 

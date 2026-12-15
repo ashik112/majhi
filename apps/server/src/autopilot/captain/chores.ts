@@ -3,7 +3,7 @@ import { opensMergeRequest, type ShipPlan, shipAsked } from "../../code/ship/pla
 import { sizeText } from "../../work/tasks/folder-sweep.ts";
 import { runFollowUps } from "../findings/followups.ts";
 import { answerGate, judgeReport, summaryLine } from "./answer-check.ts";
-import { shipState } from "./keys.ts";
+import { reviewState, shipState } from "./keys.ts";
 import type {
   ApprovalCard,
   CaptainPorts,
@@ -109,7 +109,7 @@ export function createChores(
       if (ruleOff(run, "ship-ask")) return;
       // Its own key per reason: an older "asked you to ship" for the same head must not hide why.
       await run.act({
-        key: `ship:mr-blocked:${t.id}:${t.heads}:${ready.why}`,
+        key: `ship:mr-blocked:${t.id}:${reviewState({ heads: t.heads, card: t.card })}:${ready.why}`,
         text: `Asked you to ship ${t.id}: ${t.title}`,
         reason: `No merge request opened: ${ready.why}`,
         evidence,
@@ -129,8 +129,8 @@ export function createChores(
     }
     const reason = mrReason(ws.name, plan, ready.host);
     await run.act({
-      // Per review card too: a task sent back from its open merge request with the same heads still goes back to it.
-      key: `ship:mr:${t.id}:${shipState(t)}${t.card === undefined ? "" : `:${t.card}`}`,
+      // Per review card: a task sent back from its open merge request with the same heads still goes back to it.
+      key: `ship:mr:${t.id}:${reviewState(t)}`,
       text: `Opened a merge request for ${t.id} on ${ready.host}: ${t.title}`,
       reason,
       evidence,
@@ -579,7 +579,7 @@ export function createChores(
         if (ruleOff(run, blocker === undefined ? "ship-merge" : "ship-ask")) continue;
         if (blocker !== undefined) {
           await run.act({
-            key: `ship:ready:${t.id}:${t.heads}`,
+            key: `ship:ready:${t.id}:${reviewState({ heads: t.heads, card: t.card })}`,
             text: `Asked you to ship ${t.id}: ${t.title}`,
             reason: blocker,
             evidence: check.checked === undefined ? check.evidence : `${check.evidence}; ${check.checked}`,

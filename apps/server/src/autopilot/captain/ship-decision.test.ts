@@ -129,4 +129,15 @@ describe("a task with an open merge request", () => {
     await t.chore();
     expect(t.calls.mrs).toBe(2);
   });
+
+  it("says why on each new review card when it cannot open one, never twice on the same card", async () => {
+    let card = "review:1";
+    const t = setup({ card: () => card });
+    await t.chore();
+    await t.chore();
+    expect(t.calls.asked).toBe(1);
+    card = "review:2";
+    await t.chore();
+    expect(t.calls.asked).toBe(2);
+  });
 });
