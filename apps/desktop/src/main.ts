@@ -185,6 +185,22 @@ function commandOf(pid: number): Promise<string | undefined> {
   });
 }
 
+/**
+ * Windows: whether majhi's installer runs (an update, or one started by hand). It replaces the app's files for a minute
+ * or two, and a server started meanwhile finds half its packages. The installer opens majhi itself when it is done.
+ */
+function installerRuns(): Promise<boolean> {
+  if (process.platform !== "win32") return Promise.resolve(false);
+  return new Promise((resolve) => {
+    execFile(
+      "tasklist.exe",
+      ["/fi", "IMAGENAME eq majhi-setup*", "/fo", "csv", "/nh"],
+      { timeout: 10_000, windowsHide: true },
+      (err, stdout) => resolve(!err && String(stdout).toLowerCase().includes("majhi-setup")),
+    );
+  });
+}
+
 /** Windows: ends a process and all it started, with no grace (Windows has no SIGTERM for a child). */
 function killTree(pid: number): Promise<void> {
   const kill = forceKillTree(pid);
@@ -728,7 +744,18 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(
-    () => {
+    async () => {
+      if (await installerRuns()) {
+        log("majhi's installer is running: not starting until it is done");
+        dialog.showMessageBoxSync({
+          type: "info",
+          title: "majhi is updating",
+          message: "majhi is installing an update.",
+          detail: "It opens by itself when the update is done.",
+        });
+        app.quit();
+        return;
+      }
       limitPermissions();
       makeTray();
       setupUpdates();
