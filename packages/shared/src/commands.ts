@@ -2763,7 +2763,7 @@ export const commands = {
   "tasks.push": {
     risk: "outbound",
     summary:
-      "Push the task branch of each repo to its MR remote (through the SSH route of the workspace's git account), with no merge request. Never forced: a remote branch that moved is refused. With deleteAfter, a clean push removes the worktree and the local branch majhi created; the remote branch stays",
+      "Push the task branch of each repo to its MR remote, signed in as the workspace (its SSH key, or this computer's saved login for the host), with no merge request. Before it leaves, majhi folds its own checkpoint commits into one; the lead's commits and merge commits go as they are, so a base merged in stays merged. Never forced: a remote branch that moved is refused. The task's own agent may push in its own turn once its work is committed. With deleteAfter, a clean push removes the worktree and the local branch majhi created; the remote branch stays",
     input: z.object({ id: TaskIdSchema, deleteAfter: z.boolean().default(false) }),
     output: z.object({ results: z.array(MergeResultSchema), task: TaskSchema }),
   },
@@ -2834,7 +2834,7 @@ export const commands = {
   "tasks.openMrs": {
     risk: "outbound",
     summary:
-      "Push each repo's branch to its MR remote (through the SSH route of the workspace's git account) and open one merge request per repo, in merge order, then link the sibling MRs in each description. The task moves to mr. Repos with no new commit are skipped",
+      "Push each repo's branch to its MR remote, signed in as the workspace (as tasks.push does, keeping merge commits), and open one merge request per repo, in merge order, then link the sibling MRs in each description. The task moves to mr. Repos with no new commit are skipped",
     input: z.object({
       id: TaskIdSchema,
       /** The branch the merge requests go into. Default: each repo's base branch. */
