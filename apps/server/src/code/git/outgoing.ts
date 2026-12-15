@@ -3,10 +3,13 @@ import { git, gitOk } from "./git.ts";
 
 /**
  * What leaves majhi in git carries no majhi bookkeeping. A task branch collects `wip(<task>):
- * checkpoint N` commits and `Majhi-Task` trailers while agents work. Before the branch is first
- * pushed, or merged into its base here, the commits not yet published are made clean: collapsed
- * into one commit when they hold a checkpoint (or a merge), else rewritten with the trailer
- * removed. Commits the remote already has are never touched, so there is never a force push.
+ * checkpoint N` commits and `Majhi-Task` trailers while agents work. Before the branch is pushed,
+ * or merged into its base here, the branch's own commits not yet published are made clean: each run
+ * of commits between merges is collapsed into one commit when it holds a checkpoint, else rewritten
+ * with the trailer removed. A merge commit stays a merge with all its parents, so a base merged into
+ * the branch is still merged on the remote. Only the branch's own line (first parents) is rewritten:
+ * commits that came in through a merge, and those the remote has, are never touched, so there is
+ * never a force push.
  */
 
 export interface Person {
@@ -66,9 +69,17 @@ interface CommitRow {
 const FIELD = "\u001f";
 const RECORD = "\u001e";
 
-async function rows(source: string, range: string): Promise<CommitRow[]> {
+/** The branch's own commits in `base..tip`, oldest first: its first-parent line, not what a merge brought in. */
+async function rows(source: string, base: string, tip: string): Promise<CommitRow[]> {
   const format = ["%H", "%T", "%P", "%an", "%ae", "%ad", "%cn", "%ce", "%cd", "%B"].join(FIELD);
-  const out = await git(source, ["log", "--reverse", "--date=raw", `--format=${format}${RECORD}`, range]);
+  const out = await git(source, [
+    "log",
+    "--first-parent",
+    "--reverse",
+    "--date=raw",
+    `--format=${format}${RECORD}`,
+    `${base}..${tip}`,
+  ]);
   return out
     .split(RECORD)
     .map((r) => r.replace(/^\n/, ""))
@@ -137,9 +148,12 @@ async function rangeBase(req: OutgoingRequest, tip: string): Promise<string | un
   }
   if (best === undefined) return undefined;
   // Never rewrite a commit that is already on a remote or on the local base: those belong to others.
-  const all = await git(req.source, ["rev-list", "--count", `${best.sha}..${tip}`]);
+  // Only the branch's own line is rewritten, so only it is counted: a merged base's commits are on a
+  // remote and stay as they are.
+  const all = await git(req.source, ["rev-list", "--first-parent", "--count", `${best.sha}..${tip}`]);
   const own = await git(req.source, [
     "rev-list",
+    "--first-parent",
     "--count",
     tip,
     `^${best.sha}`,
@@ -152,7 +166,7 @@ async function rangeBase(req: OutgoingRequest, tip: string): Promise<string | un
 
 async function commitTree(
   source: string,
-  row: { tree: string; parent: string; message: string },
+  row: { tree: string; parents: readonly string[]; message: string },
   author: { name: string; email: string; date?: string },
   committer: { name: string; email: string; date?: string },
 ): Promise<string> {
@@ -166,7 +180,15 @@ async function commitTree(
   };
   const out = await git(
     source,
-    ["-c", "commit.gpgsign=false", "commit-tree", row.tree, "-p", row.parent, "-m", row.message],
+    [
+      "-c",
+      "commit.gpgsign=false",
+      "commit-tree",
+      row.tree,
+      ...row.parents.flatMap((p) => ["-p", p]),
+      "-m",
+      row.message,
+    ],
     { env: e },
   );
   return out.trim();
@@ -182,35 +204,64 @@ export async function cleanOutgoing(req: OutgoingRequest): Promise<OutgoingResul
   const tip = (await git(req.source, ["rev-parse", "--verify", ref])).trim();
   const base = await rangeBase(req, tip);
   if (base === undefined || base === tip) return { changed: false };
-  const commits = await rows(req.source, `${base}..${tip}`);
+  const commits = await rows(req.source, base, tip);
   if (commits.length === 0) return { changed: false };
-  const collapse = commits.some(
-    (c) => c.parents.length > 1 || isCheckpointSubject(firstLine(c.message), req.taskId),
-  );
+  const checkpoint = (c: CommitRow) => isCheckpointSubject(firstLine(c.message), req.taskId);
+  const collapse = commits.some(checkpoint);
   const dirty = commits.some((c) => c.message.split("\n").some((l) => l.startsWith(`${TASK_TRAILER}:`)));
   if (!collapse && !dirty) return { changed: false };
 
-  let to: string;
-  if (collapse) {
-    const last = commits.at(-1) as CommitRow;
-    to = await commitTree(
-      req.source,
-      { tree: last.tree, parent: base, message: `${req.subject}\n` },
-      req.identity,
-      req.identity,
-    );
-  } else {
-    let parent = base;
-    for (const c of commits) {
-      parent = await commitTree(
-        req.source,
-        { tree: c.tree, parent, message: withoutTaskTrailer(c.message) },
-        c.author,
-        c.committer,
+  // Old commit -> its rewrite. A parent never rewritten (the base, a merged branch's commit) stays as it is.
+  const rewritten = new Map<string, string>();
+  const parentOf = (hash: string) => rewritten.get(hash) ?? hash;
+  for (let i = 0; i < commits.length; ) {
+    const c = commits[i] as CommitRow;
+    if (c.parents.length > 1) {
+      // A merge keeps every parent: the branch's own (rewritten) first, then what it merged, untouched.
+      const [first = "", ...merged] = c.parents;
+      rewritten.set(
+        c.hash,
+        await commitTree(
+          req.source,
+          { tree: c.tree, parents: [parentOf(first), ...merged], message: withoutTaskTrailer(c.message) },
+          c.author,
+          c.committer,
+        ),
       );
+      i++;
+      continue;
     }
-    to = parent;
+    let end = i;
+    while (end < commits.length && (commits[end] as CommitRow).parents.length <= 1) end++;
+    const run = commits.slice(i, end);
+    const from = parentOf(run[0]?.parents[0] ?? base);
+    if (run.some(checkpoint)) {
+      const last = run.at(-1) as CommitRow;
+      rewritten.set(
+        last.hash,
+        await commitTree(
+          req.source,
+          { tree: last.tree, parents: [from], message: `${req.subject}\n` },
+          req.identity,
+          req.identity,
+        ),
+      );
+    } else {
+      let parent = from;
+      for (const r of run) {
+        parent = await commitTree(
+          req.source,
+          { tree: r.tree, parents: [parent], message: withoutTaskTrailer(r.message) },
+          r.author,
+          r.committer,
+        );
+        rewritten.set(r.hash, parent);
+      }
+    }
+    i = end;
   }
+  const to = parentOf(tip);
+  if (to === tip) return { changed: false };
   await git(req.source, ["update-ref", ref, to, tip]);
   return { changed: true, how: collapse ? "collapsed" : "stripped", from: tip, to };
 }
