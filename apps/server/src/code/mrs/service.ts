@@ -1640,8 +1640,10 @@ export class MrService {
     const withMr = task.repos.filter((r) => r.mr !== undefined);
     // An open merge request decides, not the status: an owner message sends an mr task back to work, and its
     // merge requests stay open. While an agent works in the task, the close waits for the next pass.
-    if (task.status === "done" || withMr.length === 0 || !withMr.every((r) => r.mr?.state === "merged"))
-      return false;
+    if (withMr.length === 0 || !withMr.every((r) => r.mr?.state === "merged")) return false;
+    // A task marked done before its merge requests merged finishes the same way, once: what landed is recorded,
+    // the base is read, deploys are told. Not again once its work has landed.
+    if (task.status === "done" && withMr.every((r) => r.landed !== undefined)) return false;
     if (this.deps.working(id)) return false;
     await this.complete(task);
     return true;

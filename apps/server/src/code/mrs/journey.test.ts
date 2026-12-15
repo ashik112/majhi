@@ -173,6 +173,9 @@ describe("a task through its merge request", () => {
     t = await task();
     expect(t.status).toBe("done");
     expect(t.repos[0].mr.state).toBe("merged");
+    // It finishes as a task merged while open does: what landed is recorded for deploys, the worktree goes.
+    expect(t.repos[0].landed?.commit).toBe(await tip(w.remote("api"), "main"));
+    expect(t.repos[0].worktree).toBeUndefined();
 
     // Every call majhi made to Bitbucket signed in.
     expect(bb.refused).toBe(0);
