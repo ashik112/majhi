@@ -27,6 +27,11 @@ export interface CleanupDeps {
   events: EventHub;
   /** The registered projects, for the remote each one's MRs go to. */
   projects: { get(id: string): Promise<{ remotes?: Readonly<Record<string, RemoteConfig>> }> };
+  /**
+   * Reads a remote branch into its tracking ref the way a push reaches the remote (`MrService.readBranch`), so an
+   * https remote only the computer's saved login opens is checked too. Absent: majhi's own git fetches.
+   */
+  readBranch?: (input: { project: string; source: string; remote: string; branch: string }) => Promise<boolean>;
   now?: () => Date;
 }
 
@@ -272,7 +277,7 @@ export class CleanupService {
     }
     const failures: string[] = [];
     for (const name of new Set([base, branch])) {
-      const fetched = await fetchTip(source, remote, name);
+      const fetched = await this.remoteTip(repo, remote, name);
       if (fetched.failed !== undefined) failures.push(`could not fetch ${remote}/${name}: ${fetched.failed}`);
       else if (
         fetched.tip !== undefined &&
@@ -282,6 +287,19 @@ export class CleanupService {
     }
     if (failures.length > 0) return `it is not in ${base} here and ${failures.join("; ")}`;
     return `its commits are not in ${base}, here or on ${remote}, and ${remote} has no branch that holds them`;
+  }
+
+  /** The remote's `name` branch as it is now (see `fetchTip`), read the way a push reaches the remote when wired. */
+  private async remoteTip(repo: TaskRepo, remote: string, name: string): Promise<{ tip?: string; failed?: string }> {
+    const read = this.deps.readBranch;
+    if (read === undefined) return fetchTip(repo.source, remote, name);
+    try {
+      if (!(await read({ project: repo.project, source: repo.source, remote, branch: name }))) return {};
+    } catch (err) {
+      const message = errorMessage(err);
+      return { failed: message.split("\n")[0] ?? message };
+    }
+    return { tip: (await git(repo.source, ["rev-parse", "--verify", `refs/remotes/${remote}/${name}^{commit}`])).trim() };
   }
 
   /** The remote the project's MRs go to, `origin` when the project is unknown. */

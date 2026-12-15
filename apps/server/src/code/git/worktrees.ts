@@ -33,9 +33,20 @@ export interface WorktreeRequest {
    * owner's keys again; resolves true when that was possible, and the fetch is then retried.
    */
   reloadKeys?: () => Promise<boolean>;
+  /**
+   * Reads a branch of the remote into its tracking ref the way a push reaches the remote (the host helper for a
+   * computer's saved login). Absent: majhi's own git fetches.
+   */
+  fetch?: BranchFetch;
   /** The task the worktree is for. It is locked with that as the reason, so no prune drops its entry. */
   task?: string;
 }
+
+/**
+ * Reads `branch` of `remote` into `refs/remotes/<remote>/<branch>`. Resolves why it failed, or undefined when it was
+ * read or the remote has no such branch.
+ */
+export type BranchFetch = (remote: string, branch: string) => Promise<string | undefined>;
 
 export interface WorktreeResult {
   createdBranch: boolean;
@@ -76,14 +87,14 @@ async function create(req: WorktreeRequest): Promise<WorktreeResult> {
   let warningAction: WorktreeResult["warningAction"];
   const remote = req.localBase === true ? undefined : await remoteOf(source);
   if (remote !== undefined) {
-    const failed = await fetchWithKeys(source, remote, base, req.reloadKeys);
+    const failed = await (req.fetch?.(remote, base) ?? fetchWithKeys(source, remote, base, req.reloadKeys));
     if (failed !== undefined) {
       console.warn(`Could not fetch ${base} from ${remote} for ${source}: ${failed}`);
       warnings.push(fetchFailureNote(base, remote, failed));
       warningAction = "git-access";
     }
     // A named branch that exists only on the remote needs its own fetch. Missing is fine.
-    await tryFetch(source, remote, branch);
+    await (req.fetch?.(remote, branch) ?? tryFetch(source, remote, branch));
   }
 
   if (await localBranchExists(source, branch)) {
@@ -189,10 +200,11 @@ export async function catchUpFromRemote(
   source: string,
   worktree: string,
   branch: string,
+  fetch?: BranchFetch,
 ): Promise<"forwarded" | "current" | "ahead" | "diverged" | "unknown"> {
   const remote = await remoteOf(source).catch(() => undefined);
   if (remote === undefined) return "unknown";
-  if ((await tryFetch(source, remote, branch)) !== undefined) return "unknown";
+  if ((await (fetch?.(remote, branch) ?? tryFetch(source, remote, branch))) !== undefined) return "unknown";
   const theirs = `refs/remotes/${remote}/${branch}`;
   const ours = await git(worktree, ["rev-parse", "HEAD"]).then((s) => s.trim(), () => undefined);
   const tip = await git(worktree, ["rev-parse", "--verify", "--quiet", theirs]).then((s) => s.trim(), () => undefined);

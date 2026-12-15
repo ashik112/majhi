@@ -89,6 +89,7 @@ import { commitsSinceStart } from "../../code/git/since-start.ts";
 import { restoreKept } from "../../code/mrs/free.ts";
 import {
   baseExists,
+  type BranchFetch,
   catchUpFromRemote,
   createWorktree,
   dirtyWorktrees,
@@ -245,6 +246,12 @@ export interface TaskDeps {
   now?: () => Date;
   /** Asks the host helper to load the owner's SSH keys again. Absent without a helper. */
   reloadKeys?: () => Promise<boolean>;
+  /**
+   * Reads a project's remote branch into its tracking ref the way a push reaches the remote (`MrService.readBranch`),
+   * so an https remote only the computer's saved login opens is read too. False: no such branch. Throws when it
+   * could not be read. Absent (tests): majhi's own git fetches.
+   */
+  readBranch?: (input: { project: string; source: string; remote: string; branch: string }) => Promise<boolean>;
   /** Picks the default team of a new task (Phase 3). Absent: the rules' single agent. */
   decisions?: Decisions;
   /** Background processes (5.15): stopped with the task, and they keep it running while agents wait. */
@@ -1751,6 +1758,7 @@ export class TaskService {
           task: id,
           ...(stack === undefined ? {} : { localBase: true }),
           ...(this.deps.reloadKeys ? { reloadKeys: this.deps.reloadKeys } : {}),
+          ...this.branchFetch(repo),
         });
         // A worktree made again for a branch majhi made earlier (removed while the task waited, or after it was done)
         // finds the branch there: it is still the task's own branch.
@@ -1785,6 +1793,19 @@ export class TaskService {
     if (made) await this.refreshBriefs([id]);
   }
 
+  /** How a repo's remote branches are read: the way its pushes reach the remote (`readBranch`), when wired. */
+  private branchFetch(repo: Pick<TaskRepo, "project" | "source">): { fetch?: BranchFetch } {
+    const read = this.deps.readBranch;
+    if (read === undefined) return {};
+    return {
+      fetch: (remote, branch) =>
+        read({ project: repo.project, source: repo.source, remote, branch }).then(
+          () => undefined,
+          (err: unknown) => errorMessage(err),
+        ),
+    };
+  }
+
   /**
    * Work after the merge request opened starts from what the host has (5.5a): commits someone else pushed to the
    * branch come in, fast-forward only. Not while an agent works there, and never for a branch without a merge request.
@@ -1792,7 +1813,9 @@ export class TaskService {
   private async catchUp(id: string, repo: TaskRepo, worktree: string): Promise<void> {
     if (repo.mr === undefined || repo.mr.state === "merged") return;
     if (this.deps.runs.working(id).length > 0) return;
-    const caught = await catchUpFromRemote(repo.source, worktree, repo.branch).catch(() => "unknown" as const);
+    const caught = await catchUpFromRemote(repo.source, worktree, repo.branch, this.branchFetch(repo).fetch).catch(
+      () => "unknown" as const,
+    );
     if (caught === "forwarded")
       this.note(id, `${repo.project}: brought in the commits pushed to ${repo.branch} on the host.`);
     if (caught === "diverged")

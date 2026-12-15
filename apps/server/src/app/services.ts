@@ -1537,9 +1537,15 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
   const pointersRef: { current: Pointers | undefined } = { current: undefined };
   const turnContextRef: { current: TurnContext | undefined } = { current: undefined };
   const tidyFolders: { run?: (ended: string | undefined) => Promise<void> } = {};
+  const mrsRef: { current: MrService | undefined } = { current: undefined };
   const leftoversRef: { current?: TaskLeftovers } = {};
   const tasks = new TaskService({
-    leftovers: { settle: (id, ending) => leftoversRef.current?.settle(id, ending) ?? Promise.resolve() },
+    // MrService is made below; a worktree is only made after start-up.
+    readBranch: async (input) => {
+      if (mrsRef.current === undefined) throw new Error("majhi is still starting.");
+      return mrsRef.current.readBranch(input);
+    },
+    leftovers:{ settle: (id, ending) => leftoversRef.current?.settle(id, ending) ?? Promise.resolve() },
     mergeGate,
     // Where the task's interpreter is, for TASK.md, once its project's environment is ready.
     environmentLines: (task) => projectEnv.lines(task.id),
@@ -1865,6 +1871,7 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
     hosts: createMrHosts(options.mrHosts),
     ...(options.reloadKeys === undefined ? {} : { reloadKeys: options.reloadKeys }),
   });
+  mrsRef.current = mrs;
   const pendingShips = new PendingShips({ store, tasks, mrs, room, events, now: () => new Date() });
   const queuedMerges = new QueuedMerges(store.raw, {
     task: (id) => {
@@ -2612,7 +2619,13 @@ export function createServices(env: ServerEnv, options: ServiceOptions = {}): Se
       return { org: found.org, title: found.chat.title, settings: chatRoomSettings(found.chat) };
     },
   });
-  const cleanup = new CleanupService({ store, room, events, projects });
+  const cleanup = new CleanupService({
+    store,
+    room,
+    events,
+    projects,
+    readBranch: (input) => mrs.readBranch(input),
+  });
   const folderSweep = new TaskFolderSweep({
     store,
     tasksDir: async () => {

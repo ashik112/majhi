@@ -873,11 +873,7 @@ export class MrService {
         });
         if (state.behind) behind.push({ project: repo.project, remote: target.remote, into });
         if (state.missing && input.createRemoteBranch !== true) {
-          asks.push(
-            state.unknown
-              ? `majhi cannot read ${target.remote}/${into} for ${repo.project} from here, so it cannot tell what the push would send. ${CONFIRM_NEW}`
-              : `${target.remote} has no branch ${into} for ${repo.project}. ${CONFIRM_NEW}`,
-          );
+          asks.push(`${target.remote} has no branch ${into} for ${repo.project}. ${CONFIRM_NEW}`);
         }
         if (state.extra.length > 0 && input.pushLocalCommits !== true) {
           const n = state.extra.length;
@@ -1105,7 +1101,7 @@ export class MrService {
       }
       const target = await this.pushTarget({ project: projectId, source: project.path }, remote);
       // The deploy remote is read again and must be an ancestor of what is sent: a fast-forward, never forced.
-      if (!target.viaHost && (await this.fetchTracking(project.path, target, branch))) {
+      if (await this.fetchTracking(project.path, target, branch)) {
         const theirs = `refs/remotes/${target.remote}/${branch}`;
         if (!(await gitOk(project.path, ["merge-base", "--is-ancestor", theirs, commit]))) {
           return {
@@ -1132,9 +1128,22 @@ export class MrService {
   }
 
   /**
+   * Reads `branch` of a project's `remote` into `refs/remotes/<remote>/<branch>`, the way a push reaches it: the
+   * host helper for an https remote the computer's saved login opens, else majhi's own git. A remote with no push
+   * route is read as it is configured. False when the remote has no such branch; throws a sentence when it could
+   * not be read. Task worktrees, their catch-up and cleanup read remotes through this.
+   */
+  async readBranch(input: { project: string; source: string; remote: string; branch: string }): Promise<boolean> {
+    const target = await this.pushTarget({ project: input.project, source: input.source }, input.remote).catch(
+      (): PushTarget => ({ org: "", remote: input.remote, pushUrl: undefined, viaHost: false }),
+    );
+    return this.fetchTracking(input.source, target, input.branch);
+  }
+
+  /**
    * Reads the base branch of these remotes again into their tracking refs, so a deploy decides from what they have
    * now. Local branches never move. A sentence when one could not be read (sign-in, no route); a remote with no such
-   * branch is not a problem. A remote reached with the computer's saved login is read from the last copy only.
+   * branch is not a problem. A remote reached with the computer's saved login is read through the host helper.
    */
   async refreshRemotes(
     projectId: string,
@@ -1146,7 +1155,7 @@ export class MrService {
     for (const remote of new Set(remotes)) {
       try {
         const target = await this.pushTarget({ project: projectId, source: project.path }, remote);
-        if (!target.viaHost) await this.fetchTracking(project.path, target, branch);
+        await this.fetchTracking(project.path, target, branch);
       } catch (err) {
         problems.push(`${remote}: ${errorMessage(err)}`);
       }
@@ -1166,6 +1175,26 @@ export class MrService {
     return async (url, branch) => {
       const auth = pushAuth === undefined ? undefined : await pushAuth(org, url).catch(() => undefined);
       await hostGit.push({ path, url, branch, ...(auth === undefined ? {} : { auth }) });
+    };
+  }
+
+  /**
+   * The fetch for an https route: the host helper reads `branch` into the remote's tracking ref with the
+   * computer's saved login (or the workspace's token). Undefined for SSH and plain remotes. A route that
+   * needs the helper while it is not connected fails with a sentence that says so.
+   */
+  private hostFetcher(target: PushTarget, path: string): ((branch: string) => Promise<void>) | undefined {
+    if (!target.viaHost) return undefined;
+    const url = target.pushUrl;
+    const hostGit = this.deps.hostGit;
+    return async (branch) => {
+      if (url === undefined || hostGit === undefined || !hostGit.connected()) {
+        throw new Error(
+          `${target.remote} is read with this computer's saved login, and majhi's host helper is not running. Quit majhi and open it again.`,
+        );
+      }
+      const auth = await this.deps.pushAuth?.(target.org, url).catch(() => undefined);
+      await hostGit.fetch({ path, url, branch, remote: target.remote, ...(auth === undefined ? {} : { auth }) });
     };
   }
 
@@ -1234,8 +1263,7 @@ export class MrService {
    * What pushing the local `branch` would do to the remote's: `behind` when the remote has commits
    * the local one lacks (a push would need a force), `extra` the local commits the remote lacks
    * (they would go out with the push), `missing` when the push would create the branch. Reads the
-   * remote first. The computer's https route cannot be read from here: the last fetched copy stands in,
-   * and with none the result is `missing` and `unknown`. The task's own commits are not extra:
+   * remote first (the computer's https route through the host helper). The task's own commits are not extra:
    * those on its branch, and the merge or squash commits majhi made for it (`own.subject`).
    */
   private async remoteState(
@@ -1247,16 +1275,11 @@ export class MrService {
     behind: boolean;
     extra: string[];
     missing: boolean;
-    unknown: boolean;
   }> {
-    const none = { behind: false, extra: [], missing: false, unknown: false };
+    const none = { behind: false, extra: [], missing: false };
     if (!(await localBranchExists(source, branch))) return none;
     const tracking = `refs/remotes/${target.remote}/${branch}`;
-    if (target.viaHost) {
-      if (!(await refIsThere(source, tracking))) {
-        return { ...none, missing: true, unknown: true };
-      }
-    } else if (!(await this.fetchTracking(source, target, branch))) {
+    if (!(await this.fetchTracking(source, target, branch))) {
       return { ...none, missing: true };
     }
     const behind = !(await gitOk(source, ["merge-base", "--is-ancestor", tracking, `refs/heads/${branch}`]));
@@ -1272,7 +1295,7 @@ export class MrService {
       .split("\n")
       .map((l) => l.trim())
       .filter((l) => l !== "" && !l.slice(l.indexOf(" ") + 1).startsWith(own.subject));
-    return { behind, extra, missing: false, unknown: false };
+    return { behind, extra, missing: false };
   }
 
   /**
@@ -1285,11 +1308,15 @@ export class MrService {
   private async fetchTracking(source: string, target: PushTarget, branch: string): Promise<boolean> {
     const tracking = `refs/remotes/${target.remote}/${branch}`;
     const from = target.pushUrl ?? target.remote;
+    // An https remote that only the computer's saved login opens is read by the host helper, as it is pushed.
+    const hostFetch = this.hostFetcher(target, source);
     const fetch = async (): Promise<string | undefined> => {
       try {
-        await git(source, ["fetch", "--quiet", from, `+refs/heads/${branch}:${tracking}`], {
-          timeoutMs: FETCH_TIMEOUT_MS,
-        });
+        if (hostFetch !== undefined) await hostFetch(branch);
+        else
+          await git(source, ["fetch", "--quiet", from, `+refs/heads/${branch}:${tracking}`], {
+            timeoutMs: FETCH_TIMEOUT_MS,
+          });
         return undefined;
       } catch (err) {
         return errorMessage(err);
@@ -1301,6 +1328,7 @@ export class MrService {
     }
     if (failed === undefined) return true;
     if (/couldn't find remote ref|could not find remote ref/i.test(failed)) return false;
+    if (hostFetch !== undefined) throw new UserError(`majhi could not read ${target.remote}: ${failed}`, 409);
     throw new UserError(
       isSshAuthFailure(failed)
         ? `majhi could not sign in to ${target.remote} to push. Open Git accounts and check this project's key, then ship again.`
@@ -1311,7 +1339,7 @@ export class MrService {
 
   /**
    * Brings the owner's local target branch up to the remote's, when that is a pure fast-forward, so a
-   * ship that was refused for a behind branch can run. Only the owner asks for it (the command checks).
+   * ship that was refused for a behind branch can run. An agent asks through the owner's approval policy.
    */
   async updateTarget(input: {
     id: string;
@@ -1328,12 +1356,7 @@ export class MrService {
       for (const { repo, into } of plan.ship) {
         const target = await this.pushTarget(repo);
         let outcome: FastForwardOutcome;
-        if (target.viaHost) {
-          outcome = {
-            ok: false,
-            reason: `${repo.project} pushes with this computer's saved login, which majhi cannot read from here. Update ${into} from ${target.remote} yourself in the project.`,
-          };
-        } else if (!(await this.fetchTracking(repo.source, target, into))) {
+        if (!(await this.fetchTracking(repo.source, target, into))) {
           outcome = {
             ok: false,
             reason: `${target.remote} has no branch ${into}.`,
@@ -1414,11 +1437,6 @@ export class MrService {
       return refused("an agent is working in it; wait for its turn to end");
     try {
       const target = await this.pushTarget(repo);
-      if (target.viaHost) {
-        return refused(
-          `${repo.project} fetches with this computer's saved login, which majhi cannot read from here`,
-        );
-      }
       if (!(await this.fetchTracking(repo.source, target, repo.base))) {
         return refused(`${target.remote} has no branch ${repo.base}`);
       }
@@ -1455,12 +1473,6 @@ export class MrService {
       throw new UserError(`${project.id} has no base branch. Say which branch to fetch.`, 409);
     return this.ships.run([ShipQueue.key(project.id, branch)], async () => {
       const target = await this.pushTarget({ project: project.id, source: project.path });
-      if (target.viaHost) {
-        throw new UserError(
-          `${project.id} fetches with this computer's saved login, which majhi cannot read from here.`,
-          409,
-        );
-      }
       const tracking = `refs/remotes/${target.remote}/${branch}`;
       const from = (await refIsThere(project.path, tracking))
         ? (await git(project.path, ["rev-parse", tracking])).trim()
@@ -1821,7 +1833,7 @@ export class MrService {
         (c) => c.remote,
         () => "origin",
       );
-      const failed = await this.fetchBase(repo.source, remote, repo.base);
+      const failed = await this.fetchBase(repo);
       if (failed !== undefined) {
         this.note(
           task.id,
@@ -1870,21 +1882,16 @@ export class MrService {
     });
   }
 
-  private async fetchBase(source: string, remote: string, base: string): Promise<string | undefined> {
-    const attempt = async (): Promise<string | undefined> => {
-      try {
-        await git(source, ["fetch", "--quiet", remote, base], {
-          timeoutMs: FETCH_TIMEOUT_MS,
-        });
-        return undefined;
-      } catch (err) {
-        return errorMessage(err);
-      }
-    };
-    const failed = await attempt();
-    if (failed === undefined || !isSshAuthFailure(failed) || this.deps.reloadKeys === undefined)
-      return failed;
-    return (await this.deps.reloadKeys().catch(() => false)) ? attempt() : failed;
+  /** Reads the repo's base from its MR remote, the way every other read does (the host helper for a saved login). */
+  private async fetchBase(repo: TaskRepo): Promise<string | undefined> {
+    try {
+      const target = await this.pushTarget(repo);
+      return (await this.fetchTracking(repo.source, target, repo.base))
+        ? undefined
+        : `${target.remote} has no branch ${repo.base}`;
+    } catch (err) {
+      return errorMessage(err);
+    }
   }
 
   // ---------------------------------------------------------------------------
